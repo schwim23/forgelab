@@ -77,3 +77,14 @@ func clock(_ seconds: Double) -> String {
 func number(_ value: Double) -> String {
     value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value)
 }
+
+/// 0.058 as "0.06", 0.25 as "0.25", 0.5 as "0.5", 2 as "2".
+func miles(_ value: Double) -> String {
+    var text = String(format: "%.2f", value)
+    while text.hasSuffix("0") { text.removeLast() }
+    if text.hasSuffix(".") { text.removeLast() }
+    return text
+}
+
+/// A treadmill speed, always with its tenth: "6.0".
+func mph(_ value: Double) -> String { String(format: "%.1f", value) }

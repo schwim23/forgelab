@@ -9,7 +9,7 @@ the API is [docs/api.md](docs/api.md).
 docs/      PLAN.md, DESIGN.md, api.md (generated)
 shared/    exercises.yaml (the exercise library), openapi.json (generated)
 server/    FastAPI api, planner, Postgres 17, nightly backup (Docker Compose)
-ios/       iPhone and Watch app (M2 onward)
+ios/       iPhone app (M2: buttons), the M0 spike app in ios/Spikes
 ```
 
 ## Server (Prometheus)
@@ -171,3 +171,67 @@ dial. FT2 cable-stack and Smith plate weights are not snapped. Restart the API (
 after editing the yaml.
 
 The same options, history, date and seed always give the same plan.
+
+## iPhone app (`ios/`)
+
+SwiftUI, iOS 26, SwiftData, built on the Mac with Xcode. M2 so far: Today, Build, Workout,
+Summary and History, run with buttons. Voice (M3) and the Watch (M4) come next.
+`ios/Spikes/` is the separate, throwaway M0 test app; its README says how to run the three tests.
+
+### Run it on your phone
+
+```sh
+cd ios
+xcodegen                     # only after editing project.yml; the project is committed
+open ForgeLab.xcodeproj      # scheme ForgeLab, your iPhone, Run
+```
+
+- **Signing:** automatic, with your team from `ios/Team.xcconfig` (git-ignored):
+  `DEVELOPMENT_TEAM = <your team ID>`.
+- **Server:** `ios/Config/Server.xcconfig` sets `FORGE_SERVER`, the tailnet address. Every build
+  carries it; the phone needs the Tailscale app on.
+- **Token:** on first launch, Today says to add one. Tap the gear, paste the token from
+  `make token NAME=iphone`, then **Save the token**. It stays in the phone's Keychain, never in the repo.
+  **Check the connection** says whether Prometheus accepts it.
+
+### How a workout runs
+
+- Build asks Prometheus for a plan; Start runs it **on the phone**: the plan is flattened into
+  one card per set, run, hold, rest or stretch (`ForgeLab/Engine`), so Wi-Fi or a server restart
+  never stops a workout.
+- Rests and stretches start by themselves. Runs and holds wait for **Start**, except a run straight after
+  a run. A run counts down distance / speed; **+** and **−** change the speed and recount the time left.
+- Every set, run, skip, swap and note goes into a SwiftData queue with its own client id and is sent
+  to `POST /sessions/{id}/events` whenever Prometheus answers (every 20 seconds, and on each change).
+  Resending never logs twice. Today shows how many are waiting.
+- The workout is saved on the phone after every change, so closing the app picks it up where it was.
+- Every button calls `WorkoutCommands` (`ForgeLab/Engine/WorkoutCommands.swift`), the protocol
+  voice will drive in M3.
+
+### Tests
+
+```sh
+cd ios
+xcodebuild test -project ForgeLab.xcodeproj -scheme ForgeLab -destination 'platform=iOS Simulator,id=<simulator id>'
+```
+
+Any iPhone simulator on iOS 26 or later; `xcrun simctl list devices available` lists their ids.
+
+That runs the engine and queue tests. Two more run only against a server you name, such as a copy of the
+stack on the Mac (`cd server && docker compose -p forgelab-mac up -d --build db api`, then
+`docker compose -p forgelab-mac exec api python -m app.tokens create mac-test`):
+
+```sh
+TEST_RUNNER_FORGE_TEST_SERVER=http://127.0.0.1:8081 TEST_RUNNER_FORGE_TEST_TOKEN=<token> xcodebuild test …
+```
+
+- `LiveServerTests`: a whole 30-minute session in simulated time through the real client and queue,
+  then checks the server's history and that resending the events changes nothing.
+- `TapThroughTests` (UI): a whole session using only taps in the simulator. Add
+  `TEST_RUNNER_FORGE_SCREENSHOTS=<folder>` to save a screenshot of each screen.
+
+### The API client
+
+Generated, never hand-written: `ios/generate-api.sh` turns `shared/openapi.json` into
+`ios/ForgeLab/Generated` (swift-openapi-generator, pinned in `ios/Tools`). Run it after the
+server's `make openapi` changes that file.

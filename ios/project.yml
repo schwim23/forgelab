@@ -38,6 +38,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIUserInterfaceStyle: Dark
         ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }  # a server on this Mac, for testing
   ForgeLabTests:
     type: bundle.unit-test
     platform: iOS
@@ -46,7 +47,15 @@ targets:
       - target: ForgeLab
     settings:
       GENERATE_INFOPLIST_FILE: YES
+  ForgeLabUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [ForgeLabUITests]
+    dependencies:
+      - target: ForgeLab
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
 schemes:
   ForgeLab:
     build: { targets: { ForgeLab: all } }
-    test: { targets: [ForgeLabTests] }
+    test: { targets: [ForgeLabTests, ForgeLabUITests] }

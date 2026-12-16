@@ -32,7 +32,7 @@ struct TodayView: View {
             }
             .sheet(isPresented: $settings) { SettingsView() }
             .refreshable { await refresh() }
-            .task { await refresh() }
+            .task(id: app.token) { await refresh() }  // again once a token is saved
         }
     }
 

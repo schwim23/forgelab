@@ -120,7 +120,7 @@ struct Preview: View {
         let runs = Card.cards(from: shape).filter { $0.kind == .run }.compactMap(\.distanceMi).reduce(0, +)
         VStack(alignment: .leading, spacing: 16) {
             Text("\(plan.plan.focus.rawValue.focusName), \(plan.plan.minutes) minutes").font(.title.bold())
-            if runs > 0 { Text("\(number(runs)) mi of running").foregroundStyle(Color.ash) }
+            if runs > 0 { Text("\(miles(runs)) mi of running").foregroundStyle(Color.ash) }
             ForEach(plan.warnings ?? [], id: \.self) { Problem(text: $0) }
             ForEach(Array(plan.plan.parts.enumerated()), id: \.offset) { _, part in
                 VStack(alignment: .leading, spacing: 8) {
@@ -130,10 +130,14 @@ struct Preview: View {
                         Text("\(part.minutes) min\((part.rounds ?? 1) > 1 ? ", \(part.rounds ?? 1) rounds" : "")").foregroundStyle(Color.ash)
                     }
                     ForEach(Array(part.steps.enumerated()), id: \.offset) { _, step in
-                        if step._type != .rest {
+                        if step._type == .rest {
+                            EmptyView()
+                        } else if step.exerciseId != nil && step._type != .run {
                             Button { skipping = step } label: { StepLine(step: step) }
                                 .buttonStyle(.plain)
-                                .disabled(step.exerciseId == nil || step._type == .run)
+                                .accessibilityHint("Skip this move today")
+                        } else {
+                            StepLine(step: step)
                         }
                     }
                 }
@@ -166,7 +170,7 @@ struct StepLine: View {
 
     private var detail: String {
         if step._type == .run, let d = step.distanceMi, let mph = step.targetMph {
-            return "\(number(d)) mi at \(number(mph)) mph"
+            return "\(miles(d)) mi at \(ForgeLab.mph(mph)) mph"
         }
         var parts: [String] = []
         if let sets = step.sets, sets > 1 { parts.append("\(sets) ×") }

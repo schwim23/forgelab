@@ -90,7 +90,7 @@ struct WorkoutView: View {
         switch card.kind {
         case .run:
             guard let d = card.distanceMi, let mph = card.targetMph else { return nil }
-            return "\(number(d)) mi at \(number(mph)) mph"
+            return "\(miles(d)) mi at \(ForgeLab.mph(mph)) mph"
         case .lift:
             return [card.reps, card.weight.map { "\(number($0)) lb" }].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
         default:
@@ -125,7 +125,7 @@ struct WorkoutView: View {
             } else if card.kind == .run {
                 HStack {
                     Button("Slower", systemImage: "minus") { controller.setSpeed(mph: (speed ?? 0) - 0.1) }
-                    Text("I'm at \(number(speed ?? 0)) mph").font(.title2.bold()).monospacedDigit().frame(maxWidth: .infinity)
+                    Text("I'm at \(mph(speed ?? 0)) mph").font(.title2.bold()).monospacedDigit().frame(maxWidth: .infinity)
                     Button("Faster", systemImage: "plus") { controller.setSpeed(mph: (speed ?? 0) + 0.1) }
                 }
                 .labelStyle(.iconOnly).font(.title).buttonStyle(.bordered)
@@ -169,7 +169,7 @@ struct WorkoutView: View {
             Spacer()
             Label("\(w.sets.count) sets", systemImage: "dumbbell")
             Spacer()
-            Label("\(number(w.runMiles)) mi", systemImage: "figure.run")
+            Label("\(miles(w.runMiles)) mi", systemImage: "figure.run")
             Spacer()
             Label("–", systemImage: "heart.fill").foregroundStyle(Color.ash)  // heart rate comes with the Watch (M4)
         }
@@ -196,7 +196,7 @@ struct Ring: View {
                 .rotationEffect(.degrees(-90))
             VStack {
                 Text(clock(left)).font(.system(size: 64, weight: .heavy)).monospacedDigit()
-                if card.kind == .run { Text("\(number(card.distanceMi ?? 0)) mi").font(.title3).foregroundStyle(Color.ash) }
+                if card.kind == .run { Text("\(miles(card.distanceMi ?? 0)) mi").font(.title3).foregroundStyle(Color.ash) }
                 if workout.isPaused { Text("Paused").font(.title3.bold()).foregroundStyle(Color.ember) }
             }
         }

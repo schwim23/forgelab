@@ -1,0 +1,78 @@
+import XCTest
+
+/// M2's test, in the simulator: a whole session using only taps, against a real server.
+/// Skipped unless you pass one (a local copy of the stack; see the README):
+///   TEST_RUNNER_FORGE_TEST_SERVER=http://127.0.0.1:8081 TEST_RUNNER_FORGE_TEST_TOKEN=… xcodebuild test …
+/// TEST_RUNNER_FORGE_SCREENSHOTS=<folder> also saves a screenshot of each screen there.
+final class TapThroughTests: XCTestCase {
+    private let env = ProcessInfo.processInfo.environment
+    private var app: XCUIApplication!
+
+    func testAWholeSessionUsingOnlyTaps() throws {
+        guard let server = env["FORGE_TEST_SERVER"], let token = env["FORGE_TEST_TOKEN"] else {
+            throw XCTSkip("Set FORGE_TEST_SERVER and FORGE_TEST_TOKEN to run this")
+        }
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchEnvironment["FORGE_SERVER"] = server
+        app.launch()
+
+        // Settings: the token, once.
+        app.buttons["Settings"].tap()
+        let field = app.secureTextFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(token)
+        app.buttons["Save the token"].tap()
+        XCTAssertTrue(app.staticTexts["Connected. Prometheus accepts this phone's token."].waitForExistence(timeout: 10))
+        shot("1-settings")
+        app.buttons["Done"].tap()
+
+        // Today, then Build with its suggestion.
+        XCTAssertTrue(app.staticTexts["Recommended"].waitForExistence(timeout: 10) || app.staticTexts["Rest day"].exists)
+        shot("2-today")
+        app.buttons["Start"].tap()
+        app.buttons["Build the session"].tap()
+        let start = app.buttons["Start the workout"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        shot("3-build")
+        while !start.isHittable { app.swipeUp() }
+        shot("4-preview")
+        start.tap()
+
+        // The workout: whatever the screen offers, tap the button that moves it on.
+        var shots = 0
+        for _ in 0..<150 {
+            if app.buttons["Save"].exists { break }
+            for name in ["Done", "Start the run", "Start", "Run done", "Next"] {
+                let button = app.buttons[name]
+                if button.exists && button.isHittable {
+                    if shots < 3 && ["Done", "Run done"].contains(name) { shot("5-workout-\(shots)"); shots += 1 }
+                    button.tap()
+                    break
+                }
+            }
+        }
+
+        // The summary: effort, energy, save; then Prometheus's answer.
+        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 5))
+        app.buttons["7"].firstMatch.tap()
+        app.buttons["Shoulders"].tap()
+        shot("6-summary")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Next time"].waitForExistence(timeout: 10))
+        shot("7-saved")
+        app.buttons["Done"].tap()
+
+        // History shows it.
+        app.buttons["History"].tap()
+        XCTAssertTrue(app.staticTexts["Sessions"].waitForExistence(timeout: 10))
+        shot("8-history")
+    }
+
+    private func shot(_ name: String) {
+        guard let folder = env["FORGE_SCREENSHOTS"] else { return }
+        let url = URL(fileURLWithPath: folder).appendingPathComponent("\(name).png")
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: url)
+    }
+}

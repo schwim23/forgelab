@@ -19,6 +19,7 @@
 		21754874F8C32E276B050F89 /* Types+Components+Schemas.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB480019D9604EB1583E2B6 /* Types+Components+Schemas.swift */; };
 		3723A487417615C9B819893B /* Card.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF71CAD580B5CD0DDCDF1390 /* Card.swift */; };
 		3EA2C6C4BBA321BFB9793495 /* full60.json in Resources */ = {isa = PBXBuildFile; fileRef = 56C666C88A2680F961EA10C9 /* full60.json */; };
+		49D569DDFD836195EDDAA48C /* LiveServerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E57F582A83EF99271B954DC /* LiveServerTests.swift */; };
 		4BF1BDE449C946EB40D5CA88 /* Types+Components+Parameters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5473E8FCDAEA78D81F330B5E /* Types+Components+Parameters.swift */; };
 		5DB9F8D249FC26CE6EC5E833 /* OpenAPIURLSession in Frameworks */ = {isa = PBXBuildFile; productRef = D9B874E3E3F0BC256D6C01AC /* OpenAPIURLSession */; };
 		7430D6CA269BA4DFCD7F7873 /* WorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CC097D6621E762ECFEA2AF1 /* WorkoutView.swift */; };
@@ -29,6 +30,7 @@
 		A2C61677E67991EADE4E3211 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6876AF64938ABA30E54BA654 /* TodayView.swift */; };
 		A4668E65C4679276E6C73E87 /* OpenAPIRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = 2EF3189C128AA302D9BC5568 /* OpenAPIRuntime */; };
 		B3178870041CE2D3DA927789 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A9C15E015D4B23760451024 /* AppModel.swift */; };
+		BC0FCD798C371FF0A39297B0 /* TapThroughTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23846F762ECC5835B9234D0B /* TapThroughTests.swift */; };
 		C009DBEC471C8D23B70D6413 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D9366E06361DEF3417146C9 /* SettingsView.swift */; };
 		C0D1F425BEAAF674C4E031B3 /* API.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE3B33C9CDB761B71925EFF5 /* API.swift */; };
 		C2E94885C8F2815FC93451A5 /* Workout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58C397FA9ADFCBE26FF74312 /* Workout.swift */; };
@@ -49,6 +51,13 @@
 			remoteGlobalIDString = 398203EB958A9E2191E84B27;
 			remoteInfo = ForgeLab;
 		};
+		F74841BAC9EED50ACDBB3C08 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0914C95CE0997DC9DAA1D83A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 398203EB958A9E2191E84B27;
+			remoteInfo = ForgeLab;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
@@ -58,10 +67,13 @@
 		1E9E4D7281DF964DBE389928 /* upper30.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = upper30.json; sourceTree = "<group>"; };
 		1EECBDAC368656CED63DC3B4 /* BuildView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuildView.swift; sourceTree = "<group>"; };
 		204984B6A8E17F49723FDDAC /* EngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineTests.swift; sourceTree = "<group>"; };
+		23846F762ECC5835B9234D0B /* TapThroughTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapThroughTests.swift; sourceTree = "<group>"; };
 		29AF4B0DF21538796247A691 /* WorkoutController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutController.swift; sourceTree = "<group>"; };
 		2CC097D6621E762ECFEA2AF1 /* WorkoutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutView.swift; sourceTree = "<group>"; };
 		2D9366E06361DEF3417146C9 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		47F2C8A6AD6A6493DC623BC3 /* ForgeLabUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ForgeLabUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		48ED46C0D09B0A70FE67F122 /* SyncQueueTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncQueueTests.swift; sourceTree = "<group>"; };
+		4E57F582A83EF99271B954DC /* LiveServerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveServerTests.swift; sourceTree = "<group>"; };
 		5473E8FCDAEA78D81F330B5E /* Types+Components+Parameters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Types+Components+Parameters.swift"; sourceTree = "<group>"; };
 		56C666C88A2680F961EA10C9 /* full60.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = full60.json; sourceTree = "<group>"; };
 		58C397FA9ADFCBE26FF74312 /* Workout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workout.swift; sourceTree = "<group>"; };
@@ -85,7 +97,7 @@
 		EE2CD1058328937EA430FB66 /* Types+Components+Responses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Types+Components+Responses.swift"; sourceTree = "<group>"; };
 		EF71CAD580B5CD0DDCDF1390 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
 		EFB480019D9604EB1583E2B6 /* Types+Components+Schemas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Types+Components+Schemas.swift"; sourceTree = "<group>"; };
-		"TEMP_853F352B-409D-494A-AB83-92B42F33D320" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		"TEMP_13B985C5-2AE4-422C-9D4B-BCF47925A488" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -132,6 +144,7 @@
 			children = (
 				2283DE5FC7DA564375E5E49B /* ForgeLab */,
 				699C8CD69A469C843405675D /* ForgeLabTests */,
+				E2165F6B614E1380D0A6BAFA /* ForgeLabUITests */,
 				27D0251A55B55B5C8603A4C0 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -153,6 +166,7 @@
 			children = (
 				A32E141077A1D4DA4CA4728D /* ForgeLab.app */,
 				6BA26BBF7B39923D53C2975C /* ForgeLabTests.xctest */,
+				47F2C8A6AD6A6493DC623BC3 /* ForgeLabUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -173,6 +187,7 @@
 			isa = PBXGroup;
 			children = (
 				204984B6A8E17F49723FDDAC /* EngineTests.swift */,
+				4E57F582A83EF99271B954DC /* LiveServerTests.swift */,
 				48ED46C0D09B0A70FE67F122 /* SyncQueueTests.swift */,
 				8E94169431D8196B452FA565 /* Fixtures */,
 			);
@@ -212,10 +227,18 @@
 			path = App;
 			sourceTree = "<group>";
 		};
-		"TEMP_F234CA7E-FD3E-4AAB-BF06-F734A4952244" /* ios */ = {
+		E2165F6B614E1380D0A6BAFA /* ForgeLabUITests */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_853F352B-409D-494A-AB83-92B42F33D320" /* Signing.xcconfig */,
+				23846F762ECC5835B9234D0B /* TapThroughTests.swift */,
+			);
+			path = ForgeLabUITests;
+			sourceTree = "<group>";
+		};
+		"TEMP_1A3EFFFB-A1BA-422D-9F08-49485461AE76" /* ios */ = {
+			isa = PBXGroup;
+			children = (
+				"TEMP_13B985C5-2AE4-422C-9D4B-BCF47925A488" /* Signing.xcconfig */,
 			);
 			path = ios;
 			sourceTree = "<group>";
@@ -242,6 +265,24 @@
 			productName = ForgeLab;
 			productReference = A32E141077A1D4DA4CA4728D /* ForgeLab.app */;
 			productType = "com.apple.product-type.application";
+		};
+		3FCB177698E6CF6869387EC8 /* ForgeLabUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2FE7DF3F1BCC740356E2F327 /* Build configuration list for PBXNativeTarget "ForgeLabUITests" */;
+			buildPhases = (
+				9B9CB09BE4EA4EA5394B8CA9 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B3F968CB2BA9092CE21E0902 /* PBXTargetDependency */,
+			);
+			name = ForgeLabUITests;
+			packageProductDependencies = (
+			);
+			productName = ForgeLabUITests;
+			productReference = 47F2C8A6AD6A6493DC623BC3 /* ForgeLabUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 		6CCA6A825ED8C55A29B22305 /* ForgeLabTests */ = {
 			isa = PBXNativeTarget;
@@ -274,6 +315,10 @@
 					398203EB958A9E2191E84B27 = {
 						ProvisioningStyle = Automatic;
 					};
+					3FCB177698E6CF6869387EC8 = {
+						ProvisioningStyle = Automatic;
+						TestTargetID = 398203EB958A9E2191E84B27;
+					};
 					6CCA6A825ED8C55A29B22305 = {
 						ProvisioningStyle = Automatic;
 					};
@@ -299,6 +344,7 @@
 			targets = (
 				398203EB958A9E2191E84B27 /* ForgeLab */,
 				6CCA6A825ED8C55A29B22305 /* ForgeLabTests */,
+				3FCB177698E6CF6869387EC8 /* ForgeLabUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -317,11 +363,20 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		9B9CB09BE4EA4EA5394B8CA9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BC0FCD798C371FF0A39297B0 /* TapThroughTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		C610E630FD6C98B95F2413D3 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				878FC91AAFE4CFD2C279F704 /* EngineTests.swift in Sources */,
+				49D569DDFD836195EDDAA48C /* LiveServerTests.swift in Sources */,
 				01DC9AA318C397954997300E /* SyncQueueTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -366,12 +421,17 @@
 			target = 398203EB958A9E2191E84B27 /* ForgeLab */;
 			targetProxy = 6D71F710E8A3060085537E40 /* PBXContainerItemProxy */;
 		};
+		B3F968CB2BA9092CE21E0902 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 398203EB958A9E2191E84B27 /* ForgeLab */;
+			targetProxy = F74841BAC9EED50ACDBB3C08 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		091B17FE944D6C207F59375F /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_853F352B-409D-494A-AB83-92B42F33D320" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_13B985C5-2AE4-422C-9D4B-BCF47925A488" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -471,6 +531,23 @@
 			};
 			name = Debug;
 		};
+		2FBD82B6E9FE8A985C16CB75 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.schwim23.forgelab.ForgeLabUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ForgeLab;
+			};
+			name = Debug;
+		};
 		6B1B065CC2469EE5851F78DD /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -489,7 +566,7 @@
 		};
 		9EEE620F59943FDE2E6DE3DA /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_853F352B-409D-494A-AB83-92B42F33D320" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_13B985C5-2AE4-422C-9D4B-BCF47925A488" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -548,6 +625,23 @@
 			};
 			name = Release;
 		};
+		C12E05B8DDFDD880C4B90F1A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.schwim23.forgelab.ForgeLabUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ForgeLab;
+			};
+			name = Release;
+		};
 		CB91194B33AAAC76C121A15E /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -572,6 +666,15 @@
 			buildConfigurations = (
 				6B1B065CC2469EE5851F78DD /* Debug */,
 				CB91194B33AAAC76C121A15E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		2FE7DF3F1BCC740356E2F327 /* Build configuration list for PBXNativeTarget "ForgeLabUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2FBD82B6E9FE8A985C16CB75 /* Debug */,
+				C12E05B8DDFDD880C4B90F1A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

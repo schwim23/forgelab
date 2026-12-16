@@ -8,11 +8,15 @@ typealias Schemas = Components.Schemas
 /// Where the server is (from Config/Server.xcconfig, through Info.plist) and how to talk to it.
 enum Server {
     static var url: URL? {
+        #if DEBUG
+        // UI tests point a debug build at a server on this Mac.
+        if let text = ProcessInfo.processInfo.environment["FORGE_SERVER"] { return URL(string: text) }
+        #endif
         guard let text = Bundle.main.object(forInfoDictionaryKey: "ForgeServer") as? String, !text.isEmpty else { return nil }
         return URL(string: text)
     }
 
-    static func client(token: String?) -> Client? {
+    static func client(token: String?, url: URL? = Server.url) -> Client? {
         guard let url else { return nil }
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 15

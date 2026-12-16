@@ -17,7 +17,7 @@ struct SummaryView: View {
                 Text("\(w.focus.focusName), done").font(.largeTitle.bold())
                 Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 12) {
                     GridRow { stat("Time", clock(w.active(at: w.finishedAt ?? Date()))); stat("Sets", "\(w.sets.count)") }
-                    GridRow { stat("Weight moved", "\(number(w.totalWeight)) lb"); stat("Run", "\(number(w.runMiles)) mi") }
+                    GridRow { stat("Weight moved", "\(number(w.totalWeight)) lb"); stat("Run", "\(miles(w.runMiles)) mi") }
                 }
                 Text("Heart rate, zones and calories come with the Watch app.").font(.footnote).foregroundStyle(Color.ash)
 
@@ -80,7 +80,7 @@ struct SummaryView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Next time").font(.headline)
                     ForEach(result.nextWeights, id: \.exerciseId) { next in
-                        Text("\(next.name): \(next.weightLb.map { "\(number($0)) lb" } ?? "bodyweight"), \(next.repsLow)–\(next.repsHigh)\(next.progressed ? " ↑" : "")")
+                        Text("\(next.name): \(next.weightLb.map { "\(number($0)) lb" } ?? "no weight yet"), \(next.repsLow)–\(next.repsHigh)\(next.progressed ? " ↑" : "")")
                     }
                 }
             }

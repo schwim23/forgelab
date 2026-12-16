@@ -103,7 +103,13 @@ final class WorkoutController: WorkoutCommands {
         shownCard = workout.cardsLeft
         guard let card = workout.current, card.kind == .lift else { return }
         reps = card.repsHigh ?? card.repsLow ?? 10
-        weight = card.weight
+        weight = card.weight ?? lastWeight(card.exerciseId)
+    }
+
+    /// What you used last time, from History, for a move the planner has no weight for.
+    private func lastWeight(_ exercise: String?) -> Double? {
+        guard let exercise, let move = app?.history?.moves.first(where: { $0.exerciseId == exercise }) else { return nil }
+        return move.days.first?.sets.compactMap(\.weightLb).max()
     }
 
     // MARK: Saved copy

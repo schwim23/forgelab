@@ -51,6 +51,17 @@
                ReferencedContainer = "container:ForgeLab.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "3FCB177698E6CF6869387EC8"
+               BuildableName = "ForgeLabUITests.xctest"
+               BlueprintName = "ForgeLabUITests"
+               ReferencedContainer = "container:ForgeLab.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>

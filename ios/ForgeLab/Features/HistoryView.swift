@@ -62,7 +62,7 @@ struct SessionRow: View {
     private var details: String {
         var parts = ["\(session.sets) sets"]
         if session.totalWeightLb > 0 { parts.append("\(number(session.totalWeightLb)) lb moved") }
-        if session.runMi > 0 { parts.append("\(number(session.runMi)) mi run") }
+        if session.runMi > 0 { parts.append("\(miles(session.runMi)) mi run") }
         if let rpe = session.effortRpe { parts.append("effort \(rpe)") }
         if session.status != "finished" { parts.append(session.status) }
         return parts.joined(separator: ", ")
