@@ -1,1 +1,130 @@
-# forgelab
+# Forge Lab
+
+Home gym coach: an iPhone and Apple Watch app (in `ios/`, from M2) plus a small Docker
+stack on Prometheus that plans varied 30, 45 or 60 minute sessions and keeps the log.
+The plan is [docs/PLAN.md](docs/PLAN.md); the design is [docs/DESIGN.md](docs/DESIGN.md);
+the API is [docs/api.md](docs/api.md).
+
+```
+docs/      PLAN.md, DESIGN.md, api.md (generated)
+shared/    exercises.yaml (the exercise library), openapi.json (generated)
+server/    FastAPI api, planner, Postgres 17, nightly backup (Docker Compose)
+ios/       iPhone and Watch app (M2 onward)
+```
+
+## Server (Prometheus)
+
+Everything runs in Docker; nothing is installed on the host. Commands run from `server/`.
+
+### Start the stack
+
+```sh
+cd ~/forgelab/server
+cp .env.example .env               # first time only
+sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
+make up                            # docker compose up -d --build
+curl http://127.0.0.1:8081/health  # {"status":"ok","db":"ok","version":"0.1.0"}
+```
+
+Three containers: `api` (FastAPI and the planner), `db` (Postgres 17, named volume
+`forgelab_pgdata`, no published port) and `backup`. On every start the api runs the Alembic
+migrations and loads `shared/exercises.yaml`, so editing a move is: edit the file,
+`make up`. `make logs` follows the api log; `make down` stops everything (data stays).
+
+The api binds to **127.0.0.1:8081** only. The plan says 8080, but Readcast already listens on
+127.0.0.1:8080 on Prometheus; change `API_PORT` in `.env` if you want another port.
+
+### Create a device token
+
+```sh
+make token NAME=iphone     # prints the token once; type it into the app's Settings
+make tokens                # list names
+docker compose exec api python -m app.tokens revoke iphone
+```
+
+Tokens are random, sent as `Authorization: Bearer <token>`, and stored only as a SHA-256
+hash. Every endpoint except `GET /health` needs one; an unknown token gets a 401.
+
+### Reach it from the iPhone
+
+The phone reaches the api over the tailnet with `tailscale serve`, which gives a real HTTPS
+certificate. Never Funnel. The plan's command was:
+
+```sh
+tailscale serve --bg --https=443 http://127.0.0.1:8080
+```
+
+On Prometheus use this instead:
+
+```sh
+tailscale serve --bg --https=8443 http://127.0.0.1:8081
+```
+
+- `8081` is where this stack listens (8080 is Readcast).
+- `--https=8443` because HTTPS port 443 on this machine's tailnet name most likely
+  already serves Readcast (`https://prometheus.<tailnet>.ts.net`); serving Forge Lab on 443
+  would replace it. Check first with `tailscale serve status`. If 443 is free, the plan's
+  port is fine.
+
+The app's server URL (in `ios/Config/Server.xcconfig`) is then
+`https://prometheus.<tailnet>.ts.net:8443`. The iPhone needs the Tailscale app on.
+
+### Tests
+
+```sh
+make test        # everything: planner tests plus API tests on a throwaway forgelab_test database
+make test-unit   # planner only, no database
+```
+
+The planner suite includes a property test: 500 plans over a fake 8-week history, each
+checked against every rule (time budget, 7-day and 2-week variety, station limit, cut order,
+48 hours between leg-heavy days, no intervals before Alpha Fit, sprints weekly, speeds inside
+the pace zones, double progression, repeatability).
+
+### API description
+
+```sh
+make openapi     # writes shared/openapi.json and docs/api.md from the running code
+```
+
+The iPhone client is generated from `shared/openapi.json`. Interactive docs are switched off
+on the server; read `docs/api.md`.
+
+### Backups
+
+The `backup` container runs `pg_dump` every night at 03:15 (`BACKUP_AT`) into
+`server/backups/` and keeps 14 days (`BACKUP_KEEP_DAYS`). `make backup-now` takes one
+immediately. To restore a dump into the running database:
+
+```sh
+docker compose exec -T db pg_restore -U forgelab -d forgelab --clean --if-exists < backups/forgelab_YYYY-MM-DD_HHMM.dump
+```
+
+### Configuration (`server/.env`)
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `POSTGRES_PASSWORD` | none | Database password; required |
+| `API_PORT` | 8081 | Host port on 127.0.0.1 |
+| `TZ` | America/New_York | "Today" for plans and recommendations |
+| `BACKUP_AT`, `BACKUP_KEEP_DAYS` | 03:15, 14 | Nightly dump time and retention |
+| `RECAP_ENABLED`, `RECAP_MODEL`, `ANTHROPIC_API_KEY` | off | Optional Claude API recap, built in M6; `POST /sessions/{id}/recap` is a 501 stub until then |
+
+Only `.env.example` is committed; `.env` and `backups/` are ignored by git.
+
+### How the planner decides
+
+All rules are pure functions in `server/app/planner/` with no database access:
+
+- `builder.py`: the five parts sized by the 30/45/60 table, time estimated from the steps,
+  fitted to within a minute or two; cut order finisher, circuit rounds, strength sets.
+- `slots.py`: fills each movement slot from its pool; circuit moves don't repeat within
+  7 days unless the pool runs out; strength lifts hold 2 weeks then rotate; at most two
+  stations plus the treadmill per circuit; favorites come up more, banned never.
+- `recovery.py`: 48 hours between leg-heavy days (Alpha Fit counts), no intervals the day
+  before Alpha Fit (log the class ahead with `POST /outside`), sprints at most weekly, and
+  today's recommendation.
+- `pace.py`: run speeds start at the low end of your zones; countdown = distance / speed.
+- `progression.py`: double progression per move.
+
+The same options, history, date and seed always give the same plan.
