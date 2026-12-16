@@ -1,0 +1,3 @@
+// Automatic signing with your team. Put it in Team.xcconfig next to this file, which git ignores:
+// DEVELOPMENT_TEAM = ABCDE12345
+#include? "Team.xcconfig"

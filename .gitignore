@@ -14,3 +14,5 @@ DerivedData/
 *.xcuserstate
 Config/Secrets.xcconfig
 server/.env.bak*
+# Each developer's own signing team
+ios/**/Team.xcconfig

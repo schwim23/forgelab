@@ -1,0 +1,65 @@
+# Throwaway M0 spike app (docs/PLAN.md, M0). Run `xcodegen` here after editing this file.
+name: Spikes
+options:
+  bundleIdPrefix: com.schwim23.forgelab
+  deploymentTarget:
+    iOS: "26.0"
+    watchOS: "26.0"
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Spikes:
+    type: application
+    platform: iOS
+    sources: [Phone]
+    dependencies:
+      - target: SpikesWatch
+    info:
+      path: Phone/Info.plist
+      properties:
+        CFBundleDisplayName: Spikes
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        NSMicrophoneUsageDescription: Spikes listens through your AirPods to test spoken commands.
+        NSSpeechRecognitionUsageDescription: Spikes turns what you say into text on this iPhone.
+        NSHealthShareUsageDescription: Spikes shows the heart rate and calories from your Watch workout.
+        NSHealthUpdateUsageDescription: Spikes saves the test workout to Apple Health.
+    entitlements:
+      path: Phone/Spikes.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.schwim23.forgelab.spikes
+        TARGETED_DEVICE_FAMILY: "1"
+  SpikesWatch:
+    type: application
+    platform: watchOS
+    sources: [Watch]
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: Spikes
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.schwim23.forgelab.spikes
+        WKBackgroundModes: [workout-processing]
+        NSHealthShareUsageDescription: Spikes reads your heart rate and calories during the test workout.
+        NSHealthUpdateUsageDescription: Spikes saves the test workout to Apple Health.
+    entitlements:
+      path: Watch/SpikesWatch.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.schwim23.forgelab.spikes.watchkitapp
