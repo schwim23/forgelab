@@ -520,6 +520,23 @@ def build_plan(opts: PlanOptions, lib: Library, history: History, zones: PaceZon
     return BuildResult(plan=plan, seed=seed, warnings=warnings)
 
 
+def plan_moves(plan: Plan) -> dict[str, str]:
+    """exercise id -> part it was planned in ("strength", "strength_pair", "circuit")."""
+    moves: dict[str, str] = {}
+    for part in plan.parts:
+        if part.kind == "strength":
+            for main, pair, _ in strength_groups(part):
+                if main.exercise_id:
+                    moves[main.exercise_id] = "strength"
+                if pair and pair.exercise_id:
+                    moves[pair.exercise_id] = "strength_pair"
+        elif part.kind == "circuit":
+            for s in part.steps:
+                if s.exercise_id:
+                    moves[s.exercise_id] = "circuit"
+    return moves
+
+
 def find_step(plan: Plan, item_id: str) -> tuple[Part, Step]:
     """Item ids are "<part index>.<step index>", counted from 0 in the plan JSON."""
     try:

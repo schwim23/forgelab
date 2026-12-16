@@ -1,0 +1,75 @@
+"""API tests run against a throwaway <db>_test database (make test sets RUN_DB_TESTS=1).
+
+The schema is built with the real Alembic migrations, so the migrations are tested too.
+"""
+
+import os
+
+import pytest
+
+if not os.environ.get("RUN_DB_TESTS"):
+    collect_ignore_glob = ["test_*.py"]
+else:
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.engine import make_url
+
+    _url = make_url(os.environ["DATABASE_URL"])
+    _test_url = _url.set(database=f"{_url.database}_test")
+    _admin = create_engine(_url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    with _admin.connect() as conn:
+        if not conn.scalar(text("select 1 from pg_database where datname = :d"),
+                           {"d": _test_url.database}):
+            conn.execute(text(f'create database "{_test_url.database}"'))
+    _admin.dispose()
+    os.environ["DATABASE_URL"] = _test_url.render_as_string(hide_password=False)
+
+    from app import db as app_db
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    app_db.get_engine.cache_clear()
+    app_db._sessionmaker.cache_clear()
+
+    with app_db.get_engine().begin() as conn:
+        conn.execute(text("drop schema public cascade; create schema public"))
+    command.upgrade(Config(os.path.join(os.path.dirname(__file__), "..", "..", "alembic.ini")), "head")
+
+    TABLES = ("set_logs", "run_segments", "hr_summaries", "sessions", "plans", "exercise_prefs",
+              "outside_sessions", "device_tokens", "settings", "exercises")
+
+    @pytest.fixture(autouse=True)
+    def clean_db():
+        from seed.load import seed
+
+        with app_db.get_engine().begin() as conn:
+            conn.execute(text(f"truncate {', '.join(TABLES)} restart identity cascade"))
+        with app_db._sessionmaker()() as db:
+            seed(db)
+        yield
+
+    @pytest.fixture
+    def db():
+        with app_db._sessionmaker()() as session:
+            yield session
+
+    @pytest.fixture
+    def client():
+        from fastapi.testclient import TestClient
+
+        from app.main import app
+
+        with TestClient(app) as c:
+            yield c
+
+    @pytest.fixture
+    def token(capsys):
+        from app.tokens import main
+
+        assert main(["create", "test-phone"]) == 0
+        return capsys.readouterr().out.strip()
+
+    @pytest.fixture
+    def auth(token):
+        return {"Authorization": f"Bearer {token}"}

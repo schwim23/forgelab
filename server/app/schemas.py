@@ -1,0 +1,263 @@
+"""Request and response types. The plan itself is app.planner.types.Plan."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date as Date
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+from .planner.types import ZONES, Focus, Intensity, Plan, Step, Zone
+
+ClientId = Annotated[str, Field(min_length=1, max_length=64)]
+
+
+class Health(BaseModel):
+    status: Literal["ok", "degraded"]
+    db: Literal["ok", "error"]
+    version: str
+
+
+# --------------------------------------------------------------------------- settings
+
+
+class SettingsOut(BaseModel):
+    pace_zones: dict[str, list[float]] = Field(
+        description="Treadmill speeds in mph per zone: walk, easy, moderate, hard, sprint -> [low, high]")
+    max_hr: int | None
+    rest_weekday: int | None = Field(description="0 = Monday ... 6 = Sunday")
+    units: str
+    equipment: list[str] = Field(description="Stations used by active moves (read only)")
+    favorites: list[str]
+    banned: list[str]
+
+
+class SettingsUpdate(BaseModel):
+    """Every field is optional; only the fields you send change."""
+
+    pace_zones: dict[str, list[float]] | None = None
+    max_hr: int | None = Field(None, ge=100, le=230)
+    rest_weekday: int | None = Field(None, ge=0, le=6)
+    units: Literal["imperial", "metric"] | None = None
+    favorites: list[str] | None = None
+    banned: list[str] | None = None
+
+    @field_validator("pace_zones")
+    @classmethod
+    def _zones(cls, v: dict[str, list[float]] | None) -> dict[str, list[float]] | None:
+        if v is None:
+            return v
+        for zone, rng in v.items():
+            if zone not in ZONES:
+                raise ValueError(f"unknown zone {zone!r}")
+            if len(rng) != 2 or not (0 < rng[0] <= rng[1] <= 15):
+                raise ValueError(f"zone {zone!r} needs [low, high] mph with low <= high")
+        return v
+
+
+# --------------------------------------------------------------------------- plans
+
+
+class RecommendationOut(BaseModel):
+    date: Date
+    focus: Focus
+    minutes: int
+    intensity: Intensity
+    reason: str
+    rest_day: bool
+    legs_ready: bool
+
+
+class PlanRequest(BaseModel):
+    focus: Focus
+    minutes: Literal[30, 45, 60]
+    run: bool = True
+    run_distance_mi: Literal[0.25, 0.5] | None = Field(
+        None, description="Distance per circuit run; default 0.5 Upper and Core, 0.25 Lower and Full")
+    intensity: Intensity = "standard"
+    skip: list[str] = Field(default_factory=list, description="Exercise ids to leave out today")
+    date: Date | None = Field(None, description="Defaults to today on Prometheus")
+    seed: int | None = Field(None, description="Defaults to one derived from the date and options")
+
+
+class PlanOut(BaseModel):
+    id: uuid.UUID
+    plan_date: Date
+    seed: int
+    created_at: datetime
+    warnings: list[str] = Field(default_factory=list)
+    plan: Plan
+
+
+class SwapRequest(BaseModel):
+    item_id: str = Field(description='"<part index>.<step index>" in the plan JSON, e.g. "1.0"')
+
+
+class SwapOut(BaseModel):
+    item_id: str
+    options: list[Step]
+
+
+# --------------------------------------------------------------------------- sessions
+
+
+class SessionCreate(BaseModel):
+    plan_id: uuid.UUID
+    id: uuid.UUID | None = Field(
+        None, description="Optional client-made id, so a session started offline keeps its id")
+    started_at: datetime | None = None
+
+
+class SessionOut(BaseModel):
+    id: uuid.UUID
+    plan_id: uuid.UUID
+    started_at: datetime
+    status: str
+
+
+class _Event(BaseModel):
+    client_id: ClientId
+    at: datetime | None = None
+
+
+class SetEvent(_Event):
+    type: Literal["set"]
+    exercise_id: str
+    set_no: int = Field(ge=1)
+    reps: int = Field(ge=0, le=500)
+    weight_lb: float | None = Field(None, ge=0, le=1000)
+    rir: int | None = Field(None, ge=0, le=10)
+
+
+class RunEvent(_Event):
+    type: Literal["run"]
+    zone: Zone
+    distance_mi: float = Field(ge=0, le=10)
+    target_mph: float | None = Field(None, ge=0, le=15)
+    actual_mph: float | None = Field(None, ge=0, le=15)
+    seconds: int = Field(ge=0, le=36000)
+
+
+class SkipEvent(_Event):
+    type: Literal["skip"]
+    item_id: str | None = None
+    exercise_id: str | None = None
+
+
+class SwapEvent(_Event):
+    type: Literal["swap"]
+    item_id: str | None = None
+    from_exercise_id: str
+    to_exercise_id: str
+
+
+class NoteEvent(_Event):
+    type: Literal["note"]
+    text: str = Field(min_length=1, max_length=2000)
+
+
+Event = Annotated[SetEvent | RunEvent | SkipEvent | SwapEvent | NoteEvent, Field(discriminator="type")]
+
+
+class EventsIn(BaseModel):
+    events: list[Event] = Field(max_length=500)
+
+
+class EventsOut(BaseModel):
+    accepted: int
+    duplicates: int
+
+
+class HrIn(BaseModel):
+    avg_hr: int | None = Field(None, ge=30, le=250)
+    max_hr: int | None = Field(None, ge=30, le=250)
+    kcal_active: float | None = Field(None, ge=0, le=5000)
+    zone_seconds: list[int] = Field(default_factory=lambda: [0] * 5, min_length=5, max_length=5)
+
+
+class FinishIn(BaseModel):
+    ended_at: datetime | None = None
+    effort_rpe: int | None = Field(None, ge=1, le=10)
+    energy: int | None = Field(None, ge=1, le=5)
+    sore: list[str] = Field(default_factory=list)
+    hr: HrIn | None = None
+
+
+class Best(BaseModel):
+    exercise_id: str
+    name: str
+    weight_lb: float
+    reps: int
+    previous_best_lb: float
+
+
+class NextWeight(BaseModel):
+    exercise_id: str
+    name: str
+    weight_lb: float | None
+    reps_low: int
+    reps_high: int
+    progressed: bool
+
+
+class FinishOut(BaseModel):
+    session_id: uuid.UUID
+    new_bests: list[Best]
+    next_weights: list[NextWeight]
+
+
+# --------------------------------------------------------------------------- outside, history
+
+
+class OutsideIn(BaseModel):
+    date: Date
+    kind: Literal["alpha_fit", "peloton"]
+    minutes: int | None = Field(None, ge=1, le=300)
+    notes: str | None = Field(None, max_length=2000)
+
+
+class OutsideOut(OutsideIn):
+    id: int
+
+
+class SetOut(BaseModel):
+    reps: int
+    weight_lb: float | None
+    rir: int | None
+
+
+class MoveDay(BaseModel):
+    date: Date
+    sets: list[SetOut]
+
+
+class MoveHistory(BaseModel):
+    exercise_id: str
+    name: str
+    last_date: Date
+    best_weight_lb: float | None
+    days: list[MoveDay]
+
+
+class HistorySession(BaseModel):
+    id: uuid.UUID
+    date: Date
+    focus: str
+    plan_minutes: int
+    minutes: int | None
+    status: str
+    sets: int
+    total_weight_lb: float
+    run_mi: float
+    avg_hr: int | None
+    kcal_active: float | None
+    effort_rpe: int | None
+    energy: int | None
+
+
+class HistoryOut(BaseModel):
+    sessions: list[HistorySession]
+    outside: list[OutsideOut]
+    moves: list[MoveHistory]

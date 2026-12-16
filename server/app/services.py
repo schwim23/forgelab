@@ -1,0 +1,142 @@
+"""Turn database rows into planner inputs, and shared queries for the routes."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .config import local_date, local_tz
+from .exercise_library import to_exercise
+from .models import Exercise as ExerciseRow
+from .models import (
+    ExercisePref, OutsideSession, PlanRow, RunSegment, SessionRow, SetLog, Setting,
+)
+from .planner.builder import plan_moves
+from .planner.types import DayRecord, History, Library, PaceZones, Plan, SetRecord
+
+HISTORY_DAYS = 63  # nine weeks covers the 7-day and 2-week rules with room to spare
+PROGRESSION_DAYS = 365
+
+
+def get_settings_row(db: Session) -> Setting:
+    row = db.get(Setting, 1)
+    if row is None:
+        row = Setting(id=1, pace_zones=PaceZones().as_dict(), max_hr=None, rest_weekday=6,
+                      units="imperial")
+        db.add(row)
+        db.commit()
+    return row
+
+
+def load_library(db: Session) -> Library:
+    rows = db.scalars(select(ExerciseRow)).all()
+    exercises = {
+        r.id: to_exercise({
+            "id": r.id, "name": r.name, "slot": r.slot, "station": r.station,
+            "equipment": r.equipment, "unilateral": r.unilateral, "rep_range": r.rep_range,
+            "load_increment_lb": r.load_increment_lb, "cues": r.cues, "measure": r.measure,
+            "tags": r.tags, "active": r.active,
+        })
+        for r in rows
+    }
+    prefs = db.scalars(select(ExercisePref)).all()
+    return Library(
+        exercises=exercises,
+        favorites=frozenset(p.exercise_id for p in prefs if p.state == "favorite"),
+        banned=frozenset(p.exercise_id for p in prefs if p.state == "banned"),
+    )
+
+
+def load_zones(db: Session) -> PaceZones:
+    return PaceZones.from_dict(get_settings_row(db).pace_zones)
+
+
+def start_of(day: date) -> datetime:
+    return datetime.combine(day, time.min, tzinfo=local_tz())
+
+
+def session_moves(plan: Plan, notes: list[dict], logged: set[str]) -> dict[str, str]:
+    """What was actually done: the plan, with swaps and skips applied, plus anything logged."""
+    moves = plan_moves(plan)
+    for ev in notes:
+        if ev.get("type") == "swap" and ev.get("from_exercise_id") in moves:
+            moves[ev["to_exercise_id"]] = moves.pop(ev["from_exercise_id"])
+        elif ev.get("type") == "skip" and ev.get("exercise_id") in moves:
+            if ev["exercise_id"] not in logged:
+                moves.pop(ev["exercise_id"])
+    for ex_id in logged:
+        moves.setdefault(ex_id, "circuit")
+    return moves
+
+
+def counted_sessions(db: Session, since: date) -> list[tuple[SessionRow, PlanRow]]:
+    """Sessions that happened: finished, or with at least one logged set or run."""
+    rows = db.execute(
+        select(SessionRow, PlanRow).join(PlanRow, SessionRow.plan_id == PlanRow.id)
+        .where(SessionRow.started_at >= start_of(since), SessionRow.status != "abandoned")
+        .order_by(SessionRow.started_at)
+    ).all()
+    ids = [s.id for s, _ in rows]
+    with_logs = set()
+    if ids:
+        with_logs |= set(db.scalars(select(SetLog.session_id).where(SetLog.session_id.in_(ids))))
+        with_logs |= set(db.scalars(select(RunSegment.session_id).where(RunSegment.session_id.in_(ids))))
+    return [(s, p) for s, p in rows if s.status == "finished" or s.id in with_logs]
+
+
+def load_history(db: Session, on: date) -> History:
+    since = on - timedelta(days=HISTORY_DAYS)
+    days: list[DayRecord] = []
+
+    sessions = counted_sessions(db, since)
+    ids = [s.id for s, _ in sessions]
+    logged: dict = defaultdict(set)
+    zones: dict = defaultdict(set)
+    if ids:
+        for sid, ex_id in db.execute(select(SetLog.session_id, SetLog.exercise_id)
+                                     .where(SetLog.session_id.in_(ids))):
+            logged[sid].add(ex_id)
+        for sid, zone in db.execute(select(RunSegment.session_id, RunSegment.zone)
+                                    .where(RunSegment.session_id.in_(ids))):
+            zones[sid].add(zone)
+    for s, p in sessions:
+        day = local_date(s.started_at)
+        if day > on:
+            continue
+        plan = Plan.model_validate(p.plan_json)
+        planned_zones = {st.zone for part in plan.parts if part.kind in ("circuit", "finisher")
+                         for st in part.steps if st.type == "run" and st.zone}
+        days.append(DayRecord(
+            day=day, kind="own", focus=p.focus,
+            moves=session_moves(plan, s.notes or [], logged[s.id]),
+            zones=frozenset(planned_zones | zones[s.id]),
+        ))
+
+    # Outside sessions, including ones booked ahead (the day-before-Alpha-Fit rule reads them).
+    for o in db.scalars(select(OutsideSession).where(
+            OutsideSession.date >= since, OutsideSession.date <= on + timedelta(days=7))):
+        days.append(DayRecord(day=o.date, kind=o.kind, focus="full" if o.kind == "alpha_fit" else None))
+
+    return History(days=tuple(sorted(days, key=lambda d: d.day)), sets=load_set_history(db, on))
+
+
+def load_set_history(db: Session, on: date, session_ids: list | None = None) -> dict:
+    """exercise id -> ((day, (SetRecord, ...)), ...) oldest first, one entry per session."""
+    q = (select(SetLog, SessionRow.started_at).join(SessionRow, SetLog.session_id == SessionRow.id)
+         .where(SessionRow.started_at >= start_of(on - timedelta(days=PROGRESSION_DAYS)),
+                SessionRow.started_at < start_of(on + timedelta(days=1)))
+         .order_by(SessionRow.started_at, SetLog.set_no, SetLog.id))
+    if session_ids is not None:
+        q = q.where(SetLog.session_id.in_(session_ids))
+    grouped: dict[str, dict] = defaultdict(dict)
+    for log, started in db.execute(q):
+        per_ex = grouped[log.exercise_id]
+        key = (started, log.session_id)
+        per_ex.setdefault(key, []).append(SetRecord(log.reps, log.weight_lb, log.rir))
+    return {
+        ex_id: tuple((local_date(k[0]), tuple(v)) for k, v in sorted(per.items(), key=lambda kv: kv[0][0]))
+        for ex_id, per in grouped.items()
+    }

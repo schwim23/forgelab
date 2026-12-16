@@ -1,0 +1,92 @@
+import random
+import uuid
+from datetime import date as Date
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+
+from ..config import today
+from ..db import get_db
+from ..models import PlanRow
+from ..planner import PlanError, PlanOptions, build_plan, recommend, swap_options_for
+from ..planner.builder import find_step, move_step
+from ..planner.progression import next_target
+from ..planner.types import Plan
+from ..schemas import PlanOut, PlanRequest, RecommendationOut, SwapOut, SwapRequest
+from ..services import get_settings_row, load_history, load_library, load_zones
+
+router = APIRouter(tags=["plans"])
+
+
+@router.get("/recommendation", response_model=RecommendationOut,
+            summary="Focus the planner suggests today and why")
+def recommendation(on: Date | None = Query(None, alias="date"),
+                   db: Session = Depends(get_db)) -> RecommendationOut:
+    on = on or today()
+    rec = recommend(load_history(db, on), on, get_settings_row(db).rest_weekday)
+    return RecommendationOut(date=on, **rec.__dict__)
+
+
+def _plan_out(row: PlanRow, warnings: list[str] | None = None) -> PlanOut:
+    return PlanOut(id=row.id, plan_date=row.plan_date, seed=row.seed, created_at=row.created_at,
+                   warnings=warnings if warnings is not None else row.options.get("warnings", []),
+                   plan=Plan.model_validate(row.plan_json))
+
+
+@router.post("/plans", response_model=PlanOut, status_code=201,
+             summary="Build a full session plan")
+def create_plan(body: PlanRequest, db: Session = Depends(get_db)) -> PlanOut:
+    on = body.date or today()
+    lib = load_library(db)
+    unknown = sorted(set(body.skip) - set(lib.exercises))
+    if unknown:
+        raise HTTPException(422, f"Unknown exercise ids in skip: {', '.join(unknown)}")
+    opts = PlanOptions(focus=body.focus, minutes=body.minutes, run=body.run,
+                       run_distance_mi=body.run_distance_mi, intensity=body.intensity,
+                       skip=frozenset(body.skip))
+    try:
+        result = build_plan(opts, lib, load_history(db, on), load_zones(db), on, body.seed)
+    except PlanError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    options = body.model_dump(mode="json", exclude={"date", "seed"})
+    options["warnings"] = result.warnings
+    row = PlanRow(plan_date=on, focus=body.focus, minutes=body.minutes, options=options,
+                  plan_json=result.plan.model_dump(mode="json"), seed=result.seed)
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return _plan_out(row, result.warnings)
+
+
+@router.get("/plans/{plan_id}", response_model=PlanOut, summary="A plan built earlier")
+def get_plan(plan_id: uuid.UUID, db: Session = Depends(get_db)) -> PlanOut:
+    row = db.get(PlanRow, plan_id)
+    if not row:
+        raise HTTPException(404, "No such plan")
+    return _plan_out(row)
+
+
+@router.post("/plans/{plan_id}/swap", response_model=SwapOut,
+             summary="Two other moves from the same slot")
+def swap(plan_id: uuid.UUID, body: SwapRequest, db: Session = Depends(get_db)) -> SwapOut:
+    row = db.get(PlanRow, plan_id)
+    if not row:
+        raise HTTPException(404, "No such plan")
+    plan = Plan.model_validate(row.plan_json)
+    lib = load_library(db)
+    history = load_history(db, row.plan_date)
+    try:
+        _, step = find_step(plan, body.item_id)
+        options = swap_options_for(plan, body.item_id, lib, history, row.plan_date, row.seed,
+                                   frozenset(row.options.get("skip", [])))
+    except PlanError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    rng = random.Random(f"{row.seed}:{body.item_id}:steps")
+    steps = []
+    for ex in options:
+        s = move_step(ex, rng, step.sets or 1)
+        if s.type == "lift":
+            t = next_target(ex, history.sets.get(ex.id, ()))
+            s.weight_lb, s.reps_low, s.reps_high = t.weight_lb, t.reps_low, t.reps_high
+        steps.append(s)
+    return SwapOut(item_id=body.item_id, options=steps)
