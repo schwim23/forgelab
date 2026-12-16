@@ -1,0 +1,15 @@
+# secrets and local state
+.env
+server/.env
+server/backups/
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+# macOS / Xcode (for the iOS half)
+.DS_Store
+xcuserdata/
+DerivedData/
+*.xcuserstate
+Config/Secrets.xcconfig

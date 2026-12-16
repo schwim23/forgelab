@@ -1,0 +1,748 @@
+# Forge Lab exercise library.
+#
+# The server loads this file into the exercises table every time the api container starts,
+# so editing a move here and restarting is all it takes. A move removed from this file is
+# marked inactive (never deleted, so old logs keep their names). To stop seeing a move
+# without editing the file, ban it in Settings instead.
+#
+# Fields
+#   id                 stable key; never rename one that has logs
+#   slot               horizontal_push | vertical_pull | row | vertical_push | accessory |
+#                      squat | hinge | single_leg | glute | core | carry | warmup | stretch
+#   station            where you stand: treadmill | FT2 | Smith | PowerBlock | bench | floor
+#                      (treadmill and floor do not count toward the two-station circuit limit)
+#   equipment          everything the move touches
+#   measure            reps (default) | seconds (holds, stretches) | steps (carries)
+#   rep_range          [low, high] in the unit of measure; per side when unilateral
+#   load_increment_lb  added after every set hits the top of the range; 0 = bodyweight
+#   cues               two or three short lines the coach can say out loud
+#   tags               warmup and stretch only: which focus days they suit
+#   active             false hides the move everywhere
+
+exercises:
+  # ---------------------------------------------------------------- horizontal push
+  - id: smith_bench_press
+    name: Smith bench press
+    slot: horizontal_push
+    station: Smith
+    equipment: [Smith, bench]
+    rep_range: [6, 10]
+    load_increment_lb: 5
+    cues: [Shoulder blades pinned back, Bar to the lower chest, Drive your feet into the floor]
+  - id: powerblock_bench_press
+    name: PowerBlock bench press
+    slot: horizontal_push
+    station: PowerBlock
+    equipment: [PowerBlock, bench]
+    rep_range: [8, 12]
+    load_increment_lb: 2.5
+    cues: [Elbows about forty five degrees, Lower slowly to the chest, Press up and slightly in]
+  - id: powerblock_incline_press
+    name: PowerBlock incline press
+    slot: horizontal_push
+    station: PowerBlock
+    equipment: [PowerBlock, bench]
+    rep_range: [8, 12]
+    load_increment_lb: 2.5
+    cues: [Bench on a low incline, Wrists stacked over elbows, Squeeze the chest at the top]
+  - id: smith_incline_press
+    name: Smith incline press
+    slot: horizontal_push
+    station: Smith
+    equipment: [Smith, bench]
+    rep_range: [6, 10]
+    load_increment_lb: 5
+    cues: [Bar to the upper chest, Keep your back on the bench, Smooth and controlled]
+  - id: ft2_cable_chest_press
+    name: FT2 cable chest press
+    slot: horizontal_push
+    station: FT2
+    equipment: [FT2]
+    rep_range: [10, 12]
+    load_increment_lb: 5
+    cues: [Staggered stance, Press out and together, Slow on the way back]
+  - id: feet_up_push_up
+    name: Feet-up push-up
+    slot: horizontal_push
+    station: bench
+    equipment: [bench]
+    rep_range: [8, 15]
+    load_increment_lb: 0
+    cues: [Feet on the bench, Body in one straight line, Chest all the way down]
+
+  # ---------------------------------------------------------------- vertical pull
+  - id: wide_grip_pulldown
+    name: Wide-grip pulldown
+    slot: vertical_pull
+    station: FT2
+    equipment: [FT2]
+    rep_range: [8, 12]
+    load_increment_lb: 5
+    cues: [Chest up, Pull elbows down to your ribs, Control it back up]
+  - id: close_grip_pulldown
+    name: Close-grip pulldown
+    slot: vertical_pull
+    station: FT2
+    equipment: [FT2]
+    rep_range: [8, 12]
+    load_increment_lb: 5
+    cues: [Lean back slightly, Handle to the upper chest, Full stretch at the top]
+  - id: neutral_grip_pulldown
+    name: Neutral-grip pulldown
+    slot: vertical_pull
+    station: FT2
+    equipment: [FT2]
+    rep_range: [8, 12]
+    load_increment_lb: 5
+    cues: [Palms facing each other, Drive the elbows down, Shoulders away from the ears]
+  - id: single_arm_cable_pulldown
+    name: Single-arm cable pulldown
+    slot: vertical_pull
+    station: FT2
+    equipment: [FT2]
+    unilateral: true
+    rep_range: [10, 12]
+    load_increment_lb: 2.5
+    cues: [Kneel tall, Pull the elbow to your hip, Reach long at the top]
+  - id: straight_arm_cable_pulldown
+    name: Straight-arm cable pulldown
+    slot: vertical_pull
+    station: FT2
+    equipment: [FT2]
+    rep_range: [12, 15]
+    load_increment_lb: 2.5
+    cues: [Soft elbows, Sweep the bar to your thighs, Squeeze the lats]
+
+  # ---------------------------------------------------------------- row
+  - id: seated_cable_row
+    name: Seated cable row
+    slot: row
+    station: FT2
+    equipment: [FT2]
+    rep_range: [8, 12]
+    load_increment_lb: 5
+    cues: [Sit tall, Pull to your belly button, Squeeze the shoulder blades]
+  - id: single_arm_powerblock_row
+    name: Single-arm PowerBlock row
+    slot: row
+    station: PowerBlock
+    equipment: [PowerBlock, bench]
+    unilateral: true
+    rep_range: [8, 12]
+    load_increment_lb: 2.5
+    cues: [Hand and knee on the bench, Row to the hip, Don't twist]
+  - id: chest_supported_row
+    name: Chest-supported row
+    slot: row
+    station: PowerBlock
+    equipment: [PowerBlock, bench]
+    rep_range: [10, 12]
+    load_increment_lb: 2.5
+    cues: [Chest on the incline bench, Elbows back, Pause at the top]
+  - id: smith_inverted_row
+    name: Smith inverted row
+    slot: row
+    station: Smith
+    equipment: [Smith]
+    rep_range: [8, 12]
+    load_increment_lb: 0
+    cues: [Body straight like a plank, Chest to the bar, Lower slowly]
+  - id: single_arm_cable_row
+    name: Single-arm cable row
+    slot: row
+    station: FT2
+    equipment: [FT2]
+    unilateral: true
+    rep_range: [10, 12]
+    load_increment_lb: 2.5
+    cues: [Split stance, Row to the ribs, Let the shoulder reach forward]
+
+  # ---------------------------------------------------------------- vertical push
+  - id: seated_powerblock_press
+    name: Seated PowerBlock press
+    slot: vertical_push
+    station: PowerBlock
+    equipment: [PowerBlock, bench]
+    rep_range: [8, 10]
+    load_increment_lb: 2.5
+    cues: [Back against the bench, Press straight up, Lower to ear height]
+  - id: standing_powerblock_press
+    name: Standing PowerBlock press
+    slot: vertical_push
+    station: PowerBlock
+    equipment: [PowerBlock]
+    rep_range: [8, 10]
+    load_increment_lb: 2.5
+    cues: [Squeeze glutes and abs, Press overhead, Don't lean back]
+  - id: smith_overhead_press
+    name: Smith overhead press
+    slot: vertical_push
+    station: Smith
+    equipment: [Smith, bench]
+    rep_range: [6, 10]
+    load_increment_lb: 5
+    cues: [Bar in front of the face, Lock out overhead, Ribs down]
+  - id: half_kneeling_single_arm_press
+    name: Half-kneeling single-arm press
+    slot: vertical_push
+    station: PowerBlock
+    equipment: [PowerBlock]
+    unilateral: true
+    rep_range: [8, 10]
+    load_increment_lb: 2.5
+    cues: [Down knee under the hip, Press up and slightly in, Stay tall]
+  - id: arnold_press
+    name: Arnold press
+    slot: vertical_push
+    station: PowerBlock
+    equipment: [PowerBlock, bench]
+    rep_range: [8, 12]
+    load_increment_lb: 2.5
+    cues: [Start palms facing you, Rotate as you press, Control the way down]
+
+  # ---------------------------------------------------------------- shoulder or arm accessory
+  - id: face_pull
+    name: Face pull
+    slot: accessory
+    station: FT2
+    equipment: [FT2]
+    rep_range: [12, 15]
+    load_increment_lb: 2.5
+    cues: [Rope to your forehead, Elbows high, Thumbs back]
+  - id: cable_lateral_raise
+    name: Cable lateral raise
+    slot: accessory
+    station: FT2
+    equipment: [FT2]
+    unilateral: true
+    rep_range: [12, 15]
+    load_increment_lb: 2.5
+    cues: [Lead with the elbow, Stop at shoulder height, Slow down]
+  - id: powerblock_lateral_raise
+    name: PowerBlock lateral raise
+    slot: accessory
+    station: PowerBlock
+    equipment: [PowerBlock]
+    rep_range: [12, 15]
+    load_increment_lb: 2.5
+    cues: [Slight bend in the elbows, Raise out to the sides, No swinging]
+  - id: powerblock_curl
+    name: PowerBlock curl
+    slot: accessory
+    station: PowerBlock
+    equipment: [PowerBlock]
+    rep_range: [10, 12]
+    load_increment_lb: 2.5
+    cues: [Elbows pinned to your sides, Squeeze at the top, Lower slowly]
+  - id: cable_triceps_pushdown
+    name: Cable triceps pushdown
+    slot: accessory
+    station: FT2
+    equipment: [FT2]
+    rep_range: [10, 15]
+    load_increment_lb: 2.5
+    cues: [Elbows at your sides, Push all the way down, Only the forearms move]
+  - id: overhead_cable_extension
+    name: Overhead cable extension
+    slot: accessory
+    station: FT2
+    equipment: [FT2]
+    rep_range: [10, 12]
+    load_increment_lb: 2.5
+    cues: [Face away from the stack, Elbows by your ears, Full stretch behind the head]
+
+  # ---------------------------------------------------------------- squat
+  - id: smith_squat
+    name: Smith squat
+    slot: squat
+    station: Smith
+    equipment: [Smith]
+    rep_range: [6, 8]
+    load_increment_lb: 5
+    cues: [Feet slightly forward, Sit down between your heels, Drive up through the whole foot]
+  - id: goblet_squat
+    name: Goblet squat
+    slot: squat
+    station: PowerBlock
+    equipment: [PowerBlock]
+    rep_range: [8, 12]
+    load_increment_lb: 5
+    cues: [Weight at your chest, Elbows inside the knees, Stand tall at the top]
+  - id: powerblock_front_squat
+    name: PowerBlock front squat
+    slot: squat
+    station: PowerBlock
+    equipment: [PowerBlock]
+    rep_range: [8, 10]
+    load_increment_lb: 5
+    cues: [Bells on the shoulders, Elbows up, Chest proud]
+  - id: heel_elevated_goblet_squat
+    name: Heel-elevated goblet squat
+    slot: squat
+    station: PowerBlock
+    equipment: [PowerBlock]
+    rep_range: [10, 12]
+    load_increment_lb: 5
+    cues: [Heels on a plate, Knees travel forward, Deep and upright]
+  - id: smith_split_squat
+    name: Smith split squat
+    slot: squat
+    station: Smith
+    equipment: [Smith]
+    unilateral: true
+    rep_range: [8, 10]
+    load_increment_lb: 5
+    cues: [Long stance, Back knee straight down, Push through the front heel]
+
+  # ---------------------------------------------------------------- hinge
+  - id: powerblock_rdl
+    name: PowerBlock Romanian deadlift
+    slot: hinge
+    station: PowerBlock
+    equipment: [PowerBlock]
+    rep_range: [8, 10]
+    load_increment_lb: 5
+    cues: [Push the hips back, Bells close to the legs, Stand up by squeezing glutes]
+  - id: smith_rdl
+    name: Smith Romanian deadlift
+    slot: hinge
+    station: Smith
+    equipment: [Smith]
+    rep_range: [8, 10]
+    load_increment_lb: 5
+    cues: [Soft knees, Bar slides down the thighs, Flat back]
+  - id: cable_pull_through
+    name: Cable pull-through
+    slot: hinge
+    station: FT2
+    equipment: [FT2]
+    rep_range: [10, 12]
+    load_increment_lb: 5
+    cues: [Face away from the stack, Hips back, Snap the hips forward]
+  - id: single_leg_powerblock_rdl
+    name: Single-leg PowerBlock Romanian deadlift
+    slot: hinge
+    station: PowerBlock
+    equipment: [PowerBlock]
+    unilateral: true
+    rep_range: [8, 10]
+    load_increment_lb: 5
+    cues: [Hips square to the floor, Back leg reaches long, Slow and balanced]
+
+  # ---------------------------------------------------------------- single leg
+  - id: reverse_lunge
+    name: Reverse lunge
+    slot: single_leg
+    station: PowerBlock
+    equipment: [PowerBlock]
+    unilateral: true
+    rep_range: [8, 10]
+    load_increment_lb: 5
+    cues: [Step back softly, Front shin vertical, Drive up through the front foot]
+  - id: walking_lunge
+    name: Walking lunge
+    slot: single_leg
+    station: PowerBlock
+    equipment: [PowerBlock]
+    unilateral: true
+    rep_range: [8, 10]
+    load_increment_lb: 5
+    cues: [Long steps, Torso tall, Back knee just above the floor]
+  - id: bulgarian_split_squat
+    name: Bulgarian split squat
+    slot: single_leg
+    station: bench
+    equipment: [PowerBlock, bench]
+    unilateral: true
+    rep_range: [8, 10]
+    load_increment_lb: 5
+    cues: [Back foot on the bench, Drop straight down, Front heel stays planted]
+  - id: step_up
+    name: Step-up
+    slot: single_leg
+    station: bench
+    equipment: [PowerBlock, bench]
+    unilateral: true
+    rep_range: [8, 10]
+    load_increment_lb: 5
+    cues: [Whole foot on the bench, Drive through the top leg, Control the way down]
+  - id: lateral_lunge
+    name: Lateral lunge
+    slot: single_leg
+    station: PowerBlock
+    equipment: [PowerBlock]
+    unilateral: true
+    rep_range: [8, 10]
+    load_increment_lb: 5
+    cues: [Big step to the side, Sit back into that hip, Other leg stays straight]
+
+  # ---------------------------------------------------------------- glute
+  - id: powerblock_hip_thrust
+    name: PowerBlock hip thrust
+    slot: glute
+    station: bench
+    equipment: [PowerBlock, bench]
+    rep_range: [10, 12]
+    load_increment_lb: 5
+    cues: [Shoulders on the bench, Chin tucked, Squeeze hard at the top]
+  - id: smith_hip_thrust
+    name: Smith hip thrust
+    slot: glute
+    station: Smith
+    equipment: [Smith, bench]
+    rep_range: [8, 12]
+    load_increment_lb: 5
+    cues: [Bar across the hips, Shins vertical at the top, Pause one second]
+  - id: glute_bridge
+    name: Glute bridge
+    slot: glute
+    station: floor
+    equipment: []
+    rep_range: [12, 15]
+    load_increment_lb: 0
+    cues: [Heels close to the hips, Press through the heels, Ribs down at the top]
+  - id: cable_kickback
+    name: Cable kickback
+    slot: glute
+    station: FT2
+    equipment: [FT2]
+    unilateral: true
+    rep_range: [12, 15]
+    load_increment_lb: 2.5
+    cues: [Hinge forward a little, Kick back and up, Don't arch the low back]
+
+  # ---------------------------------------------------------------- core
+  - id: crunch
+    name: Crunch
+    slot: core
+    station: floor
+    equipment: []
+    rep_range: [15, 20]
+    load_increment_lb: 0
+    cues: [Ribs toward hips, Exhale on the way up, Slow down]
+  - id: cable_crunch
+    name: Cable crunch
+    slot: core
+    station: FT2
+    equipment: [FT2]
+    rep_range: [10, 15]
+    load_increment_lb: 5
+    cues: [Kneel facing the stack, Curl the ribs down, Hips stay still]
+  - id: dead_bug
+    name: Dead bug
+    slot: core
+    station: floor
+    equipment: []
+    unilateral: true
+    rep_range: [8, 10]
+    load_increment_lb: 0
+    cues: [Low back pressed down, Opposite arm and leg, Move slowly]
+  - id: plank
+    name: Plank
+    slot: core
+    station: floor
+    equipment: []
+    measure: seconds
+    rep_range: [30, 45]
+    load_increment_lb: 0
+    cues: [Elbows under shoulders, Squeeze glutes, Breathe]
+  - id: hollow_hold
+    name: Hollow hold
+    slot: core
+    station: floor
+    equipment: []
+    measure: seconds
+    rep_range: [20, 30]
+    load_increment_lb: 0
+    cues: [Low back glued down, Arms and legs long, Bend the knees if it slips]
+  - id: pallof_press
+    name: Pallof press
+    slot: core
+    station: FT2
+    equipment: [FT2]
+    unilateral: true
+    rep_range: [10, 12]
+    load_increment_lb: 2.5
+    cues: [Side on to the stack, Press straight out, Don't let it pull you round]
+  - id: side_plank
+    name: Side plank
+    slot: core
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 40]
+    load_increment_lb: 0
+    cues: [Elbow under the shoulder, Hips high, Straight line head to heels]
+  - id: cable_woodchop
+    name: Cable woodchop
+    slot: core
+    station: FT2
+    equipment: [FT2]
+    unilateral: true
+    rep_range: [10, 12]
+    load_increment_lb: 2.5
+    cues: [High to low, Turn through the hips, Arms stay long]
+  - id: half_kneeling_cable_lift
+    name: Half-kneeling cable lift
+    slot: core
+    station: FT2
+    equipment: [FT2]
+    unilateral: true
+    rep_range: [10, 12]
+    load_increment_lb: 2.5
+    cues: [Low to high across the body, Stay tall on the knee, Ribs down]
+
+  # ---------------------------------------------------------------- carry
+  - id: farmer_carry
+    name: Farmer carry
+    slot: carry
+    station: PowerBlock
+    equipment: [PowerBlock]
+    measure: steps
+    rep_range: [30, 40]
+    load_increment_lb: 5
+    cues: [Tall and proud, Short quick steps, Crush the handles]
+  - id: suitcase_carry
+    name: Suitcase carry
+    slot: carry
+    station: PowerBlock
+    equipment: [PowerBlock]
+    unilateral: true
+    measure: steps
+    rep_range: [30, 40]
+    load_increment_lb: 5
+    cues: [Weight in one hand, Don't lean, Switch hands halfway]
+  - id: front_rack_carry
+    name: Front-rack carry
+    slot: carry
+    station: PowerBlock
+    equipment: [PowerBlock]
+    measure: steps
+    rep_range: [30, 40]
+    load_increment_lb: 5
+    cues: [Bells on the shoulders, Elbows forward, Brace and breathe]
+
+  # ---------------------------------------------------------------- warm-up (dynamic)
+  - id: cable_pull_apart
+    name: Cable pull-apart
+    slot: warmup
+    station: FT2
+    equipment: [FT2]
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [upper, full]
+    cues: [Light weight, Arms out wide, Squeeze between the shoulder blades]
+  - id: arm_circles
+    name: Arm circles
+    slot: warmup
+    station: floor
+    equipment: []
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [upper]
+    cues: [Ten each way, Start small, Finish big]
+  - id: warmup_push_up
+    name: Push-up
+    slot: warmup
+    station: floor
+    equipment: []
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [upper, full]
+    cues: [Easy pace, Full range, Just getting warm]
+  - id: bodyweight_squat
+    name: Bodyweight squat
+    slot: warmup
+    station: floor
+    equipment: []
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [lower, full, core]
+    cues: [Arms forward, Sit deep, Stand all the way up]
+  - id: leg_swing
+    name: Leg swing
+    slot: warmup
+    station: floor
+    equipment: []
+    unilateral: true
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [lower]
+    cues: [Hold the rack, Front to back, Let it swing freely]
+  - id: warmup_glute_bridge
+    name: Glute bridge
+    slot: warmup
+    station: floor
+    equipment: []
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [lower, core]
+    cues: [Squeeze at the top, Lower slowly, Wake the glutes up]
+  - id: hip_hinge_drill
+    name: Hip hinge drill
+    slot: warmup
+    station: floor
+    equipment: []
+    rep_range: [5, 5]
+    load_increment_lb: 0
+    tags: [lower, full]
+    cues: [Hands on the hips, Push the hips back, Flat back]
+  - id: worlds_greatest_stretch
+    name: World's greatest stretch
+    slot: warmup
+    station: floor
+    equipment: []
+    unilateral: true
+    rep_range: [5, 5]
+    load_increment_lb: 0
+    tags: [upper, lower, full, core]
+    cues: [Lunge forward, Elbow to the instep, Rotate and reach up]
+  - id: cat_cow
+    name: Cat-cow
+    slot: warmup
+    station: floor
+    equipment: []
+    rep_range: [8, 8]
+    load_increment_lb: 0
+    tags: [core, upper]
+    cues: [Round up, Arch down, Move with the breath]
+  - id: inchworm
+    name: Inchworm
+    slot: warmup
+    station: floor
+    equipment: []
+    rep_range: [5, 5]
+    load_increment_lb: 0
+    tags: [core, full]
+    cues: [Walk the hands out, Plank, Walk the feet in]
+  - id: light_goblet_squat
+    name: Light goblet squat
+    slot: warmup
+    station: PowerBlock
+    equipment: [PowerBlock]
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [full, lower]
+    cues: [Light dumbbell, Pause at the bottom, Open the hips]
+
+  # ---------------------------------------------------------------- stretch (held, cool-down)
+  - id: chest_stretch
+    name: Chest stretch on the FT2 upright
+    slot: stretch
+    station: FT2
+    equipment: [FT2]
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [upper, full]
+    cues: [Forearm on the upright, Turn away gently, Breathe slowly]
+  - id: lat_stretch
+    name: Lat stretch holding the FT2 frame
+    slot: stretch
+    station: FT2
+    equipment: [FT2]
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [upper, full]
+    cues: [Hold the frame, Sit the hips back, Feel it down the side]
+  - id: childs_pose
+    name: Child's pose
+    slot: stretch
+    station: floor
+    equipment: []
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [upper, core, full]
+    cues: [Knees wide, Reach the arms long, Relax the shoulders]
+  - id: cross_body_shoulder
+    name: Cross-body shoulder stretch
+    slot: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [upper]
+    cues: [Arm across the chest, Pull gently, Shoulder stays down]
+  - id: hip_flexor_stretch
+    name: Hip flexor stretch
+    slot: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [lower, full, core]
+    cues: [Half kneeling, Tuck the hips under, Lean forward a little]
+  - id: hamstring_stretch
+    name: Hamstring stretch on the bench
+    slot: stretch
+    station: bench
+    equipment: [bench]
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [lower, full]
+    cues: [Heel on the bench, Flat back, Hinge forward]
+  - id: figure_four_glute
+    name: Figure-4 glute stretch
+    slot: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [lower, full]
+    cues: [Ankle over the knee, Pull the leg in, Relax]
+  - id: quad_stretch
+    name: Quad stretch
+    slot: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [lower]
+    cues: [Heel to the glute, Knees together, Hold something for balance]
+  - id: cobra
+    name: Cobra
+    slot: stretch
+    station: floor
+    equipment: []
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [core]
+    cues: [Hands under the shoulders, Hips stay down, Lift the chest gently]
+  - id: thread_the_needle
+    name: Thread the needle
+    slot: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [upper, core]
+    cues: [On all fours, Slide the arm under, Let the shoulder sink]
+  - id: overhead_triceps_stretch
+    name: Overhead triceps stretch
+    slot: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [upper]
+    cues: [Hand down the back, Elbow up, Gentle pull]
