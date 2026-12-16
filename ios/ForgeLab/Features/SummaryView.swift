@@ -1,0 +1,149 @@
+import SwiftUI
+
+/// After the workout: what you did, three quick taps, then new bests and next weights from Prometheus.
+struct SummaryView: View {
+    @Environment(AppModel.self) private var app
+    let controller: WorkoutController
+    @State private var effort: Int?
+    @State private var energy: Int?
+    @State private var sore: Set<String> = []
+    @State private var saving = false
+    static let spots = ["Shoulders", "Elbows", "Wrists", "Lower back", "Hips", "Knees", "Ankles"]
+
+    var body: some View {
+        let w = controller.workout
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                Text("\(w.focus.focusName), done").font(.largeTitle.bold())
+                Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 12) {
+                    GridRow { stat("Time", clock(w.active(at: w.finishedAt ?? Date()))); stat("Sets", "\(w.sets.count)") }
+                    GridRow { stat("Weight moved", "\(number(w.totalWeight)) lb"); stat("Run", "\(number(w.runMiles)) mi") }
+                }
+                Text("Heart rate, zones and calories come with the Watch app.").font(.footnote).foregroundStyle(Color.ash)
+
+                if controller.summarySaved {
+                    saved
+                } else {
+                    taps
+                    Button(saving ? "Saving…" : "Save") {
+                        saving = true
+                        Task {
+                            await controller.finish(effort: effort, energy: energy, sore: sore.sorted())
+                            saving = false
+                        }
+                    }
+                    .buttonStyle(Primary())
+                    .disabled(saving)
+                }
+            }
+            .padding()
+        }
+    }
+
+    private func stat(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading) {
+            Text(label).font(.subheadline).foregroundStyle(Color.ash)
+            Text(value).font(.title.bold()).monospacedDigit()
+        }
+    }
+
+    @ViewBuilder private var taps: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Effort").font(.headline)
+            Chips(values: Array(1...10), chosen: $effort)
+            Text("Energy").font(.headline).padding(.top, 6)
+            Chips(values: Array(1...5), chosen: $energy)
+            Text("Anything sore?").font(.headline).padding(.top, 6)
+            FlowRow(spacing: 8) {
+                ForEach(Self.spots, id: \.self) { spot in
+                    let on = sore.contains(spot)
+                    Button(spot) { if on { sore.remove(spot) } else { sore.insert(spot) } }
+                        .buttonStyle(.bordered)
+                        .tint(on ? .ember : .gray)
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var saved: some View {
+        if let result = controller.result {
+            if !result.newBests.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("New bests").font(.headline).foregroundStyle(Color.ember)
+                    ForEach(result.newBests, id: \.exerciseId) { best in
+                        Text("\(best.name): \(best.reps) @ \(number(best.weightLb)) lb (was \(number(best.previousBestLb)))")
+                    }
+                }
+            }
+            if !result.nextWeights.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Next time").font(.headline)
+                    ForEach(result.nextWeights, id: \.exerciseId) { next in
+                        Text("\(next.name): \(next.weightLb.map { "\(number($0)) lb" } ?? "bodyweight"), \(next.repsLow)–\(next.repsHigh)\(next.progressed ? " ↑" : "")")
+                    }
+                }
+            }
+        } else {
+            Text("Saved on this phone. It reaches Prometheus by itself when it answers.").foregroundStyle(Color.ash)
+            SyncLine()
+        }
+        Button("Done") { app.closeWorkout() }.buttonStyle(Primary())
+    }
+}
+
+struct Chips: View {
+    let values: [Int]
+    @Binding var chosen: Int?
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(values, id: \.self) { v in
+                Button("\(v)") { chosen = chosen == v ? nil : v }
+                    .font(.headline.monospacedDigit())
+                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .foregroundStyle(chosen == v ? .black : .white)
+                    .background(chosen == v ? Color.ember : .white.opacity(0.08), in: .rect(cornerRadius: 10))
+                    .accessibilityAddTraits(chosen == v ? .isSelected : [])
+            }
+        }
+    }
+}
+
+/// Wraps its children onto as many lines as they need.
+struct FlowRow: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(proposal.width ?? .infinity, subviews)
+        return CGSize(width: proposal.width ?? rows.map(\.width).max() ?? 0, height: rows.last.map { $0.y + $0.height } ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for row in arrange(bounds.width, subviews) {
+            var x = bounds.minX
+            for i in row.items {
+                let size = subviews[i].sizeThatFits(.unspecified)
+                subviews[i].place(at: CGPoint(x: x, y: bounds.minY + row.y), proposal: .init(size))
+                x += size.width + spacing
+            }
+        }
+    }
+
+    private func arrange(_ width: CGFloat, _ subviews: Subviews) -> [(items: [Int], y: CGFloat, width: CGFloat, height: CGFloat)] {
+        var rows: [(items: [Int], y: CGFloat, width: CGFloat, height: CGFloat)] = []
+        var items: [Int] = [], x: CGFloat = 0, y: CGFloat = 0, height: CGFloat = 0
+        for (i, view) in subviews.enumerated() {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > width {
+                rows.append((items, y, x - spacing, height))
+                (items, x, y, height) = ([], 0, y + height + spacing, 0)
+            }
+            items.append(i)
+            x += size.width + spacing
+            height = max(height, size.height)
+        }
+        if !items.isEmpty { rows.append((items, y, x - spacing, height)) }
+        return rows
+    }
+}

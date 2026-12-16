@@ -1,0 +1,210 @@
+import SwiftUI
+
+/// One move at a time, read from the floor with the phone on its stand. Every button goes through
+/// `WorkoutCommands`, the same calls voice will make in M3.
+struct WorkoutView: View {
+    @Environment(AppModel.self) private var app
+    let controller: WorkoutController
+    @State private var ending = false
+    @State private var noting = false
+    @State private var noteText = ""
+
+    var body: some View {
+        let w = controller.workout
+        let now = controller.now
+        Group {
+            if w.isFinished {
+                SummaryView(controller: controller)
+            } else if let card = w.current {
+                VStack(spacing: 0) {
+                    top(w, card, now)
+                    Spacer(minLength: 8)
+                    center(w, card, now)
+                    Spacer(minLength: 8)
+                    controls(card)
+                    strip(w, now)
+                }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 8)
+            }
+        }
+        .background(Color.coal.ignoresSafeArea())
+        .onAppear { if !w.isFinished { controller.attach() } }
+        .onDisappear { controller.detach() }
+        .confirmationDialog("End the workout?", isPresented: $ending, titleVisibility: .visible) {
+            Button("End it and go to the summary", role: .destructive) { controller.end() }
+        }
+        .alert("Note", isPresented: $noting) {
+            TextField("Shoulder feels tight", text: $noteText)
+            Button("Save") { controller.note(noteText); noteText = "" }
+            Button("Cancel", role: .cancel) { noteText = "" }
+        }
+    }
+
+    // MARK: Top: part and time left
+
+    private func top(_ w: Workout, _ card: Card, _ now: Date) -> some View {
+        HStack {
+            Button("Hide", systemImage: "chevron.down") { app.showWorkout = false }
+                .labelStyle(.iconOnly).font(.title2)
+            Text(card.partKind.partName + (card.rounds > 1 ? ", round \(card.round) of \(card.rounds)" : ""))
+                .font(.title3.bold()).foregroundStyle(Color.ember)
+            Spacer()
+            Text("\(clock(w.timeLeft(at: now))) left").font(.title3.bold()).monospacedDigit()
+            Menu {
+                Button("Add a note", systemImage: "note.text") { noting = true }
+                Button("End the workout", systemImage: "stop.fill", role: .destructive) { ending = true }
+            } label: {
+                Image(systemName: "ellipsis.circle").font(.title2)
+            }
+            .accessibilityLabel("More")
+        }
+        .padding(.top, 8)
+    }
+
+    // MARK: Center: the move, the set, the target, what's next
+
+    @ViewBuilder private func center(_ w: Workout, _ card: Card, _ now: Date) -> some View {
+        VStack(spacing: 10) {
+            Text(card.name)
+                .font(.system(size: 52, weight: .heavy))
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.5).lineLimit(3)
+            if card.kind != .rest && card.sets > 1 {
+                Text("\(card.partKind == "strength" ? "Set" : "Round") \(card.setNo) of \(card.sets)")
+                    .font(.system(size: 30, weight: .bold)).foregroundStyle(Color.ash)
+            }
+            if let target = target(card) {
+                Text(target).font(.system(size: 34, weight: .semibold)).monospacedDigit()
+            }
+            if card.isTimed { Ring(workout: w, card: card, now: now) }
+            if let cue = card.cue, card.kind != .rest { Text(cue).font(.title3).foregroundStyle(Color.ash).multilineTextAlignment(.center) }
+            if let next = w.upNext {
+                Text("Next: \(next.name)").font(.title3.bold()).foregroundStyle(Color.ash).padding(.top, 6)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func target(_ card: Card) -> String? {
+        switch card.kind {
+        case .run:
+            guard let d = card.distanceMi, let mph = card.targetMph else { return nil }
+            return "\(number(d)) mi at \(number(mph)) mph"
+        case .lift:
+            return [card.reps, card.weight.map { "\(number($0)) lb" }].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
+        default:
+            return nil
+        }
+    }
+
+    // MARK: Buttons, for when voice isn't handy
+
+    @ViewBuilder private func controls(_ card: Card) -> some View {
+        @Bindable var c = controller
+        VStack(spacing: 12) {
+            if controller.workout.isPaused {
+                Button("Resume") { controller.resume() }.buttonStyle(Primary())
+            } else if card.kind == .lift && !card.isTimed {
+                HStack(spacing: 12) {
+                    Stepper(value: $c.reps, in: 0...100) {
+                        Text("\(controller.reps) reps").font(.title2.bold()).monospacedDigit()
+                    }
+                    .accessibilityLabel("Reps")
+                }
+                HStack(spacing: 12) {
+                    Stepper(value: Binding(get: { controller.weight ?? 0 }, set: { controller.weight = $0 > 0 ? $0 : nil }),
+                            in: 0...500, step: weightStep(card)) {
+                        Text(controller.weight.map { "\(number($0)) lb" } ?? "No weight").font(.title2.bold()).monospacedDigit()
+                    }
+                    .accessibilityLabel("Weight")
+                }
+                Button("Done") { controller.done(reps: nil, weight: nil) }.buttonStyle(Primary())
+            } else if card.isTimed && !controller.workout.isRunning {
+                Button(card.kind == .run ? "Start the run" : "Start") { controller.startClock() }.buttonStyle(Primary())
+            } else if card.kind == .run {
+                HStack {
+                    Button("Slower", systemImage: "minus") { controller.setSpeed(mph: (speed ?? 0) - 0.1) }
+                    Text("I'm at \(number(speed ?? 0)) mph").font(.title2.bold()).monospacedDigit().frame(maxWidth: .infinity)
+                    Button("Faster", systemImage: "plus") { controller.setSpeed(mph: (speed ?? 0) + 0.1) }
+                }
+                .labelStyle(.iconOnly).font(.title).buttonStyle(.bordered)
+                Button("Run done") { controller.next() }.buttonStyle(Primary())
+            } else if card.kind == .rest {
+                HStack(spacing: 12) {
+                    Button("30 more seconds") { controller.moreRest(seconds: 30) }.buttonStyle(Primary(color: .white.opacity(0.85)))
+                    Button("Next") { controller.next() }.buttonStyle(Primary())
+                }
+            } else {
+                Button("Next") { controller.next() }.buttonStyle(Primary())
+            }
+            HStack {
+                if !card.swapOptions.isEmpty, card.exerciseId != nil {
+                    Menu("Swap") {
+                        ForEach(card.swapOptions, id: \.self) { choice in Button(choice.name) { controller.swap(to: choice) } }
+                    }
+                }
+                Spacer()
+                if card.kind != .rest { Button("Skip") { controller.skip() } }
+                Spacer()
+                if !controller.workout.isPaused { Button("Pause") { controller.pause() } }
+            }
+            .font(.title3.bold())
+            .buttonStyle(.bordered)
+        }
+    }
+
+    private var speed: Double? { controller.workout.mph }
+
+    private func weightStep(_ card: Card) -> Double {
+        // PowerBlock steps are 2.5 lb on upper-body moves; lower-body lifts move in 5 lb.
+        ["lower", "full"].contains(controller.workout.focus) && card.partKind == "strength" ? 5 : 2.5
+    }
+
+    // MARK: Bottom strip
+
+    private func strip(_ w: Workout, _ now: Date) -> some View {
+        HStack {
+            Label(clock(w.active(at: now)), systemImage: "stopwatch")
+            Spacer()
+            Label("\(w.sets.count) sets", systemImage: "dumbbell")
+            Spacer()
+            Label("\(number(w.runMiles)) mi", systemImage: "figure.run")
+            Spacer()
+            Label("–", systemImage: "heart.fill").foregroundStyle(Color.ash)  // heart rate comes with the Watch (M4)
+        }
+        .font(.headline).monospacedDigit()
+        .padding(.top, 12)
+        .foregroundStyle(.white.opacity(0.85))
+    }
+}
+
+/// The rest, hold or run countdown.
+struct Ring: View {
+    let workout: Workout
+    let card: Card
+    let now: Date
+
+    var body: some View {
+        let left = workout.remaining(at: now) ?? card.plannedSeconds
+        let total = max(1, card.kind == .run ? card.plannedSeconds : card.plannedSeconds + workout.extraSeconds)
+        ZStack {
+            Circle().stroke(.white.opacity(0.12), lineWidth: 16)
+            Circle()
+                .trim(from: 0, to: min(1, left / total))
+                .stroke(card.kind == .run ? Color.zone(card.zone) : Color.ember, style: StrokeStyle(lineWidth: 16, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            VStack {
+                Text(clock(left)).font(.system(size: 64, weight: .heavy)).monospacedDigit()
+                if card.kind == .run { Text("\(number(card.distanceMi ?? 0)) mi").font(.title3).foregroundStyle(Color.ash) }
+                if workout.isPaused { Text("Paused").font(.title3.bold()).foregroundStyle(Color.ember) }
+            }
+        }
+        .frame(width: 230, height: 230)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}

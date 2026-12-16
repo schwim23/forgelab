@@ -1,0 +1,217 @@
+import Foundation
+
+/// What the workout tells the server about. The app gives each a client id and queues it.
+enum WorkoutEvent: Codable, Hashable, Sendable {
+    case set(exerciseId: String, setNo: Int, reps: Int, weight: Double?, at: Date)
+    case run(zone: String, distanceMi: Double, targetMph: Double?, actualMph: Double?, seconds: Int, at: Date)
+    case skip(itemId: String, exerciseId: String?, at: Date)
+    case swap(itemId: String, from: String, to: String, at: Date)
+    case note(String, at: Date)
+}
+
+/// The session engine: the downloaded plan as a state machine. Pure: every call takes the time,
+/// and returns the events to queue. Pausing stops every clock, so all timing is in "active" seconds.
+struct Workout: Codable, Sendable {
+    struct LoggedSet: Codable, Hashable, Sendable {
+        var exerciseId: String
+        var name: String
+        var reps: Int
+        var weight: Double?
+    }
+
+    let sessionId: UUID
+    let planId: String
+    let focus: String
+    let plannedMinutes: Int
+    private(set) var cards: [Card]
+    private(set) var index = 0
+    let startedAt: Date
+    private(set) var pausedAt: Date?
+    private(set) var pausedSeconds: Double = 0
+    private(set) var finishedAt: Date?
+    private(set) var sets: [LoggedSet] = []
+    private(set) var runMiles: Double = 0
+
+    // The current card's clock, in active seconds; nil until it starts.
+    private(set) var clockStart: Double?
+    private(set) var extraSeconds: Double = 0  // "thirty more seconds"
+    // A run: the speed now, and the miles covered before the last speed change.
+    private(set) var mph: Double?
+    private(set) var coveredBefore: Double = 0
+    private(set) var speedSince: Double = 0
+
+    init(sessionId: UUID, planId: String, plan: PlanShape, startedAt: Date) {
+        self.sessionId = sessionId
+        self.planId = planId
+        self.focus = plan.focus
+        self.plannedMinutes = plan.minutes
+        self.cards = Card.cards(from: plan)
+        self.startedAt = startedAt
+        enter(at: 0, now: startedAt)
+    }
+
+    var current: Card? { cards.indices.contains(index) ? cards[index] : nil }
+    var isFinished: Bool { finishedAt != nil || current == nil }
+    var isPaused: Bool { pausedAt != nil }
+    var isRunning: Bool { clockStart != nil }
+    /// The next move after this one, leaving out rests.
+    var upNext: Card? { cards.dropFirst(index + 1).first { $0.kind != .rest } }
+    var cardsLeft: Int { max(0, cards.count - index) }
+
+    func active(at now: Date) -> Double {
+        let end = finishedAt ?? now
+        return end.timeIntervalSince(startedAt) - pausedSeconds - (pausedAt.map { end.timeIntervalSince($0) } ?? 0)
+    }
+
+    func timeLeft(at now: Date) -> Double { max(0, Double(plannedMinutes * 60) - active(at: now)) }
+
+    /// Seconds left on the current card's clock, or nil if it has none or hasn't started.
+    func remaining(at now: Date) -> Double? {
+        guard let card = current, card.isTimed, let start = clockStart else { return nil }
+        let elapsed = active(at: now) - start
+        if card.kind == .run, let distance = card.distanceMi, let mph, mph > 0 {
+            let left = distance - covered(at: now)
+            return max(0, left / mph * 3600)
+        }
+        return max(0, card.plannedSeconds + extraSeconds - elapsed)
+    }
+
+    func covered(at now: Date) -> Double {
+        guard let mph else { return coveredBefore }
+        return coveredBefore + (active(at: now) - speedSince) / 3600 * mph
+    }
+
+    var totalWeight: Double { sets.reduce(0) { $0 + Double($1.reps) * ($1.weight ?? 0) } }
+
+    // MARK: Commands
+
+    /// Moves the clocks on: a finished rest, hold, stretch or run ends by itself.
+    mutating func tick(at now: Date) -> [WorkoutEvent] {
+        guard !isPaused, !isFinished, let left = remaining(at: now), left <= 0 else { return [] }
+        return complete(at: now, early: false)
+    }
+
+    /// Logs a set of the current lift and moves on.
+    mutating func done(reps: Int, weight: Double?, at now: Date) -> [WorkoutEvent] {
+        guard let card = current, !isFinished else { return [] }
+        guard card.kind == .lift, let exercise = card.exerciseId else { return next(at: now) }
+        sets.append(LoggedSet(exerciseId: exercise, name: card.name, reps: reps, weight: weight))
+        // Later sets of this move start from what you just did.
+        for i in cards.indices where i > index && cards[i].itemId == card.itemId { cards[i].weight = weight }
+        advance(at: now)
+        return [.set(exerciseId: exercise, setNo: card.setNo, reps: reps, weight: weight, at: now)]
+    }
+
+    /// Ends the current card: a run logs what was covered, a lift moves on without a set.
+    mutating func next(at now: Date) -> [WorkoutEvent] {
+        guard current != nil, !isFinished else { return [] }
+        return complete(at: now, early: true)
+    }
+
+    mutating func startClock(at now: Date) {
+        guard let card = current, card.isTimed, clockStart == nil, !isPaused else { return }
+        clockStart = active(at: now)
+        if card.kind == .run {
+            (mph, coveredBefore, speedSince) = (card.targetMph, 0, active(at: now))
+        }
+    }
+
+    /// "I'm at seven eight": the run carries on from what's covered at the new speed.
+    mutating func setSpeed(_ newMph: Double, at now: Date) {
+        guard current?.kind == .run, clockStart != nil, newMph > 0 else { return }
+        coveredBefore = covered(at: now)
+        speedSince = active(at: now)
+        mph = (newMph * 10).rounded() / 10
+    }
+
+    mutating func moreRest(_ seconds: Double, at now: Date) {
+        guard let card = current, card.isTimed, card.kind != .run else { return }
+        if clockStart == nil { startClock(at: now) }
+        extraSeconds += seconds
+    }
+
+    /// Skips the current move for the rest of its part.
+    mutating func skip(at now: Date) -> [WorkoutEvent] {
+        guard let card = current, !isFinished else { return [] }
+        let item = card.itemId
+        cards = cards.enumerated().filter { $0.offset < index || $0.element.itemId != item }.map(\.element)
+        enter(at: index, now: now)
+        return [.skip(itemId: item, exerciseId: card.exerciseId, at: now)]
+    }
+
+    /// Changes the current move, and its later sets, to another from the same slot.
+    mutating func swap(to choice: SwapChoice, at now: Date) -> [WorkoutEvent] {
+        guard let card = current, let from = card.exerciseId, !isFinished else { return [] }
+        let others = card.swapOptions.filter { $0 != choice } + [SwapChoice(exerciseId: from, name: card.name)]
+        for i in cards.indices where i >= index && cards[i].itemId == card.itemId {
+            cards[i].exerciseId = choice.exerciseId
+            cards[i].name = choice.name
+            cards[i].cue = nil
+            cards[i].weight = nil  // no suggestion for a move the planner didn't pick
+            cards[i].swapOptions = others
+        }
+        return [.swap(itemId: card.itemId, from: from, to: choice.exerciseId, at: now)]
+    }
+
+    mutating func pause(at now: Date) {
+        guard pausedAt == nil, !isFinished else { return }
+        pausedAt = now
+    }
+
+    mutating func resume(at now: Date) {
+        guard let pausedAt else { return }
+        pausedSeconds += now.timeIntervalSince(pausedAt)
+        self.pausedAt = nil
+    }
+
+    func note(_ text: String, at now: Date) -> [WorkoutEvent] {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? [] : [.note(text, at: now)]
+    }
+
+    /// Ends the workout. A run in progress is logged as far as it got.
+    mutating func end(at now: Date) -> [WorkoutEvent] {
+        guard finishedAt == nil else { return [] }
+        resume(at: now)
+        var events: [WorkoutEvent] = []
+        if current?.kind == .run, clockStart != nil { events = runEvent(at: now, early: true) }
+        finishedAt = now
+        return events
+    }
+
+    // MARK: Moving between cards
+
+    private mutating func complete(at now: Date, early: Bool) -> [WorkoutEvent] {
+        var events: [WorkoutEvent] = []
+        if current?.kind == .run, clockStart != nil { events = runEvent(at: now, early: early) }
+        advance(at: now)
+        return events
+    }
+
+    private mutating func runEvent(at now: Date, early: Bool) -> [WorkoutEvent] {
+        guard let card = current, let start = clockStart else { return [] }
+        let planned = card.distanceMi ?? 0
+        let miles = early ? min(planned, covered(at: now)) : planned
+        let rounded = (miles * 100).rounded() / 100
+        runMiles += rounded
+        return [.run(zone: card.zone ?? "easy", distanceMi: rounded, targetMph: card.targetMph,
+                     actualMph: mph, seconds: Int((active(at: now) - start).rounded()), at: now)]
+    }
+
+    private mutating func advance(at now: Date) {
+        enter(at: index + 1, now: now)
+    }
+
+    /// Rests and stretches start by themselves; runs and holds wait for a tap, except a run straight
+    /// after a run (a walk, then an easy jog), since you're already on the treadmill.
+    private mutating func enter(at newIndex: Int, now: Date) {
+        let previous = cards.indices.contains(newIndex - 1) && newIndex == index + 1 ? cards[newIndex - 1] : nil
+        index = newIndex
+        (clockStart, extraSeconds, mph, coveredBefore, speedSince) = (nil, 0, nil, 0, 0)
+        guard let card = current, card.isTimed else { return }
+        let onTreadmill = card.kind == .run && previous?.kind == .run
+        guard !card.waitsForStart || onTreadmill else { return }
+        clockStart = active(at: now)
+        if card.kind == .run { (mph, speedSince) = (card.targetMph, active(at: now)) }
+    }
+}

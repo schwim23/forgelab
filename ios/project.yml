@@ -1,0 +1,52 @@
+# XcodeGen builds ForgeLab.xcodeproj from this: run `xcodegen` in ios/. (Spikes/ is the separate M0 test app.)
+name: ForgeLab
+options:
+  bundleIdPrefix: com.schwim23.forgelab
+  deploymentTarget: { iOS: "26.0" }
+  createIntermediateGroups: true
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
+settings:
+  SWIFT_VERSION: "6.0"
+  CODE_SIGN_STYLE: Automatic
+  TARGETED_DEVICE_FAMILY: "1"
+  MARKETING_VERSION: "0.1"
+  CURRENT_PROJECT_VERSION: "1"
+packages:
+  OpenAPIRuntime: { url: https://github.com/apple/swift-openapi-runtime, from: 1.8.0 }
+  OpenAPIURLSession: { url: https://github.com/apple/swift-openapi-urlsession, from: 1.1.0 }
+targets:
+  ForgeLab:
+    type: application
+    platform: iOS
+    sources: [ForgeLab]
+    dependencies:
+      - package: OpenAPIRuntime
+      - package: OpenAPIURLSession
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.schwim23.forgelab.app
+      TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: ForgeLab/App/Info.plist
+      properties:
+        CFBundleDisplayName: Forge Lab
+        ForgeServer: $(FORGE_SERVER)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Dark
+        ITSAppUsesNonExemptEncryption: false
+  ForgeLabTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [ForgeLabTests]
+    dependencies:
+      - target: ForgeLab
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+schemes:
+  ForgeLab:
+    build: { targets: { ForgeLab: all } }
+    test: { targets: [ForgeLabTests] }

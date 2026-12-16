@@ -1,0 +1,134 @@
+import Foundation
+import Observation
+import UIKit
+
+/// Runs the engine for the Workout screen: the clock, the commands, the queue, and a copy on disk
+/// so a closed app picks the workout up where it was.
+@MainActor @Observable
+final class WorkoutController: WorkoutCommands {
+    private(set) var workout: Workout
+    private(set) var now = Date()
+    /// The reps and weight the steppers show for the current lift.
+    var reps = 10
+    var weight: Double?
+    /// Set once you've saved the summary.
+    var summarySaved = false
+    private weak var app: AppModel?
+    private var timer: Timer?
+    private var shownCard: Int = -1
+
+    init(app: AppModel, workout: Workout) {
+        self.app = app
+        self.workout = workout
+        prepareSteppers()
+    }
+
+    /// Starts the clock ticking and keeps the screen awake. The Workout screen calls this when it appears.
+    func attach() {
+        UIApplication.shared.isIdleTimerDisabled = true
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+    }
+
+    func detach() {
+        UIApplication.shared.isIdleTimerDisabled = false
+        timer?.invalidate()
+        timer = nil
+    }
+
+    private func tick() {
+        now = Date()
+        apply { $0.tick(at: now) }
+    }
+
+    // MARK: WorkoutCommands
+
+    func done(reps: Int?, weight: Double?) {
+        let reps = reps ?? self.reps
+        let weight = weight ?? self.weight
+        apply { $0.done(reps: reps, weight: weight, at: Date()) }
+    }
+
+    func next() { apply { $0.next(at: Date()) } }
+    func skip() { apply { $0.skip(at: Date()) } }
+    func swap(to choice: SwapChoice) { apply { $0.swap(to: choice, at: Date()) }; prepareSteppers(force: true) }
+    func moreRest(seconds: Int) { change { $0.moreRest(Double(seconds), at: Date()) } }
+    func startClock() { change { $0.startClock(at: Date()) } }
+    func setSpeed(mph: Double) { change { $0.setSpeed(mph, at: Date()) } }
+    func pause() { change { $0.pause(at: Date()) } }
+    func resume() { change { $0.resume(at: Date()) } }
+    func note(_ text: String) { apply { $0.note(text, at: Date()) } }
+
+    func end() {
+        apply { $0.end(at: Date()) }
+        detach()
+    }
+
+    /// Effort, energy and sore spots from the summary. Queued, then sent if Prometheus answers.
+    func finish(effort: Int?, energy: Int?, sore: [String]) async {
+        guard let app, !summarySaved else { return }
+        let body = Schemas.FinishIn(endedAt: workout.finishedAt ?? Date(), effortRpe: effort, energy: energy, sore: sore)
+        app.queue.finish(session: sessionId, body)
+        summarySaved = true
+        save()
+        await app.queue.flush()
+    }
+
+    var sessionId: String { workout.sessionId.uuidString.lowercased() }
+    var result: Schemas.FinishOut? { app?.queue.finished[sessionId] }
+
+    // MARK: Plumbing
+
+    private func change(_ body: (inout Workout) -> Void) {
+        body(&workout)
+        now = Date()
+        save()
+    }
+
+    private func apply(_ body: (inout Workout) -> [WorkoutEvent]) {
+        let events = body(&workout)
+        now = Date()
+        guard !events.isEmpty || shownCard != workout.cardsLeft else { return }
+        for event in events { app?.queue.event(session: sessionId, event.payload) }
+        prepareSteppers()
+        save()
+        if !events.isEmpty, let app { Task { await app.queue.flush() } }
+    }
+
+    /// A new card starts the steppers at its suggestion, or at what you did on the last set.
+    private func prepareSteppers(force: Bool = false) {
+        guard force || shownCard != workout.cardsLeft else { return }
+        shownCard = workout.cardsLeft
+        guard let card = workout.current, card.kind == .lift else { return }
+        reps = card.repsHigh ?? card.repsLow ?? 10
+        weight = card.weight
+    }
+
+    // MARK: Saved copy
+
+    private static var file: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("workout.json")
+    }
+
+    private struct Saved: Codable {
+        var workout: Workout
+        var summarySaved: Bool
+    }
+
+    func save() {
+        let url = Self.file
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder.api.encode(Saved(workout: workout, summarySaved: summarySaved)).write(to: url, options: .atomic)
+    }
+
+    static func restore(app: AppModel) -> WorkoutController? {
+        guard let data = try? Data(contentsOf: file), let saved = try? JSONDecoder.api.decode(Saved.self, from: data) else { return nil }
+        let controller = WorkoutController(app: app, workout: saved.workout)
+        controller.summarySaved = saved.summarySaved
+        return controller
+    }
+
+    static func clearSaved() { try? FileManager.default.removeItem(at: file) }
+}

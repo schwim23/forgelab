@@ -1,0 +1,264 @@
+{
+ "focus": "upper",
+ "minutes": 31,
+ "parts": [
+  {
+   "kind": "warmup",
+   "minutes": 4,
+   "rounds": 1,
+   "steps": [
+    {
+     "type": "run",
+     "exercise_id": null,
+     "name": "Walk",
+     "cue": "Walk to warm up, three point five",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 60,
+     "distance_mi": 0.058,
+     "zone": "walk",
+     "target_mph": 3.5,
+     "swap_options": []
+    },
+    {
+     "type": "run",
+     "exercise_id": null,
+     "name": "Easy jog",
+     "cue": "Easy jog: six for one minute",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 60,
+     "distance_mi": 0.1,
+     "zone": "easy",
+     "target_mph": 6.0,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "arm_circles",
+     "name": "Arm circles",
+     "cue": "Ten each way",
+     "sets": null,
+     "reps_low": 10,
+     "reps_high": 10,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "cat_cow",
+     "name": "Cat-cow",
+     "cue": "Arch down",
+     "sets": null,
+     "reps_low": 8,
+     "reps_high": 8,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "worlds_greatest_stretch",
+     "name": "World's greatest stretch",
+     "cue": "Rotate and reach up",
+     "sets": null,
+     "reps_low": 5,
+     "reps_high": 5,
+     "weight_lb": null,
+     "seconds": 15,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    }
+   ]
+  },
+  {
+   "kind": "circuit",
+   "minutes": 21,
+   "rounds": 3,
+   "steps": [
+    {
+     "type": "lift",
+     "exercise_id": "smith_bench_press",
+     "name": "Smith bench press",
+     "cue": "Shoulder blades pinned back",
+     "sets": 1,
+     "reps_low": 6,
+     "reps_high": 10,
+     "weight_lb": null,
+     "seconds": null,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "smith_incline_press",
+       "name": "Smith incline press"
+      },
+      {
+       "exercise_id": "powerblock_incline_press",
+       "name": "PowerBlock incline press"
+      }
+     ]
+    },
+    {
+     "type": "lift",
+     "exercise_id": "neutral_grip_pulldown",
+     "name": "Neutral-grip pulldown",
+     "cue": "Shoulders away from the ears",
+     "sets": 1,
+     "reps_low": 8,
+     "reps_high": 12,
+     "weight_lb": null,
+     "seconds": null,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "wide_grip_pulldown",
+       "name": "Wide-grip pulldown"
+      },
+      {
+       "exercise_id": "straight_arm_cable_pulldown",
+       "name": "Straight-arm cable pulldown"
+      }
+     ]
+    },
+    {
+     "type": "hold",
+     "exercise_id": "hollow_hold",
+     "name": "Hollow hold",
+     "cue": "Low back glued down",
+     "sets": 1,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 25,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "half_kneeling_cable_lift",
+       "name": "Half-kneeling cable lift"
+      },
+      {
+       "exercise_id": "side_plank",
+       "name": "Side plank"
+      }
+     ]
+    },
+    {
+     "type": "run",
+     "exercise_id": null,
+     "name": "Run 0.5 mi",
+     "cue": "Run: half a mile at seven point two",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 250,
+     "distance_mi": 0.5,
+     "zone": "moderate",
+     "target_mph": 7.2,
+     "swap_options": []
+    }
+   ]
+  },
+  {
+   "kind": "cooldown",
+   "minutes": 6,
+   "rounds": 1,
+   "steps": [
+    {
+     "type": "run",
+     "exercise_id": null,
+     "name": "Cool-down walk",
+     "cue": "Easy walk to bring the heart rate down",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 110,
+     "distance_mi": 0.107,
+     "zone": "walk",
+     "target_mph": 3.5,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "chest_stretch",
+     "name": "Chest stretch on the FT2 upright",
+     "cue": "Forearm on the upright",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "childs_pose",
+     "name": "Child's pose",
+     "cue": "Knees wide",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "lat_stretch",
+     "name": "Lat stretch holding the FT2 frame",
+     "cue": "Hold the frame",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "thread_the_needle",
+     "name": "Thread the needle",
+     "cue": "Let the shoulder sink",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    }
+   ]
+  }
+ ]
+}

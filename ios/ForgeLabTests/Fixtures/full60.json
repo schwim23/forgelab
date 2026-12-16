@@ -1,0 +1,512 @@
+{
+ "focus": "full",
+ "minutes": 61,
+ "parts": [
+  {
+   "kind": "warmup",
+   "minutes": 6,
+   "rounds": 1,
+   "steps": [
+    {
+     "type": "run",
+     "exercise_id": null,
+     "name": "Walk",
+     "cue": "Walk to warm up, three point five",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 60,
+     "distance_mi": 0.058,
+     "zone": "walk",
+     "target_mph": 3.5,
+     "swap_options": []
+    },
+    {
+     "type": "run",
+     "exercise_id": null,
+     "name": "Easy jog",
+     "cue": "Easy jog: six for 140 seconds",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 140,
+     "distance_mi": 0.233,
+     "zone": "easy",
+     "target_mph": 6.0,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "bodyweight_squat",
+     "name": "Bodyweight squat",
+     "cue": "Arms forward",
+     "sets": null,
+     "reps_low": 10,
+     "reps_high": 10,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "cable_pull_apart",
+     "name": "Cable pull-apart",
+     "cue": "Light weight",
+     "sets": null,
+     "reps_low": 10,
+     "reps_high": 10,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "hip_hinge_drill",
+     "name": "Hip hinge drill",
+     "cue": "Push the hips back",
+     "sets": null,
+     "reps_low": 5,
+     "reps_high": 5,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "light_goblet_squat",
+     "name": "Light goblet squat",
+     "cue": "Pause at the bottom",
+     "sets": null,
+     "reps_low": 10,
+     "reps_high": 10,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    }
+   ]
+  },
+  {
+   "kind": "strength",
+   "minutes": 32,
+   "rounds": 1,
+   "steps": [
+    {
+     "type": "lift",
+     "exercise_id": "ft2_cable_chest_press",
+     "name": "FT2 cable chest press",
+     "cue": "Staggered stance",
+     "sets": 4,
+     "reps_low": 10,
+     "reps_high": 12,
+     "weight_lb": 40.0,
+     "seconds": null,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "smith_incline_press",
+       "name": "Smith incline press"
+      },
+      {
+       "exercise_id": "smith_bench_press",
+       "name": "Smith bench press"
+      }
+     ]
+    },
+    {
+     "type": "hold",
+     "exercise_id": "side_plank",
+     "name": "Side plank",
+     "cue": "During rest: straight line head to heels",
+     "sets": 4,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 35,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "cable_woodchop",
+       "name": "Cable woodchop"
+      },
+      {
+       "exercise_id": "pallof_press",
+       "name": "Pallof press"
+      }
+     ]
+    },
+    {
+     "type": "rest",
+     "exercise_id": null,
+     "name": "Rest",
+     "cue": "Rest. Side plank now",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 120,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "lift",
+     "exercise_id": "smith_squat",
+     "name": "Smith squat",
+     "cue": "Feet slightly forward",
+     "sets": 4,
+     "reps_low": 6,
+     "reps_high": 8,
+     "weight_lb": 80.0,
+     "seconds": null,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "heel_elevated_goblet_squat",
+       "name": "Heel-elevated goblet squat"
+      },
+      {
+       "exercise_id": "smith_split_squat",
+       "name": "Smith split squat"
+      }
+     ]
+    },
+    {
+     "type": "lift",
+     "exercise_id": "half_kneeling_cable_lift",
+     "name": "Half-kneeling cable lift",
+     "cue": "During rest: stay tall on the knee",
+     "sets": 4,
+     "reps_low": 10,
+     "reps_high": 12,
+     "weight_lb": 20.0,
+     "seconds": null,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "cable_crunch",
+       "name": "Cable crunch"
+      },
+      {
+       "exercise_id": "cable_woodchop",
+       "name": "Cable woodchop"
+      }
+     ]
+    },
+    {
+     "type": "rest",
+     "exercise_id": null,
+     "name": "Rest",
+     "cue": "Rest. Half-kneeling cable lift now",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 120,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "lift",
+     "exercise_id": "single_arm_powerblock_row",
+     "name": "Single-arm PowerBlock row",
+     "cue": "Hand and knee on the bench",
+     "sets": 3,
+     "reps_low": 8,
+     "reps_high": 12,
+     "weight_lb": 50.0,
+     "seconds": null,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "single_arm_cable_row",
+       "name": "Single-arm cable row"
+      },
+      {
+       "exercise_id": "seated_cable_row",
+       "name": "Seated cable row"
+      }
+     ]
+    },
+    {
+     "type": "lift",
+     "exercise_id": "dead_bug",
+     "name": "Dead bug",
+     "cue": "During rest: low back pressed down",
+     "sets": 3,
+     "reps_low": 8,
+     "reps_high": 10,
+     "weight_lb": null,
+     "seconds": null,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "pallof_press",
+       "name": "Pallof press"
+      },
+      {
+       "exercise_id": "cable_crunch",
+       "name": "Cable crunch"
+      }
+     ]
+    },
+    {
+     "type": "rest",
+     "exercise_id": null,
+     "name": "Rest",
+     "cue": "Rest. Dead bug now",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 120,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    }
+   ]
+  },
+  {
+   "kind": "circuit",
+   "minutes": 11,
+   "rounds": 2,
+   "steps": [
+    {
+     "type": "lift",
+     "exercise_id": "front_rack_carry",
+     "name": "Front-rack carry",
+     "cue": "Bells on the shoulders",
+     "sets": 1,
+     "reps_low": 30,
+     "reps_high": 40,
+     "weight_lb": 100.0,
+     "seconds": null,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "suitcase_carry",
+       "name": "Suitcase carry"
+      },
+      {
+       "exercise_id": "farmer_carry",
+       "name": "Farmer carry"
+      }
+     ]
+    },
+    {
+     "type": "lift",
+     "exercise_id": "half_kneeling_single_arm_press",
+     "name": "Half-kneeling single-arm press",
+     "cue": "Stay tall",
+     "sets": 1,
+     "reps_low": 8,
+     "reps_high": 10,
+     "weight_lb": null,
+     "seconds": null,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "seated_powerblock_press",
+       "name": "Seated PowerBlock press"
+      },
+      {
+       "exercise_id": "standing_powerblock_press",
+       "name": "Standing PowerBlock press"
+      }
+     ]
+    },
+    {
+     "type": "hold",
+     "exercise_id": "hollow_hold",
+     "name": "Hollow hold",
+     "cue": "Low back glued down",
+     "sets": 1,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 25,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "cable_crunch",
+       "name": "Cable crunch"
+      },
+      {
+       "exercise_id": "cable_woodchop",
+       "name": "Cable woodchop"
+      }
+     ]
+    },
+    {
+     "type": "run",
+     "exercise_id": null,
+     "name": "Run 0.25 mi",
+     "cue": "Run: a quarter mile at seven point two",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 125,
+     "distance_mi": 0.25,
+     "zone": "moderate",
+     "target_mph": 7.2,
+     "swap_options": []
+    }
+   ]
+  },
+  {
+   "kind": "finisher",
+   "minutes": 6,
+   "rounds": 3,
+   "steps": [
+    {
+     "type": "run",
+     "exercise_id": null,
+     "name": "Hard",
+     "cue": "Hard: eight point three for one minute",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 60,
+     "distance_mi": 0.138,
+     "zone": "hard",
+     "target_mph": 8.3,
+     "swap_options": []
+    },
+    {
+     "type": "run",
+     "exercise_id": null,
+     "name": "Walk",
+     "cue": "Walk: three point five for one minute",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 60,
+     "distance_mi": 0.058,
+     "zone": "walk",
+     "target_mph": 3.5,
+     "swap_options": []
+    }
+   ]
+  },
+  {
+   "kind": "cooldown",
+   "minutes": 6,
+   "rounds": 1,
+   "steps": [
+    {
+     "type": "run",
+     "exercise_id": null,
+     "name": "Cool-down walk",
+     "cue": "Easy walk to bring the heart rate down",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 110,
+     "distance_mi": 0.107,
+     "zone": "walk",
+     "target_mph": 3.5,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "childs_pose",
+     "name": "Child's pose",
+     "cue": "Knees wide",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "figure_four_glute",
+     "name": "Figure-4 glute stretch",
+     "cue": "Relax",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "hamstring_stretch",
+     "name": "Hamstring stretch on the bench",
+     "cue": "Flat back",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "lat_stretch",
+     "name": "Lat stretch holding the FT2 frame",
+     "cue": "Feel it down the side",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,419 @@
+{
+ "focus": "lower",
+ "minutes": 45,
+ "parts": [
+  {
+   "kind": "warmup",
+   "minutes": 5,
+   "rounds": 1,
+   "steps": [
+    {
+     "type": "run",
+     "exercise_id": null,
+     "name": "Walk",
+     "cue": "Walk to warm up, three point five",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 60,
+     "distance_mi": 0.058,
+     "zone": "walk",
+     "target_mph": 3.5,
+     "swap_options": []
+    },
+    {
+     "type": "run",
+     "exercise_id": null,
+     "name": "Easy jog",
+     "cue": "Easy jog: six for two minutes",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 120,
+     "distance_mi": 0.2,
+     "zone": "easy",
+     "target_mph": 6.0,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "bodyweight_squat",
+     "name": "Bodyweight squat",
+     "cue": "Stand all the way up",
+     "sets": null,
+     "reps_low": 10,
+     "reps_high": 10,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "leg_swing",
+     "name": "Leg swing",
+     "cue": "Hold the rack",
+     "sets": null,
+     "reps_low": 10,
+     "reps_high": 10,
+     "weight_lb": null,
+     "seconds": 15,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "warmup_glute_bridge",
+     "name": "Glute bridge",
+     "cue": "Squeeze at the top",
+     "sets": null,
+     "reps_low": 10,
+     "reps_high": 10,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    }
+   ]
+  },
+  {
+   "kind": "strength",
+   "minutes": 16,
+   "rounds": 1,
+   "steps": [
+    {
+     "type": "lift",
+     "exercise_id": "smith_squat",
+     "name": "Smith squat",
+     "cue": "Feet slightly forward",
+     "sets": 3,
+     "reps_low": 6,
+     "reps_high": 8,
+     "weight_lb": 80.0,
+     "seconds": null,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "heel_elevated_goblet_squat",
+       "name": "Heel-elevated goblet squat"
+      },
+      {
+       "exercise_id": "smith_split_squat",
+       "name": "Smith split squat"
+      }
+     ]
+    },
+    {
+     "type": "hold",
+     "exercise_id": "side_plank",
+     "name": "Side plank",
+     "cue": "During rest: hips high",
+     "sets": 3,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 35,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "dead_bug",
+       "name": "Dead bug"
+      },
+      {
+       "exercise_id": "cable_crunch",
+       "name": "Cable crunch"
+      }
+     ]
+    },
+    {
+     "type": "rest",
+     "exercise_id": null,
+     "name": "Rest",
+     "cue": "Rest. Side plank now",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 120,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "lift",
+     "exercise_id": "smith_rdl",
+     "name": "Smith Romanian deadlift",
+     "cue": "Bar slides down the thighs",
+     "sets": 3,
+     "reps_low": 8,
+     "reps_high": 10,
+     "weight_lb": null,
+     "seconds": null,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "powerblock_rdl",
+       "name": "PowerBlock Romanian deadlift"
+      },
+      {
+       "exercise_id": "cable_pull_through",
+       "name": "Cable pull-through"
+      }
+     ]
+    },
+    {
+     "type": "lift",
+     "exercise_id": "half_kneeling_cable_lift",
+     "name": "Half-kneeling cable lift",
+     "cue": "During rest: low to high across the body",
+     "sets": 3,
+     "reps_low": 10,
+     "reps_high": 12,
+     "weight_lb": 20.0,
+     "seconds": null,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "dead_bug",
+       "name": "Dead bug"
+      },
+      {
+       "exercise_id": "cable_crunch",
+       "name": "Cable crunch"
+      }
+     ]
+    },
+    {
+     "type": "rest",
+     "exercise_id": null,
+     "name": "Rest",
+     "cue": "Rest. Half-kneeling cable lift now",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 120,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    }
+   ]
+  },
+  {
+   "kind": "circuit",
+   "minutes": 16,
+   "rounds": 3,
+   "steps": [
+    {
+     "type": "lift",
+     "exercise_id": "lateral_lunge",
+     "name": "Lateral lunge",
+     "cue": "Other leg stays straight",
+     "sets": 1,
+     "reps_low": 8,
+     "reps_high": 10,
+     "weight_lb": null,
+     "seconds": null,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "step_up",
+       "name": "Step-up"
+      },
+      {
+       "exercise_id": "reverse_lunge",
+       "name": "Reverse lunge"
+      }
+     ]
+    },
+    {
+     "type": "lift",
+     "exercise_id": "smith_hip_thrust",
+     "name": "Smith hip thrust",
+     "cue": "Pause one second",
+     "sets": 1,
+     "reps_low": 8,
+     "reps_high": 12,
+     "weight_lb": null,
+     "seconds": null,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "cable_kickback",
+       "name": "Cable kickback"
+      },
+      {
+       "exercise_id": "powerblock_hip_thrust",
+       "name": "PowerBlock hip thrust"
+      }
+     ]
+    },
+    {
+     "type": "hold",
+     "exercise_id": "hollow_hold",
+     "name": "Hollow hold",
+     "cue": "Bend the knees if it slips",
+     "sets": 1,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 25,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": [
+      {
+       "exercise_id": "dead_bug",
+       "name": "Dead bug"
+      },
+      {
+       "exercise_id": "plank",
+       "name": "Plank"
+      }
+     ]
+    },
+    {
+     "type": "run",
+     "exercise_id": null,
+     "name": "Run 0.25 mi",
+     "cue": "Run: a quarter mile at seven point two",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 125,
+     "distance_mi": 0.25,
+     "zone": "moderate",
+     "target_mph": 7.2,
+     "swap_options": []
+    }
+   ]
+  },
+  {
+   "kind": "finisher",
+   "minutes": 2,
+   "rounds": 1,
+   "steps": [
+    {
+     "type": "run",
+     "exercise_id": null,
+     "name": "Incline walk",
+     "cue": "Incline walk at three point five, eight percent grade",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 120,
+     "distance_mi": 0.117,
+     "zone": "walk",
+     "target_mph": 3.5,
+     "swap_options": []
+    }
+   ]
+  },
+  {
+   "kind": "cooldown",
+   "minutes": 6,
+   "rounds": 1,
+   "steps": [
+    {
+     "type": "run",
+     "exercise_id": null,
+     "name": "Cool-down walk",
+     "cue": "Easy walk to bring the heart rate down",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 80,
+     "distance_mi": 0.078,
+     "zone": "walk",
+     "target_mph": 3.5,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "figure_four_glute",
+     "name": "Figure-4 glute stretch",
+     "cue": "Ankle over the knee",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "hamstring_stretch",
+     "name": "Hamstring stretch on the bench",
+     "cue": "Hinge forward",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "hip_flexor_stretch",
+     "name": "Hip flexor stretch",
+     "cue": "Lean forward a little",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    },
+    {
+     "type": "stretch",
+     "exercise_id": "quad_stretch",
+     "name": "Quad stretch",
+     "cue": "Knees together",
+     "sets": null,
+     "reps_low": null,
+     "reps_high": null,
+     "weight_lb": null,
+     "seconds": 30,
+     "distance_mi": null,
+     "zone": null,
+     "target_mph": null,
+     "swap_options": []
+    }
+   ]
+  }
+ ]
+}
