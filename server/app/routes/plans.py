@@ -13,6 +13,7 @@ from ..planner import PlanError, PlanOptions, build_plan, recommend, swap_option
 from ..planner.builder import find_step, move_step
 from ..planner.progression import next_target
 from ..planner.types import Library, Plan
+from ..profiles import cardio_mode
 from ..schemas import PlanOut, PlanRequest, RecommendationOut, SwapOut, SwapRequest
 from ..services import get_settings_row, load_history, load_library, load_zones
 
@@ -41,7 +42,10 @@ def save_plan(db: Session, body: PlanRequest, lib: Library | None = None,
     """Build with the planner rules and store it. The coach comes through here too, with its
     picks in `lib.prefer`, so every plan obeys the same rules whoever asked for it."""
     on = body.date or today()
-    lib = lib or load_library(db)
+    try:
+        lib = lib or load_library(db, body.profile)
+    except LookupError as exc:
+        raise HTTPException(422, str(exc)) from exc
     unknown = sorted(set(body.skip) - set(lib.exercises))
     if unknown:
         raise HTTPException(422, f"Unknown exercise ids in skip: {', '.join(unknown)}")
@@ -52,9 +56,10 @@ def save_plan(db: Session, body: PlanRequest, lib: Library | None = None,
         pre_warnings.append(f"Easier week until {easy_until:%a %b %-d} (a coach suggestion you accepted).")
     opts = PlanOptions(focus=body.focus, minutes=body.minutes, run=body.run,
                        run_distance_mi=body.run_distance_mi, intensity=intensity,
-                       skip=frozenset(body.skip))
+                       skip=frozenset(body.skip), cardio=cardio_mode(lib.kit))
     try:
-        result = build_plan(opts, lib, load_history(db, on), load_zones(db), on, body.seed)
+        result = build_plan(opts, lib, load_history(db, on, body.profile, lib), load_zones(db), on,
+                            body.seed)
     except PlanError as exc:
         raise HTTPException(422, str(exc)) from exc
     warnings = pre_warnings + result.warnings
@@ -93,8 +98,9 @@ def swap(plan_id: uuid.UUID, body: SwapRequest, db: Session = Depends(get_db)) -
     if not row:
         raise HTTPException(404, "No such plan")
     plan = Plan.model_validate(row.plan_json)
-    lib = load_library(db)
-    history = load_history(db, row.plan_date)
+    profile = (row.options or {}).get("profile", "home")
+    lib = load_library(db, profile)
+    history = load_history(db, row.plan_date, profile, lib)
     try:
         _, step = find_step(plan, body.item_id)
         options = swap_options_for(plan, body.item_id, lib, history, row.plan_date, row.seed,

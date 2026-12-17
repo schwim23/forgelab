@@ -91,7 +91,9 @@ def test_upper_30_plan_comes_back_fast(client, auth):
     assert [p["kind"] for p in plan["parts"]] == ["warmup", "circuit", "cooldown"]
     step = plan["parts"][1]["steps"][0]
     assert set(step) == {"type", "exercise_id", "name", "cue", "sets", "reps_low", "reps_high",
-                         "weight_lb", "seconds", "distance_mi", "zone", "target_mph", "swap_options"}
+                         "weight_lb", "seconds", "distance_mi", "zone", "target_mph", "swap_options",
+                         "mode"}
+    assert step["mode"] is None  # only bike or bodyweight cardio on travel profiles sets it
     run = next(s for s in plan["parts"][1]["steps"] if s["type"] == "run")
     assert run["zone"] == "moderate" and run["distance_mi"] == 0.5
     assert client.get(f"/plans/{body['id']}", headers=auth).json()["plan"] == plan

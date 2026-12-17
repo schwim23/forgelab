@@ -6,14 +6,15 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from functools import lru_cache
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .config import local_date, local_tz, today
 from .exercise_library import load_powerblock, to_exercise
+from .profiles import HOME, apply_profile
 from .models import Exercise as ExerciseRow
 from .models import (
-    ExercisePref, OutsideSession, PlanRow, RunSegment, SessionRow, SetLog, Setting,
+    EquipmentProfile, ExercisePref, OutsideSession, PlanRow, RunSegment, SessionRow, SetLog, Setting,
 )
 from .planner.builder import plan_moves
 from .planner.types import (
@@ -48,7 +49,19 @@ def coach_preferred(db: Session, on: date | None = None) -> frozenset[str]:
     return _until(get_settings_row(db).coach_prefer, on or today())
 
 
-def load_library(db: Session) -> Library:
+def profile_items(db: Session, profile: str) -> dict | None:
+    """The checklist of a travel profile; None for home. LookupError if there's no such one."""
+    if profile == HOME:
+        return None
+    row = db.get(EquipmentProfile, profile)
+    if not row:
+        raise LookupError(f"No equipment profile '{profile}'")
+    return row.items
+
+
+def load_library(db: Session, profile: str = HOME) -> Library:
+    """The catalog with your favorites, bans and rests, seen from an equipment profile."""
+    items = profile_items(db, profile)
     rows = db.scalars(select(ExerciseRow)).all()
     exercises = {
         r.id: to_exercise({
@@ -60,13 +73,14 @@ def load_library(db: Session) -> Library:
         for r in rows
     }
     prefs = db.scalars(select(ExercisePref)).all()
-    return Library(
+    lib = Library(
         exercises=exercises,
         favorites=frozenset(p.exercise_id for p in prefs if p.state == "favorite"),
         banned=frozenset(p.exercise_id for p in prefs if p.state == "banned") | resting_moves(db),
         powerblock=powerblock_limits(),
         prefer=coach_preferred(db),
     )
+    return apply_profile(lib, items)
 
 
 @lru_cache
@@ -112,7 +126,10 @@ def counted_sessions(db: Session, since: date) -> list[tuple[SessionRow, PlanRow
     return [(s, p) for s, p in rows if s.status == "finished" or s.id in with_logs]
 
 
-def load_history(db: Session, on: date) -> History:
+def load_history(db: Session, on: date, profile: str = HOME, lib: Library | None = None) -> History:
+    """Every session counts for recovery and variety, wherever it was. For weights, home plans
+    read home sets only (travel dumbbells differ); a travel plan reads that profile's own sets,
+    and for dumbbell moves it hasn't done there yet, the home sets capped to its dumbbells."""
     since = on - timedelta(days=HISTORY_DAYS)
     days: list[DayRecord] = []
 
@@ -145,17 +162,28 @@ def load_history(db: Session, on: date) -> History:
             OutsideSession.date >= since, OutsideSession.date <= on + timedelta(days=7))):
         days.append(DayRecord(day=o.date, kind=o.kind, focus="full" if o.kind == "alpha_fit" else None))
 
-    return History(days=tuple(sorted(days, key=lambda d: d.day)), sets=load_set_history(db, on))
+    sets = load_set_history(db, on, profile=profile)
+    if profile != HOME and lib is not None:
+        for ex_id, records in load_set_history(db, on, profile=HOME).items():
+            ex = lib.get(ex_id)
+            if ex_id not in sets and ex and ex.uses_powerblock:
+                sets[ex_id] = records
+    return History(days=tuple(sorted(days, key=lambda d: d.day)), sets=sets)
 
 
-def load_set_history(db: Session, on: date, session_ids: list | None = None) -> dict:
-    """exercise id -> ((day, (SetRecord, ...)), ...) oldest first, one entry per session."""
+def load_set_history(db: Session, on: date, session_ids: list | None = None,
+                     profile: str | None = HOME) -> dict:
+    """exercise id -> ((day, (SetRecord, ...)), ...) oldest first, one entry per session,
+    from sessions on one equipment profile (None: every profile)."""
     q = (select(SetLog, SessionRow.started_at).join(SessionRow, SetLog.session_id == SessionRow.id)
+         .join(PlanRow, SessionRow.plan_id == PlanRow.id)
          .where(SessionRow.started_at >= start_of(on - timedelta(days=PROGRESSION_DAYS)),
                 SessionRow.started_at < start_of(on + timedelta(days=1)))
          .order_by(SessionRow.started_at, SetLog.set_no, SetLog.id))
     if session_ids is not None:
         q = q.where(SetLog.session_id.in_(session_ids))
+    if profile is not None:
+        q = q.where(func.coalesce(PlanRow.options["profile"].astext, HOME) == profile)
     grouped: dict[str, dict] = defaultdict(dict)
     for log, started in db.execute(q):
         per_ex = grouped[log.exercise_id]

@@ -23,11 +23,13 @@ from . import pace, slots
 from .progression import next_target
 from .recovery import LEG_HEAVY_FOCI, alpha_fit_tomorrow, legs_ready, sprint_allowed
 from .types import (
-    FOCI, Exercise, History, Library, PaceZones, Part, Plan, PlanOptions, Step, SwapOption,
+    CARDIO_MODES, FOCI, Exercise, History, Library, PaceZones, Part, Plan, PlanOptions, Step,
+    SwapOption,
 )
 
 # minutes per part: warm-up, strength, circuit, finisher, cool-down
 BUDGETS: dict[int, dict[str, int]] = {
+    20: {"warmup": 3, "strength": 0, "circuit": 13, "finisher": 0, "cooldown": 4},
     30: {"warmup": 4, "strength": 0, "circuit": 20, "finisher": 0, "cooldown": 6},
     45: {"warmup": 5, "strength": 18, "circuit": 14, "finisher": 2, "cooldown": 6},
     60: {"warmup": 6, "strength": 30, "circuit": 12, "finisher": 6, "cooldown": 6},
@@ -43,7 +45,7 @@ STRENGTH_SLOTS = {
     "full": ["horizontal_push", "squat", "row"],
     "core": [],
 }
-STRENGTH_LIFTS = {30: 0, 45: 2, 60: 3}
+STRENGTH_LIFTS = {20: 0, 30: 0, 45: 2, 60: 3}
 # Circuit slots when there is a strength block (45 and 60 minutes).
 CIRCUIT_SLOTS = {
     "upper": ["vertical_push", "accessory", "core"],
@@ -160,7 +162,7 @@ def default_seed(opts: PlanOptions, on: date) -> int:
     key = "|".join([
         on.isoformat(), opts.focus, str(opts.minutes), str(opts.run),
         str(opts.run_distance_mi), opts.intensity, ",".join(sorted(opts.skip)),
-    ])
+    ] + ([opts.cardio] if opts.cardio != "treadmill" else []))
     return int(hashlib.sha256(key.encode()).hexdigest()[:12], 16)
 
 
@@ -202,7 +204,9 @@ def validate(opts: PlanOptions) -> None:
     if opts.focus not in FOCI:
         raise PlanError(f"focus must be one of {', '.join(FOCI)}")
     if opts.minutes not in BUDGETS:
-        raise PlanError("minutes must be 30, 45 or 60")
+        raise PlanError("minutes must be 20, 30, 45 or 60")
+    if opts.cardio not in CARDIO_MODES:
+        raise PlanError(f"cardio must be one of {', '.join(CARDIO_MODES)}")
     if opts.intensity not in INTENSITIES:
         raise PlanError(f"intensity must be one of {', '.join(INTENSITIES)}")
     if opts.run_distance_mi is not None and opts.run_distance_mi not in RUN_DISTANCES:
@@ -213,7 +217,7 @@ def validate(opts: PlanOptions) -> None:
 
 
 def _warmup(focus: str, budget_s: int, lib: Library, zones: PaceZones, rng: random.Random,
-            skip: frozenset[str]) -> Part:
+            skip: frozenset[str], mode: str = "treadmill") -> Part:
     count = 4 if budget_s >= 360 else 3
     moves = slots.pick_simple("warmup", focus, count, lib, rng, skip)
     move_steps = [
@@ -225,13 +229,14 @@ def _warmup(focus: str, budget_s: int, lib: Library, zones: PaceZones, rng: rand
     ]
     moves_s = sum(estimate_step(s, lib) for s in move_steps)
     treadmill_s = max(120, budget_s - moves_s)
-    walk = pace.timed_run(zones, "walk", 60, "Walk", "Walk to warm up, three point five")
-    jog = pace.timed_run(zones, "easy", treadmill_s - 60, "Easy jog")
+    walk = pace.cardio(zones, mode, "walk", 60, "Walk", "Walk to warm up, three point five"
+                       if mode == "treadmill" else None)
+    jog = pace.cardio(zones, mode, "easy", treadmill_s - 60, "Easy jog")
     return Part(kind="warmup", minutes=0, steps=[walk, jog, *move_steps])
 
 
 def _cooldown(focus: str, budget_s: int, lib: Library, zones: PaceZones, rng: random.Random,
-              skip: frozenset[str]) -> Part:
+              skip: frozenset[str], mode: str = "treadmill") -> Part:
     moves = slots.pick_simple("stretch", focus, 4, lib, rng, skip)
     stretch_steps = [
         Step(type="stretch", exercise_id=ex.id, name=ex.name,
@@ -240,7 +245,8 @@ def _cooldown(focus: str, budget_s: int, lib: Library, zones: PaceZones, rng: ra
     ]
     stretch_s = sum(estimate_step(s, lib) for s in stretch_steps)
     walk_s = max(60, budget_s - stretch_s)
-    walk = pace.timed_run(zones, "walk", walk_s, "Cool-down walk", "Easy walk to bring the heart rate down")
+    walk = pace.cardio(zones, mode, "walk", walk_s, "Cool-down walk",
+                       "Easy walk to bring the heart rate down" if mode == "treadmill" else None)
     return Part(kind="cooldown", minutes=0, steps=[walk, *stretch_steps])
 
 
@@ -279,7 +285,7 @@ def _circuit(moves: list[Exercise], opts: PlanOptions, budget_s: int, lib: Libra
     steps = [move_step(ex, rng) for ex in moves]
     if opts.run:
         dist = opts.run_distance_mi or RUN_DEFAULT_MI[opts.focus]
-        steps.append(pace.distance_run(zones, CIRCUIT_ZONE[opts.focus], dist))
+        steps.append(pace.cardio_distance(zones, opts.cardio, CIRCUIT_ZONE[opts.focus], dist))
     part = Part(kind="circuit", minutes=0, rounds=1, steps=steps)
     round_s = max(1, estimate_part(part, lib))
     rounds = max(1, min(5, budget_s // round_s))
@@ -297,14 +303,16 @@ def _finisher(opts: PlanOptions, budget_s: int, zones: PaceZones, history: Histo
         return None
     if (alpha_fit_tomorrow(history, on) or opts.intensity == "easier"
             or opts.focus == "lower" or budget_s < 240):
-        walk = pace.timed_run(zones, "walk", budget_s, "Incline walk",
-                              "Incline walk at three point five, eight percent grade")
+        walk = pace.cardio(zones, opts.cardio, "walk", budget_s, "Incline walk",
+                           "Incline walk at three point five, eight percent grade"
+                           if opts.cardio == "treadmill" else None)
         return Part(kind="finisher", minutes=0, steps=[walk])
     if opts.intensity == "harder" and opts.focus in ("full", "core") and sprint_allowed(history, on):
-        steps = [pace.timed_run(zones, "sprint", 20, "Sprint"),
-                 pace.timed_run(zones, "walk", 70, "Walk")]
+        steps = [pace.cardio(zones, opts.cardio, "sprint", 20, "Sprint"),
+                 pace.cardio(zones, opts.cardio, "walk", 70, "Walk")]
         return Part(kind="finisher", minutes=0, rounds=max(1, budget_s // 90), steps=steps)
-    steps = [pace.timed_run(zones, "hard", 60, "Hard"), pace.timed_run(zones, "walk", 60, "Walk")]
+    steps = [pace.cardio(zones, opts.cardio, "hard", 60, "Hard"),
+             pace.cardio(zones, opts.cardio, "walk", 60, "Walk")]
     return Part(kind="finisher", minutes=0, rounds=max(1, budget_s // 120), steps=steps)
 
 
@@ -494,7 +502,7 @@ def build_plan(opts: PlanOptions, lib: Library, history: History, zones: PaceZon
             in_plan.add(ex.id)
             patterns.add(ex.pattern)
 
-    parts: list[Part] = [_warmup(opts.focus, budget["warmup"], lib, zones, rng, opts.skip)]
+    parts: list[Part] = [_warmup(opts.focus, budget["warmup"], lib, zones, rng, opts.skip, opts.cardio)]
     if mains:
         parts.append(_strength(mains, pairs, budget["strength"], opts.intensity, lib, rng))
     if circuit_moves or opts.run:
@@ -502,7 +510,7 @@ def build_plan(opts: PlanOptions, lib: Library, history: History, zones: PaceZon
     fin = _finisher(opts, budget["finisher"], zones, history, on)
     if fin:
         parts.append(fin)
-    parts.append(_cooldown(opts.focus, budget["cooldown"], lib, zones, rng, opts.skip))
+    parts.append(_cooldown(opts.focus, budget["cooldown"], lib, zones, rng, opts.skip, opts.cardio))
 
     fit(parts, opts.minutes * 60, lib, rest_cap=60 if opts.intensity == "harder" else 120,
         max_sets=3 if opts.intensity == "easier" else 4)
@@ -525,6 +533,13 @@ def build_plan(opts: PlanOptions, lib: Library, history: History, zones: PaceZon
                 others = [lib.get(i).station for i in circuit_ids if i != ex.id and lib.get(i)]
             options = slots.swap_candidates(ex, lib, history, on, rng, in_plan, opts.skip, others)
             step.swap_options = [SwapOption(exercise_id=o.id, name=o.name) for o in options]
+
+    if lib.away:  # away from home the PowerBlock moves are plain dumbbell moves
+        for part in parts:
+            for step in part.steps:
+                step.name = step.name.replace("PowerBlock", "Dumbbell")
+                for o in step.swap_options:
+                    o.name = o.name.replace("PowerBlock", "Dumbbell")
 
     plan = Plan(focus=opts.focus, minutes=0, parts=parts)
     _finalize(plan, lib)

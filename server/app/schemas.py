@@ -80,7 +80,8 @@ class RecommendationOut(BaseModel):
 
 class PlanRequest(BaseModel):
     focus: Focus
-    minutes: Literal[30, 45, 60]
+    minutes: Literal[20, 30, 45, 60]
+    profile: str = Field("home", description="Equipment profile id from GET /profiles")
     run: bool = True
     run_distance_mi: Literal[0.25, 0.5] | None = Field(
         None, description="Distance per circuit run; default 0.5 Upper and Core, 0.25 Lower and Full")
@@ -291,7 +292,8 @@ class DayRequest(BaseModel):
     """How the day looks. The coach picks focus and moves from the catalog; the rules check
     and build. Without the coach, the same request gets a plain rules plan."""
 
-    minutes: Literal[30, 45, 60]
+    minutes: Literal[20, 30, 45, 60]
+    profile: str = Field("home", description="Equipment profile id from GET /profiles")
     focus: Focus | Literal["any"] = "any"
     energy: int | None = Field(None, ge=1, le=5)
     soreness: list[SoreArea] = Field(default_factory=list)
@@ -336,3 +338,63 @@ class BodyWeightIn(BaseModel):
 class BodyWeightOut(BaseModel):
     date: Date
     lb: float
+
+
+
+# --------------------------------------------------------------------------- equipment profiles
+
+
+class DumbbellRange(BaseModel):
+    min_lb: float = Field(5, ge=1, le=50)
+    max_lb: float = Field(ge=5, le=150)
+    step_lb: Literal[2.5, 5, 10] = 5
+
+    @field_validator("max_lb")
+    @classmethod
+    def _max_over_min(cls, v, info):
+        lo = info.data.get("min_lb", 5)
+        if v < lo:
+            raise ValueError("max_lb must be at least min_lb")
+        return v
+
+
+class ProfileItems(BaseModel):
+    """The checklist. Bodyweight is always available."""
+
+    dumbbells: DumbbellRange | None = None
+    cable: bool = Field(False, description="Cable machine or functional trainer, with a bar")
+    smith: bool = False
+    treadmill: bool = False
+    bike: bool = Field(False, description="Any stationary bike")
+    bench: Literal["none", "flat", "adjustable"] = "none"
+    bands: bool = False
+
+
+class ProfileIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    items: ProfileItems
+
+
+class ProfileOut(BaseModel):
+    id: str
+    name: str
+    kind: Literal["home", "travel"]
+    items: ProfileItems | None = Field(description="null for home (the full home gym)")
+    cardio: Literal["treadmill", "bike", "bodyweight"]
+    coverage: dict[str, int] = Field(description="Usable moves per training slot; 0 = a gap")
+
+
+class DescribeIn(BaseModel):
+    text: str = Field(min_length=3, max_length=1500, description="The gym in your own words")
+    name: str | None = Field(None, max_length=80)
+
+
+class DescribeOut(BaseModel):
+    """A draft checklist to confirm (and fix) before saving with PUT /profiles/{id}."""
+
+    name: str
+    items: ProfileItems
+    built_by: Literal["ai", "rules"]
+    fallback_reason: str | None = None
+    unclear: list[str] = Field(default_factory=list, description="Things mentioned that didn't map")
+    coverage: dict[str, int]

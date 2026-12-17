@@ -81,3 +81,35 @@ def _say_seconds(s: int) -> str:
         m = s // 60
         return "one minute" if m == 1 else f"{say_int(m)} minutes"
     return f"{say_int(s)} seconds"
+
+
+# --------------------------------------------------------------------------- travel cardio
+
+BIKE_EFFORT = {"walk": "very easy", "easy": "easy", "moderate": "steady, a bit breathless",
+               "hard": "hard", "sprint": "all out"}
+BODYWEIGHT_CARDIO = {"walk": "March in place", "easy": "Easy jumping jacks",
+                     "moderate": "High knees and jumping jacks", "hard": "Fast high knees",
+                     "sprint": "Burpees"}
+
+
+def cardio(zones: PaceZones, mode: str, zone: str, seconds: int, name: str,
+           cue: str | None = None) -> Step:
+    """A timed cardio block: a treadmill run at home, else a bike or bodyweight interval in the
+    same zone and time, so the session keeps its cardio structure on any profile."""
+    if mode == "treadmill":
+        return timed_run(zones, zone, seconds, name, cue)
+    if mode == "bike":
+        label = "Bike" if name.lower().startswith(("walk", "run", "easy jog", "hard", "sprint")) \
+            else f"Bike: {name.lower()}"
+        return Step(type="run", name=label, mode="bike", zone=zone, seconds=int(seconds),
+                    cue=f"Bike, {BIKE_EFFORT[zone]}, for {_say_seconds(int(seconds))}")
+    move = BODYWEIGHT_CARDIO[zone]
+    return Step(type="run", name=move, mode="bodyweight", zone=zone, seconds=int(seconds),
+                cue=f"{move} for {_say_seconds(int(seconds))}")
+
+
+def cardio_distance(zones: PaceZones, mode: str, zone: str, distance_mi: float) -> Step:
+    """A circuit run: by distance on the treadmill, else the same time on a bike or the floor."""
+    if mode == "treadmill":
+        return distance_run(zones, zone, distance_mi)
+    return cardio(zones, mode, zone, run_seconds(distance_mi, target_speed(zones, zone)), "Run")

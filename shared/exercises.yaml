@@ -23,7 +23,10 @@
 #                      count toward the two-station circuit limit)
 #   equipment          everything the move touches, from this list:
 #                      PowerBlock | FT2 cable | FT2 Smith bar | FT2 lat bar |
-#                      flat bench | adjustable bench | treadmill
+#                      flat bench | adjustable bench | treadmill | bands
+#                      ([] = bodyweight). Travel profiles map these to generic kit:
+#                      PowerBlock -> any dumbbells, FT2 cable and lat bar -> cable machine,
+#                      FT2 Smith bar -> Smith machine, benches -> bench, bands -> bands.
 #   measure            reps (default) | seconds (holds, stretches) | steps (carries)
 #   rep_range          [low, high] in the unit of measure; per side when unilateral
 #   load_increment_lb  added after every set hits the top of the range; 0 = bodyweight.
@@ -31,7 +34,8 @@
 #   compound           false for isolation moves (flies, curls, raises ...): they can be
 #                      circuit moves but never a strength-block main lift
 #   cues               two or three short lines the coach can say out loud
-#   tags               warmup and stretch only: which focus days they suit
+#   tags               warmup and stretch: which focus days they suit; `travel` marks
+#                      moves used only away from home (bands, room-only bodyweight)
 #   active             false hides the move everywhere
 
 # Weight suggestions for PowerBlock moves snap to a weight the dumbbells can make and never
@@ -1091,3 +1095,247 @@ exercises:
     load_increment_lb: 0
     tags: [upper]
     cues: [Hand down the back, Elbow up, Gentle pull]
+
+  # ---- travel: bodyweight (room only) and resistance bands, tagged `travel` so home plans
+  # keep to the home gym. Station floor, so they never count toward the circuit's two-station
+  # limit. Bands anchor to a door or a post.
+  - id: push_up
+    name: Push-up
+    slot: horizontal_push
+    pattern: horizontal press
+    station: floor
+    equipment: []
+    rep_range: [8, 15]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Hands under shoulders, Body in one line, Chest to a fist from the floor]
+  - id: pike_push_up
+    name: Pike push-up
+    slot: vertical_push
+    pattern: vertical press
+    station: floor
+    equipment: []
+    rep_range: [6, 12]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Hips high, Head between the hands, Press the floor away]
+  - id: diamond_push_up
+    name: Diamond push-up
+    slot: accessory
+    pattern: triceps extension
+    station: floor
+    equipment: []
+    compound: false
+    rep_range: [6, 12]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Hands together under the chest, Elbows back along the ribs, Full lockout]
+  - id: prone_y_t_raise
+    name: Prone Y-T raise
+    slot: row
+    pattern: scapular retraction
+    station: floor
+    equipment: []
+    rep_range: [10, 15]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Face down, thumbs up, Lift from the shoulder blades, Pause at the top]
+  - id: prone_w_pull
+    name: Prone W pull
+    slot: vertical_pull
+    pattern: lat pull
+    station: floor
+    equipment: []
+    rep_range: [10, 15]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Arms overhead, then pull elbows to the ribs, Squeeze the lats, Chest just off the floor]
+  - id: air_squat
+    name: Air squat
+    slot: squat
+    pattern: squat
+    station: floor
+    equipment: []
+    rep_range: [15, 25]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Sit between the heels, Knees track the toes, Stand tall]
+  - id: jump_squat
+    name: Jump squat
+    slot: squat
+    pattern: jump
+    station: floor
+    equipment: []
+    rep_range: [8, 12]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Quarter squat, Jump tall, Land soft and quiet]
+  - id: single_leg_rdl_bodyweight
+    name: Single-leg RDL (bodyweight)
+    slot: hinge
+    pattern: single-leg hinge
+    station: floor
+    equipment: []
+    unilateral: true
+    rep_range: [8, 12]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Soft standing knee, Hips square, Reach long behind]
+  - id: good_morning_bodyweight
+    name: Bodyweight good morning
+    slot: hinge
+    pattern: hip hinge
+    station: floor
+    equipment: []
+    rep_range: [12, 20]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Hands behind the head, Push the hips back, Flat back]
+  - id: bodyweight_reverse_lunge
+    name: Reverse lunge (bodyweight)
+    slot: single_leg
+    pattern: lunge
+    station: floor
+    equipment: []
+    unilateral: true
+    rep_range: [10, 15]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Step back long, Back knee to the floor, Drive through the front heel]
+  - id: bodyweight_split_squat
+    name: Split squat (bodyweight)
+    slot: single_leg
+    pattern: split squat
+    station: floor
+    equipment: []
+    unilateral: true
+    rep_range: [10, 15]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Long stance, Straight down, Front shin upright]
+  - id: single_leg_glute_bridge
+    name: Single-leg glute bridge
+    slot: glute
+    pattern: single-leg bridge
+    station: floor
+    equipment: []
+    unilateral: true
+    rep_range: [10, 15]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Other knee to the chest, Press through the heel, Hips level]
+  - id: bear_crawl
+    name: Bear crawl
+    slot: carry
+    pattern: crawl
+    station: floor
+    equipment: []
+    measure: seconds
+    rep_range: [30, 45]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Knees an inch off the floor, Opposite hand and foot, Hips low and still]
+  - id: plank_shoulder_tap
+    name: Plank shoulder tap
+    slot: core
+    pattern: anti-rotation
+    station: floor
+    equipment: []
+    rep_range: [16, 24]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Feet wide, Hips still, Slow taps]
+  - id: band_row
+    name: Band row
+    slot: row
+    pattern: horizontal row
+    station: floor
+    equipment: [bands]
+    rep_range: [12, 20]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Anchor at chest height, Elbows back to the ribs, Squeeze and pause]
+  - id: band_pulldown
+    name: Band pulldown
+    slot: vertical_pull
+    pattern: vertical pull
+    station: floor
+    equipment: [bands]
+    rep_range: [12, 20]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Anchor high, Pull elbows to the hips, Chest up]
+  - id: band_chest_press
+    name: Band chest press
+    slot: horizontal_push
+    pattern: single-arm press
+    station: floor
+    equipment: [bands]
+    rep_range: [12, 20]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Anchor behind you, Press straight ahead, Slow return]
+  - id: band_overhead_press
+    name: Band overhead press
+    slot: vertical_push
+    pattern: overhead press
+    station: floor
+    equipment: [bands]
+    rep_range: [12, 20]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Stand on the band, Ribs down, Press to lockout]
+  - id: band_face_pull
+    name: Band face pull
+    slot: accessory
+    pattern: rear delt
+    station: floor
+    equipment: [bands]
+    compound: false
+    rep_range: [15, 20]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Anchor at eye level, Pull to the forehead, Thumbs back]
+  - id: band_pull_apart
+    name: Band pull-apart
+    slot: accessory
+    pattern: scapular retraction
+    station: floor
+    equipment: [bands]
+    compound: false
+    rep_range: [15, 25]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Arms straight, Pull to the chest, Squeeze the shoulder blades]
+  - id: band_curl
+    name: Band curl
+    slot: accessory
+    pattern: curl
+    station: floor
+    equipment: [bands]
+    compound: false
+    rep_range: [15, 20]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Stand on the band, Elbows pinned, Slow down]
+  - id: band_pallof_press
+    name: Band Pallof press
+    slot: core
+    pattern: anti-rotation press
+    station: floor
+    equipment: [bands]
+    unilateral: true
+    rep_range: [10, 12]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Anchor at chest height, Press out and hold, Don't let it turn you]
+  - id: band_good_morning
+    name: Band good morning
+    slot: hinge
+    pattern: hip hinge
+    station: floor
+    equipment: [bands]
+    rep_range: [12, 20]
+    load_increment_lb: 0
+    tags: [travel]
+    cues: [Band under the feet, around the neck, Hips back, Snap tall]

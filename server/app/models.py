@@ -176,3 +176,16 @@ class CoachReview(Base):
     fallback_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     body: Mapped[dict] = mapped_column(JSONB)                 # headline, improving, stalled, change
     suggestions: Mapped[list] = mapped_column(JSONB, default=list)  # checked by the rules
+
+
+class EquipmentProfile(Base):
+    """A travel equipment profile (hotel gym, room only ...). Home is built in, not a row."""
+
+    __tablename__ = "equipment_profiles"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)  # slug, e.g. "marriott-chicago"
+    name: Mapped[str] = mapped_column(String(80))
+    items: Mapped[dict] = mapped_column(JSONB)  # the checklist: see schemas.ProfileItems
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
+                                                 onupdate=func.now())

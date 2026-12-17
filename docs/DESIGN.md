@@ -103,6 +103,15 @@ When time runs short the app cuts in this order: finisher, then circuit rounds, 
 6. **Read the morning.** If resting heart rate is up and overnight heart rate variability is down against your two-week average, suggest the lighter variant of the day's session. You decide.
 7. **Peloton is a whole class.** On a cardio day the app can suggest a 20, 30 or 45 minute Peloton class, never a Peloton warm-up or finisher.
 
+### Travel mode
+
+Away from home the same planner builds the session from what the hotel has.
+
+- **Equipment profiles.** Home is built in: the PowerBlocks (5 to 70 lb), the FT2's pulleys, Smith bar and lat bar, the benches and the treadmill. Travel profiles you save are checklists of generic kit: dumbbells with their range and step (say 5 to 50 lb by 5), a cable machine, a Smith machine, a treadmill, a bike, a flat or adjustable bench, bands. Bodyweight is always there. Each catalog move maps to the kit it needs (PowerBlock moves need any dumbbells, FT2 cable and lat-bar moves a cable machine, Smith moves a Smith machine), and bodyweight and band moves tagged for travel fill every slot, so even a room-only profile has a move for every muscle group. Home plans never use the travel-only moves.
+- **Session request.** Pick a profile and a length (20, 30, 45 or 60 minutes). The builder uses only that profile's moves and keeps everything else: the five-part structure, the slot rules, variety and the 7-day rule, the two-station limit, recovery rules, and a warm-up and cool-down with stretches. Cardio stays in the same zones and times: on the treadmill if there is one, otherwise as bike intervals ("Bike, steady, for 4 minutes") or bodyweight intervals ("High knees and jumping jacks"). PowerBlock moves show as plain dumbbell moves.
+- **Quick setup.** Describe the gym in a sentence ("dumbbells 5 to 50, two treadmills, a spin bike, a cable crossover") and the coach maps it to the checklist; the server checks it like any checklist (dumbbell range sanity, known items only) and lists anything it couldn't place, such as kettlebells or an elliptical. Without the coach, or when its answer fails the checks, a keyword reader does the same job. Either way you confirm the checklist before it's saved, and you can always fill the checklist by hand.
+- **Progress.** Travel sessions count toward the week: recovery (a hotel leg day still blocks legs for 48 hours), variety, Alpha Fit spacing, history and reviews all see them. Weights stay apart: a home plan's weights read only home sets, so hotel dumbbells never move home progression, and personal bests compare home with home and each hotel with itself. A travel plan reads that profile's own sets; for a dumbbell move it hasn't done there yet it starts from the home weight, snapped to the hotel's rack and capped at its heaviest pair. Cable weights start blank on a new profile, since stacks differ.
+
 ### 12 weeks to March
 
 Three four-week phases, each ending in a lighter week, starting Monday, December 21, 2026 and ending Sunday, March 14, 2027.
@@ -181,13 +190,22 @@ The iPhone is the remote and the brain in your pocket: you build the session the
 
 ### Building a session
 
-1. **Time:** chips for 30, 45, 60 or Custom.
-2. **Focus:** four cards (Upper, Lower, Full body, Core and conditioning), with a Recommended badge on the planner's pick and a one-line reason ("Legs last trained Wednesday").
-3. **Tweaks:** run on or off, run distance per round (0.25 or 0.5 mi), base speed, intensity (Easier, Standard, Harder), skip moves you don't want today.
-4. **Preview:** the five parts with minutes, every exercise with suggested weight and reps, total run distance, and an expected heart-rate zone mix.
-5. **Start:** choose where it runs (iPhone only, or iPhone plus Apple TV) and the Watch app starts with it.
+1. **Where:** a profile picker, Home by default (see "Travel mode" above).
+2. **Time:** chips for 20, 30, 45, 60 or Custom.
+3. **Focus:** four cards (Upper, Lower, Full body, Core and conditioning), with a Recommended badge on the planner's pick and a one-line reason ("Legs last trained Wednesday").
+4. **Tweaks:** run on or off, run distance per round (0.25 or 0.5 mi), base speed, intensity (Easier, Standard, Harder), skip moves you don't want today.
+5. **Preview:** the five parts with minutes, every exercise with suggested weight and reps, total run distance, and an expected heart-rate zone mix.
+6. **Start:** choose where it runs (iPhone only, or iPhone plus Apple TV) and the Watch app starts with it.
 
 Saying "Give me 45 minutes of legs with short runs" fills the same picker.
+
+**What the iPhone app needs for travel mode** (server side is ready):
+
+- **Profile picker** on the Build screen: `GET /profiles` gives Home first, then saved profiles, each with `name`, `kind`, `cardio` (treadmill, bike or bodyweight, to show what replaces runs) and `coverage` (moves per slot; warn on a 0). Remember the last pick, and reset to Home after a few days back.
+- **Send the profile** as `profile` on `POST /plans` and `POST /coach/day`, and offer 20 minutes.
+- **Run steps** may carry `mode: "bike"` or `"bodyweight"`, with a zone and seconds but no speed or distance: show a timer and the effort, not a treadmill speed, and log them as run events with distance 0.
+- **New profile:** a text box that calls `POST /profiles/describe` and shows the returned checklist (with the `unclear` items listed) for editing, or the empty checklist directly; save with `PUT /profiles/{id}` (a slug the app makes from the name). Edit and delete from Settings (`DELETE /profiles/{id}`).
+- **Labels:** say on the summary and in History when a session was on a travel profile.
 
 ### During the workout
 

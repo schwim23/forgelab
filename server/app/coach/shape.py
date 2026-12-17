@@ -119,7 +119,7 @@ def catalog_for(lib: Library, focus: str | None = None, minutes: int = 60) -> li
          "equipment": list(e.equipment), "compound": e.compound}
         for e in sorted(lib.exercises.values(), key=lambda e: e.id)
         if e.active and e.id not in lib.banned and e.slot not in ("warmup", "stretch")
-        and (slots is None or e.slot in slots)
+        and lib.usable(e) and (slots is None or e.slot in slots)
     ]
 
 
@@ -137,6 +137,8 @@ def check_picks(answer: CoachDay, focus: str, minutes: int, lib: Library) -> tup
                 why = "not in the catalog"
             elif not ex.active or ex_id in lib.banned:
                 why = "banned, resting or retired"
+            elif not lib.usable(ex):
+                why = "needs equipment this profile doesn't have"
             elif ex.slot not in slots:
                 why = f"{ex.slot} isn't trained on a {focus} day"
             elif part == "strength" and (ex.slot not in strength_slots or not ex.compound):

@@ -9,6 +9,11 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
 | GET /health | Liveness, database check, app version |
 | GET /settings | Pace zones, max heart rate, equipment, banned and favorite moves |
 | PUT /settings | Change any of the settings |
+| GET /profiles | Equipment profiles: Home first, then saved travel profiles |
+| GET /profiles/{profile_id} | One equipment profile |
+| PUT /profiles/{profile_id} | Save a travel profile from the checklist (create or replace) |
+| DELETE /profiles/{profile_id} | Delete a travel profile |
+| POST /profiles/describe | Describe a gym in plain words; get a draft checklist to confirm |
 | GET /recommendation | Focus the planner suggests today and why |
 | POST /plans | Build a full session plan |
 | GET /plans/{plan_id} | A plan built earlier |
@@ -56,6 +61,11 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
 - **Offline start.** `POST /sessions` accepts a client-made `id`; posting it again returns the
   same session.
 - **Dates.** "Today" is Prometheus's local date (`TZ`, default America/New_York).
+- **Profiles.** `profile` on `POST /plans` and `POST /coach/day` picks the equipment
+  (default `home`). On a profile without a treadmill, run steps carry `mode: "bike"` or
+  `"bodyweight"` with `zone` and `seconds` but no `target_mph` or `distance_mi`. Travel sets
+  never feed home weights; bests compare within a profile. `POST /profiles/describe` only
+  drafts a checklist; nothing is saved until `PUT /profiles/{id}`.
 - **Coach.** `POST /coach/day` returns a normal plan; `built_by` says whether the coach's
   picks shaped it (`ai`) or the rules built it alone (`rules`), and `coach` holds the reason,
   the picks used and dropped (with the rule that dropped each) or `fallback_reason`. Every

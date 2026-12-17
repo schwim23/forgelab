@@ -36,6 +36,11 @@ API_NOTES = """
 - **Offline start.** `POST /sessions` accepts a client-made `id`; posting it again returns the
   same session.
 - **Dates.** "Today" is Prometheus's local date (`TZ`, default America/New_York).
+- **Profiles.** `profile` on `POST /plans` and `POST /coach/day` picks the equipment
+  (default `home`). On a profile without a treadmill, run steps carry `mode: "bike"` or
+  `"bodyweight"` with `zone` and `seconds` but no `target_mph` or `distance_mi`. Travel sets
+  never feed home weights; bests compare within a profile. `POST /profiles/describe` only
+  drafts a checklist; nothing is saved until `PUT /profiles/{id}`.
 - **Coach.** `POST /coach/day` returns a normal plan; `built_by` says whether the coach's
   picks shaped it (`ai`) or the rules built it alone (`rules`), and `coach` holds the reason,
   the picks used and dropped (with the rule that dropped each) or `fallback_reason`. Every

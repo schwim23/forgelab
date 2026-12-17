@@ -127,6 +127,14 @@ call fails, `POST /coach/day` and the reviews use the plain rules; each plan's `
 and the API log say which path built it. See "The AI coach on the server" in
 docs/DESIGN.md for what the coach may change and what the rules keep.
 
+### Travel mode
+
+`GET /profiles` lists Home (built in) and saved travel profiles. Save one with
+`PUT /profiles/{id}` (a checklist: dumbbell range, cable, Smith, treadmill, bike, bench, bands),
+or get a draft from a description with `POST /profiles/describe`. Then pass `"profile": "<id>"`
+to `POST /plans` or `POST /coach/day`. Travel sessions count for recovery and variety but not
+for home weight progression. Details in docs/DESIGN.md, "Travel mode".
+
 ### How the planner decides
 
 All rules are pure functions in `server/app/planner/` with no database access:

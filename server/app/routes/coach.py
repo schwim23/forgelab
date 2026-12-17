@@ -50,15 +50,18 @@ def status() -> CoachStatus:
 def coach_day(body: DayRequest, db: Session = Depends(get_db),
               coach: Coach | None = Depends(get_coach)) -> PlanOut:
     on = body.date or today()
-    lib = load_library(db)
-    history = load_history(db, on)
+    try:
+        lib = load_library(db, body.profile)
+    except LookupError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    history = load_history(db, on, body.profile, lib)
     rec = recommend(history, on, get_settings_row(db).rest_weekday)
     decision = shape_day(
         DayInput(minutes=body.minutes, focus=body.focus, energy=body.energy,
                  soreness=tuple(body.soreness), notes=body.notes),
         lib, history, on, rec, coach, "" if coach else off_reason())
     req = PlanRequest(focus=decision.focus, minutes=body.minutes, run=body.run,
-                      intensity=decision.intensity, date=on)
+                      intensity=decision.intensity, date=on, profile=body.profile)
     out = save_plan(db, req, decision.lib, decision.built_by, decision.coach)
     moves = {s.exercise_id for p in out.plan.parts for s in p.steps if s.exercise_id}
     meta = settle(decision, moves)

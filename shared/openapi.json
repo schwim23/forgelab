@@ -98,6 +98,222 @@
         ]
       }
     },
+    "/profiles": {
+      "get": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "Equipment profiles: Home first, then saved travel profiles",
+        "operationId": "list_profiles_profiles_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProfileOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Profiles Profiles Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/profiles/{profile_id}": {
+      "get": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "One equipment profile",
+        "operationId": "get_profile_profiles__profile_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "Save a travel profile from the checklist (create or replace)",
+        "operationId": "put_profile_profiles__profile_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "Delete a travel profile",
+        "operationId": "delete_profile_profiles__profile_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profiles/describe": {
+      "post": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "Describe a gym in plain words; get a draft checklist to confirm",
+        "operationId": "describe_gym_profiles_describe_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DescribeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DescribeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/recommendation": {
       "get": {
         "tags": [
@@ -1193,11 +1409,18 @@
           "minutes": {
             "type": "integer",
             "enum": [
+              20,
               30,
               45,
               60
             ],
             "title": "Minutes"
+          },
+          "profile": {
+            "type": "string",
+            "title": "Profile",
+            "description": "Equipment profile id from GET /profiles",
+            "default": "home"
           },
           "focus": {
             "anyOf": [
@@ -1279,6 +1502,119 @@
         ],
         "title": "DayRequest",
         "description": "How the day looks. The coach picks focus and moves from the catalog; the rules check\nand build. Without the coach, the same request gets a plain rules plan."
+      },
+      "DescribeIn": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 1500,
+            "minLength": 3,
+            "title": "Text",
+            "description": "The gym in your own words"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "DescribeIn"
+      },
+      "DescribeOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "items": {
+            "$ref": "#/components/schemas/ProfileItems"
+          },
+          "built_by": {
+            "type": "string",
+            "enum": [
+              "ai",
+              "rules"
+            ],
+            "title": "Built By"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "unclear": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unclear",
+            "description": "Things mentioned that didn't map"
+          },
+          "coverage": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Coverage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "items",
+          "built_by",
+          "coverage"
+        ],
+        "title": "DescribeOut",
+        "description": "A draft checklist to confirm (and fix) before saving with PUT /profiles/{id}."
+      },
+      "DumbbellRange": {
+        "properties": {
+          "min_lb": {
+            "type": "number",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Min Lb",
+            "default": 5
+          },
+          "max_lb": {
+            "type": "number",
+            "maximum": 150.0,
+            "minimum": 5.0,
+            "title": "Max Lb"
+          },
+          "step_lb": {
+            "enum": [
+              2.5,
+              5,
+              10
+            ],
+            "title": "Step Lb",
+            "default": 5
+          }
+        },
+        "type": "object",
+        "required": [
+          "max_lb"
+        ],
+        "title": "DumbbellRange"
       },
       "EventsIn": {
         "properties": {
@@ -2080,11 +2416,18 @@
           "minutes": {
             "type": "integer",
             "enum": [
+              20,
               30,
               45,
               60
             ],
             "title": "Minutes"
+          },
+          "profile": {
+            "type": "string",
+            "title": "Profile",
+            "description": "Equipment profile id from GET /profiles",
+            "default": "home"
           },
           "run": {
             "type": "boolean",
@@ -2181,6 +2524,137 @@
         ],
         "title": "PowerBlockOut",
         "description": "Read only; set in shared/exercises.yaml under `powerblock:`."
+      },
+      "ProfileIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "items": {
+            "$ref": "#/components/schemas/ProfileItems"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "items"
+        ],
+        "title": "ProfileIn"
+      },
+      "ProfileItems": {
+        "properties": {
+          "dumbbells": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DumbbellRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cable": {
+            "type": "boolean",
+            "title": "Cable",
+            "description": "Cable machine or functional trainer, with a bar",
+            "default": false
+          },
+          "smith": {
+            "type": "boolean",
+            "title": "Smith",
+            "default": false
+          },
+          "treadmill": {
+            "type": "boolean",
+            "title": "Treadmill",
+            "default": false
+          },
+          "bike": {
+            "type": "boolean",
+            "title": "Bike",
+            "description": "Any stationary bike",
+            "default": false
+          },
+          "bench": {
+            "type": "string",
+            "enum": [
+              "none",
+              "flat",
+              "adjustable"
+            ],
+            "title": "Bench",
+            "default": "none"
+          },
+          "bands": {
+            "type": "boolean",
+            "title": "Bands",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "ProfileItems",
+        "description": "The checklist. Bodyweight is always available."
+      },
+      "ProfileOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "home",
+              "travel"
+            ],
+            "title": "Kind"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileItems"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for home (the full home gym)"
+          },
+          "cardio": {
+            "type": "string",
+            "enum": [
+              "treadmill",
+              "bike",
+              "bodyweight"
+            ],
+            "title": "Cardio"
+          },
+          "coverage": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Coverage",
+            "description": "Usable moves per training slot; 0 = a gap"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "items",
+          "cardio",
+          "coverage"
+        ],
+        "title": "ProfileOut"
       },
       "RecommendationOut": {
         "properties": {
@@ -2997,6 +3471,22 @@
             },
             "type": "array",
             "title": "Swap Options"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "bike",
+                  "bodyweight"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode",
+            "description": "Run steps only: null is the treadmill; bike or bodyweight intervals on travel profiles without one (no speed or distance then)"
           }
         },
         "type": "object",

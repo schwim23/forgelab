@@ -29,8 +29,20 @@ STATIONS: tuple[str, ...] = ("treadmill", "FT2", "PowerBlock", "bench", "floor")
 # The home gym: what a move can touch (exercises.yaml "equipment").
 EQUIPMENT: tuple[str, ...] = (
     "PowerBlock", "FT2 cable", "FT2 Smith bar", "FT2 lat bar", "flat bench", "adjustable bench",
-    "treadmill",
+    "treadmill", "bands",
 )
+# Generic kit a travel profile can have; bodyweight needs nothing. Home has all of it.
+KIT: tuple[str, ...] = ("dumbbells", "cable", "smith", "bench", "adjustable_bench", "treadmill",
+                        "bike", "bands")
+# What each home equipment tag needs elsewhere: any dumbbells stand in for the PowerBlocks, a
+# cable machine with a bar for the FT2's pulleys and lat bar.
+EQUIPMENT_KIT: dict[str, str] = {
+    "PowerBlock": "dumbbells", "FT2 cable": "cable", "FT2 lat bar": "cable", "FT2 Smith bar": "smith",
+    "flat bench": "bench", "adjustable bench": "adjustable_bench", "treadmill": "treadmill",
+    "bands": "bands",
+}
+# How timed cardio is done: treadmill runs at home; a bike or bodyweight intervals elsewhere.
+CARDIO_MODES: tuple[str, ...] = ("treadmill", "bike", "bodyweight")
 # Stations that do not count toward "at most two stations plus the treadmill" in a circuit:
 # the treadmill is allowed explicitly, and floor moves happen wherever you are standing.
 FREE_STATIONS = frozenset({"treadmill", "floor"})
@@ -58,6 +70,9 @@ class Step(BaseModel):
     zone: Zone | None = None
     target_mph: float | None = None
     swap_options: list[SwapOption] = Field(default_factory=list)
+    mode: Literal["bike", "bodyweight"] | None = Field(
+        None, description="Run steps only: null is the treadmill; bike or bodyweight intervals "
+                          "on travel profiles without one (no speed or distance then)")
 
 
 class Part(BaseModel):
@@ -100,7 +115,13 @@ class Exercise:
 
     @property
     def uses_powerblock(self) -> bool:
+        """Dumbbell move: PowerBlocks at home, the profile's dumbbells when traveling."""
         return "PowerBlock" in self.equipment
+
+    @property
+    def kit(self) -> frozenset[str]:
+        """Generic kit the move needs; empty for bodyweight."""
+        return frozenset(EQUIPMENT_KIT[e] for e in self.equipment if e in EQUIPMENT_KIT)
 
 
 @dataclass(frozen=True)
@@ -126,6 +147,17 @@ class Library:
     powerblock: PowerBlockLimits = PowerBlockLimits()
     # moves the AI coach asked for: chosen when the rules would allow them anyway
     prefer: frozenset[str] = frozenset()
+    # travel: the kit on hand (None = home, everything); moves needing more are left out
+    kit: frozenset[str] | None = None
+    away: bool = False  # a travel profile: `travel` moves allowed, PowerBlock named Dumbbell
+
+    def usable(self, e: Exercise) -> bool:
+        if "travel" in e.tags and not self.away:
+            return False
+        if self.kit is None:
+            return True
+        have = self.kit | ({"bench"} if "adjustable_bench" in self.kit else set())
+        return e.kit <= have
 
     def get(self, exercise_id: str | None) -> Exercise | None:
         return self.exercises.get(exercise_id) if exercise_id else None
@@ -134,7 +166,7 @@ class Library:
         """Active, unbanned moves for a slot, in a stable order."""
         return sorted(
             (e for e in self.exercises.values()
-             if e.slot == slot and e.active and e.id not in self.banned),
+             if e.slot == slot and e.active and e.id not in self.banned and self.usable(e)),
             key=lambda e: e.id,
         )
 
@@ -204,3 +236,4 @@ class PlanOptions:
     run_distance_mi: float | None = None
     intensity: str = "standard"
     skip: frozenset[str] = frozenset()
+    cardio: str = "treadmill"          # treadmill | bike | bodyweight

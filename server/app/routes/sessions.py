@@ -125,7 +125,12 @@ def finish(session_id: uuid.UUID, body: FinishIn, tasks: BackgroundTasks,
         db.add(hr)
     db.flush()
 
-    lib = load_library(db)
+    plan = db.get(PlanRow, s.plan_id)
+    profile = (plan.options or {}).get("profile", "home")
+    try:  # a travel session's next weights use that profile's dumbbells
+        lib = load_library(db, profile)
+    except LookupError:
+        lib = load_library(db)
     logs = db.scalars(select(SetLog).where(SetLog.session_id == s.id)
                       .order_by(SetLog.set_no, SetLog.id)).all()
     by_ex: dict[str, list[SetLog]] = {}
@@ -142,8 +147,11 @@ def finish(session_id: uuid.UUID, body: FinishIn, tasks: BackgroundTasks,
             top = max(weights)
             previous = db.scalar(
                 select(func.max(SetLog.weight_lb)).join(SessionRow, SetLog.session_id == SessionRow.id)
+                .join(PlanRow, SessionRow.plan_id == PlanRow.id)
                 .where(SetLog.exercise_id == ex_id, SessionRow.id != s.id,
-                       SessionRow.started_at < s.started_at))
+                       SessionRow.started_at < s.started_at,
+                       # bests compare like with like: home with home, a hotel with itself
+                       func.coalesce(PlanRow.options["profile"].astext, "home") == profile))
             if previous is not None and top > previous:
                 reps = max(log.reps for log in ex_logs if log.weight_lb == top)
                 bests.append(Best(exercise_id=ex_id, name=ex.name, weight_lb=top, reps=reps,

@@ -101,6 +101,8 @@ def violations(plan: Plan, opts: PlanOptions, lib: Library, hist: History, on: d
     # runs: speeds inside the zone, at the low end; no intervals before Alpha Fit; sprints weekly
     runs = [(p.kind, s) for p in plan.parts for s in p.steps if s.type == "run"]
     for _, s in runs:
+        if s.mode is not None:  # bike or bodyweight intervals: a zone and a time, no speed
+            continue
         lo, _hi = zones.range(s.zone)
         if not in_zone(zones, s.zone, s.target_mph) or abs(s.target_mph - round(lo, 1)) > 1e-9:
             out.append(f"run speed {s.target_mph} not at the low end of {s.zone}")
