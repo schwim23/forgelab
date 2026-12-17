@@ -273,6 +273,18 @@ Live Activity carry on. `ForgeLab/Data/TV.swift` has both.
 - `-voiceEnabled NO` and `-watchEnabled NO` as launch arguments turn voice and the Watch off (the
   tap-through UI test uses both).
 
+### Progress and history (M5)
+
+- Weights come from double progression on your logged sets, and the 7-day (circuit moves) and 14-day
+  (main lifts) variety rules read your real history, Alpha Fit and Peloton classes included, so a
+  class on Friday moves Saturday's recommendation off legs. Log a class from Today.
+- **History** lists sessions and classes; tap a move for its heaviest weight each day as a chart
+  and every set. **Export CSV** (top right) shares `GET /export/workouts.csv`: one row per session or
+  class with date, type, focus, minutes, run miles, average heart rate, calories, effort, energy and
+  notes, the workout log's columns.
+- After you save a workout, the summary shows the coach's review of that session (`POST
+  /sessions/{id}/recap`): the AI coach's when it's on, the rules' otherwise.
+
 ### How a workout runs
 
 - Build asks Prometheus for a plan; Start runs it **on the phone**: the plan is flattened into

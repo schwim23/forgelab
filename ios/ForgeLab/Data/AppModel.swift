@@ -235,6 +235,30 @@ final class AppModel {
         }
     }
 
+    /// The coach's review of a finished session (written when it was saved; this fetches it, or has
+    /// it written now). Its headline is the two-line recap on the summary.
+    func recap(session id: String) async throws -> Schemas.ReviewOut {
+        switch try await coachClient().recapSessionsSessionIdRecapPost(path: .init(sessionId: id)) {
+        case .ok(let ok):
+            let review = try ok.body.json
+            replace(review)
+            return review
+        case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+        }
+    }
+
+    /// Every session and class as the workout log's CSV, saved to a file to share.
+    func exportCSV() async throws -> URL {
+        switch try await authed().exportCsvExportWorkoutsCsvGet(query: .init(days: 3650)) {
+        case .ok(let ok):
+            let data = try await Data(collecting: ok.body.csv, upTo: 20 * 1024 * 1024)
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("Forge Lab workouts \(Date().day).csv")
+            try data.write(to: url, options: .atomic)
+            return url
+        case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+        }
+    }
+
     func loadReviews() async throws {
         switch try await authed().reviewsCoachReviewsGet(query: .init(limit: 20)) {
         case .ok(let ok):

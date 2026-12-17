@@ -73,6 +73,20 @@ struct LiveServerTests {
         #expect(session.sets == lifts)
         #expect(abs(session.runMi - workout.runMiles) < 0.01)
         #expect(session.effortRpe == 7)
+
+        // M5: the coach's review of the session (the rules write it when the coach is off), and the CSV export.
+        guard case .ok(let recap) = try await client.recapSessionsSessionIdRecapPost(path: .init(sessionId: id)) else {
+            Issue.record("POST /sessions/{id}/recap failed"); return
+        }
+        let review = try recap.body.json
+        #expect(review.sessionId == id)
+        #expect(!review.headline.isEmpty)
+        guard case .ok(let export) = try await client.exportCsvExportWorkoutsCsvGet(query: .init(days: 7)) else {
+            Issue.record("GET /export/workouts.csv failed"); return
+        }
+        let csv = String(decoding: try await Data(collecting: export.body.csv, upTo: 1 << 20), as: UTF8.self)
+        #expect(csv.hasPrefix("date,type,focus,minutes,run_miles,avg_hr,calories,effort,energy,notes"))
+        #expect(csv.contains("Forge Lab,Upper"))
     }
 
     /// Travel mode: a room-only profile, a 20-minute plan on it with bodyweight intervals, the session
@@ -99,7 +113,8 @@ struct LiveServerTests {
             Issue.record("POST /plans with a profile failed"); return
         }
         let plan = try created.body.json
-        #expect(plan.plan.minutes == 20)
+        // The length is the planner's estimate for the moves it picked, which vary by day: within a couple of minutes.
+        #expect((18...22).contains(plan.plan.minutes))
         let cards = Card.cards(from: plan.plan.shape)
         let runs = cards.filter { $0.kind == .run }
         #expect(!runs.isEmpty)

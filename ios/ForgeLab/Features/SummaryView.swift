@@ -99,6 +99,7 @@ struct SummaryView: View {
                     }
                 }
             }
+            SessionRecap(sessionId: controller.sessionId)
         } else {
             Text("Saved on this phone. It reaches Prometheus by itself when it answers.").foregroundStyle(Color.ash)
             SyncLine()
@@ -204,6 +205,33 @@ struct HeartSummary: View {
         VStack(alignment: .leading) {
             Text(label).font(.subheadline).foregroundStyle(Color.ash)
             Text(value).font(.title.bold()).monospacedDigit()
+        }
+    }
+}
+
+/// The coach's review of this session, once Prometheus has the finish: the two-line recap as its
+/// headline, then what's improving, stalled and worth changing. Quietly absent when it can't be had.
+struct SessionRecap: View {
+    @Environment(AppModel.self) private var app
+    let sessionId: String
+    @State private var review: Schemas.ReviewOut?
+    @State private var loading = true
+
+    var body: some View {
+        Group {
+            if let review {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Coach").font(.headline).foregroundStyle(Color.ember)
+                    ReviewCard(review: review)
+                }
+            } else if loading {
+                Label("The coach is looking at this session…", systemImage: "sparkles").font(.footnote).foregroundStyle(Color.ash)
+            }
+        }
+        .task(id: sessionId) {
+            review = app.reviews?.first { $0.sessionId == sessionId }
+            if review == nil { review = try? await app.recap(session: sessionId) }
+            loading = false
         }
     }
 }

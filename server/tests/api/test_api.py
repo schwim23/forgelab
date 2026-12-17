@@ -230,6 +230,30 @@ def test_progression_feeds_the_next_plan(client, auth):
     assert same["weight_lb"] > 60
 
 
+def test_second_upper_session_changes_the_circuit_and_adds_weight(client, auth):
+    """M5's check: the second Upper session uses different circuit moves, and heavier weights where
+    every set reached the top of the range, both read from the first session as it was logged."""
+    plan, sess = _start(client, auth, "upper", 45, on=today() - timedelta(days=3))
+    parts = {p["kind"]: p for p in plan["plan"]["parts"]}
+    main = parts["strength"]["steps"][0]
+    circuit = {s["exercise_id"] for s in parts["circuit"]["steps"] if s["type"] != "run" and s.get("exercise_id")}
+    assert circuit
+    events = [{"type": "set", "client_id": f"m{i}", "exercise_id": main["exercise_id"], "set_no": i,
+               "reps": main["reps_high"], "weight_lb": 50, "rir": 2} for i in range(1, main["sets"] + 1)]
+    events += [{"type": "set", "client_id": f"c-{ex}", "exercise_id": ex, "set_no": 1, "reps": 10}
+               for ex in sorted(circuit)]
+    client.post(f"/sessions/{sess['id']}/events", headers=auth, json={"events": events})
+    client.post(f"/sessions/{sess['id']}/finish", headers=auth, json={})
+
+    again = client.post("/plans", headers=auth, json={"focus": "upper", "minutes": 45}).json()["plan"]
+    parts2 = {p["kind"]: p for p in again["parts"]}
+    circuit2 = {s["exercise_id"] for s in parts2["circuit"]["steps"] if s["type"] != "run" and s.get("exercise_id")}
+    assert circuit2 and not circuit & circuit2  # fresh circuit moves within 7 days
+    same = parts2["strength"]["steps"][0]
+    assert same["exercise_id"] == main["exercise_id"]  # the main lift is held two weeks
+    assert same["weight_lb"] > 50  # every set topped out: heavier
+
+
 def test_recap_needs_a_finished_session(client, auth):
     _, sess = _start(client, auth)
     assert client.post(f"/sessions/{sess['id']}/recap", headers=auth).status_code == 409

@@ -1,9 +1,12 @@
+import Charts
 import SwiftUI
 
 /// Past sessions, and each move's last weights.
 struct HistoryView: View {
     @Environment(AppModel.self) private var app
     @State private var problem: String?
+    @State private var exported: URL?
+    @State private var exporting = false
 
     var body: some View {
         NavigationStack {
@@ -23,15 +26,36 @@ struct HistoryView: View {
                         }
                     }
                     Section("Moves") {
-                        ForEach(history.moves, id: \.exerciseId) { MoveRow(move: $0) }
+                        ForEach(history.moves, id: \.exerciseId) { move in
+                            NavigationLink { MoveDetail(move: move) } label: { MoveRow(move: move) }
+                        }
                     }
                 } else {
                     Text("History comes from Prometheus.").foregroundStyle(Color.ash)
                 }
             }
             .navigationTitle("History")
+            .toolbar {
+                Button(exporting ? "Exporting…" : "Export CSV", systemImage: "square.and.arrow.up") { Task { await export() } }
+                    .disabled(exporting)
+            }
+            .sheet(item: Binding(get: { exported.map(SharedFile.init) }, set: { if $0 == nil { exported = nil } })) { file in
+                ShareSheet(items: [file.url])
+            }
             .refreshable { await load() }
             .task { await load() }
+        }
+    }
+
+    /// Every session and class, in the workout log's columns, to save or send.
+    private func export() async {
+        exporting = true
+        defer { exporting = false }
+        do {
+            exported = try await app.exportCSV()
+            problem = nil
+        } catch {
+            problem = "Export: \(describe(error))"
         }
     }
 
@@ -97,4 +121,65 @@ extension String {
         guard let date = Date(day: self) else { return self }
         return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
     }
+}
+
+/// One move over time: the heaviest weight each day, and every set.
+struct MoveDetail: View {
+    let move: Schemas.MoveHistory
+
+    var body: some View {
+        List {
+            let points = Self.points(move)
+            if points.count > 1 {
+                Section {
+                    Chart(points, id: \.date) { point in
+                        LineMark(x: .value("Day", point.date), y: .value("lb", point.weight)).foregroundStyle(Color.ember)
+                        PointMark(x: .value("Day", point.date), y: .value("lb", point.weight)).foregroundStyle(Color.ember)
+                    }
+                    .chartYAxisLabel("lb")
+                    .frame(height: 180)
+                    .accessibilityLabel("Heaviest weight each day, from \(number(points.first!.weight)) to \(number(points.last!.weight)) lb")
+                }
+            }
+            ForEach(move.days, id: \.date) { day in
+                Section(day.date.shortDay) {
+                    ForEach(Array(day.sets.enumerated()), id: \.offset) { i, set in
+                        HStack {
+                            Text("Set \(i + 1)")
+                            Spacer()
+                            Text(Self.line(set)).monospacedDigit().foregroundStyle(Color.ash)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle(move.name)
+    }
+
+    /// The heaviest weight each day, oldest first; days without a weight are left out.
+    nonisolated static func points(_ move: Schemas.MoveHistory) -> [(date: Date, weight: Double)] {
+        move.days.compactMap { day in
+            guard let date = Date(day: day.date), let top = day.sets.compactMap(\.weightLb).max() else { return nil }
+            return (date, top)
+        }
+        .sorted { $0.date < $1.date }
+    }
+
+    nonisolated static func line(_ set: Schemas.SetOut) -> String {
+        var text = set.weightLb.map { "\(set.reps) @ \(number($0)) lb" } ?? "\(set.reps) reps"
+        if let rir = set.rir { text += ", \(rir) left" }
+        return text
+    }
+}
+
+struct SharedFile: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
+/// The system share sheet: save to Files, AirDrop, Mail.
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: items, applicationActivities: nil) }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
