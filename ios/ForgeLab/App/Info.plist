@@ -29,8 +29,16 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Forge Lab listens through your AirPods for commands like "ten at fifty" during a workout, on this iPhone.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Forge Lab turns what you say during a workout into text on this iPhone; nothing is sent anywhere.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

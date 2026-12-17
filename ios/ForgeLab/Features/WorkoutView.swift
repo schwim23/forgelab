@@ -18,6 +18,7 @@ struct WorkoutView: View {
             } else if let card = w.current {
                 VStack(spacing: 0) {
                     top(w, card, now)
+                    voiceLine
                     Spacer(minLength: 8)
                     center(w, card, now)
                     Spacer(minLength: 8)
@@ -51,6 +52,11 @@ struct WorkoutView: View {
                 .font(.title3.bold()).foregroundStyle(Color.ember)
             Spacer()
             Text("\(clock(w.timeLeft(at: now))) left").font(.title3.bold()).monospacedDigit()
+            Button(app.voice.on ? "Voice on" : "Voice off", systemImage: app.voice.on ? "mic.fill" : "mic.slash") {
+                Task { await app.voice.toggle(controller) }
+            }
+            .labelStyle(.iconOnly).font(.title2)
+            .foregroundStyle(app.voice.on ? Color.ember : Color.ash)
             Menu {
                 Button("Add a note", systemImage: "note.text") { noting = true }
                 Button("End the workout", systemImage: "stop.fill", role: .destructive) { ending = true }
@@ -60,6 +66,21 @@ struct WorkoutView: View {
             .accessibilityLabel("More")
         }
         .padding(.top, 8)
+    }
+
+    /// What the coach last heard and said, small, under the top bar.
+    @ViewBuilder private var voiceLine: some View {
+        let v = app.voice
+        if v.on {
+            VStack(spacing: 2) {
+                if let heard = v.heard { Text("“\(heard)”").font(.callout) }
+                Text(v.said ?? v.status).font(.callout).foregroundStyle(Color.ash)
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 4)
+            .accessibilityElement(children: .combine)
+        }
     }
 
     // MARK: Center: the move, the set, the target, what's next

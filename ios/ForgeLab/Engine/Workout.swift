@@ -2,7 +2,8 @@ import Foundation
 
 /// What the workout tells the server about. The app gives each a client id and queues it.
 enum WorkoutEvent: Codable, Hashable, Sendable {
-    case set(exerciseId: String, setNo: Int, reps: Int, weight: Double?, at: Date)
+    /// `rir`: reps in reserve, from "felt easy" (3) to "to failure" (0); nil when not said.
+    case set(exerciseId: String, setNo: Int, reps: Int, weight: Double?, rir: Int? = nil, at: Date)
     case run(zone: String, distanceMi: Double, targetMph: Double?, actualMph: Double?, seconds: Int, at: Date)
     case skip(itemId: String, exerciseId: String?, at: Date)
     case swap(itemId: String, from: String, to: String, at: Date)
@@ -97,14 +98,14 @@ struct Workout: Codable, Sendable {
     }
 
     /// Logs a set of the current lift and moves on.
-    mutating func done(reps: Int, weight: Double?, at now: Date) -> [WorkoutEvent] {
+    mutating func done(reps: Int, weight: Double?, rir: Int? = nil, at now: Date) -> [WorkoutEvent] {
         guard let card = current, !isFinished else { return [] }
         guard card.kind == .lift, let exercise = card.exerciseId else { return next(at: now) }
         sets.append(LoggedSet(exerciseId: exercise, name: card.name, reps: reps, weight: weight))
         // Later sets of this move start from what you just did.
         for i in cards.indices where i > index && cards[i].itemId == card.itemId { cards[i].weight = weight }
         advance(at: now)
-        return [.set(exerciseId: exercise, setNo: card.setNo, reps: reps, weight: weight, at: now)]
+        return [.set(exerciseId: exercise, setNo: card.setNo, reps: reps, weight: weight, rir: rir, at: now)]
     }
 
     /// Ends the current card: a run logs what was covered, a lift moves on without a set.
@@ -156,6 +157,66 @@ struct Workout: Codable, Sendable {
             cards[i].swapOptions = others
         }
         return [.swap(itemId: card.itemId, from: from, to: choice.exerciseId, at: now)]
+    }
+
+    /// "Make today shorter": one cut in the planner's order (docs/PLAN.md): the finisher, then the
+    /// circuit's last round, then the last set of each strength lift. Never the card you're on or before.
+    /// Returns what went, for the coach to say; nil when there's nothing left to cut.
+    mutating func shorten(at now: Date) -> String? {
+        let ahead = Set(cards.indices.filter { $0 > index })
+        guard !ahead.isEmpty else { return nil }
+        func drop(_ doomed: Set<Int>) {
+            cards = cards.enumerated().filter { !doomed.contains($0.offset) }.map(\.element)
+        }
+
+        let finisher = ahead.filter { cards[$0].partKind == "finisher" }
+        if !finisher.isEmpty {
+            drop(finisher)
+            return "the finisher"
+        }
+
+        // The last circuit with a round still to start.
+        for part in Set(ahead.map { cards[$0].part }).sorted().reversed() {
+            let inPart = cards.indices.filter { cards[$0].part == part }
+            guard cards[inPart[0]].partKind == "circuit", let last = inPart.map({ cards[$0].round }).max(), last > 1 else { continue }
+            let roundNow = current?.part == part ? current!.round : 0
+            guard last > roundNow else { continue }
+            var doomed = Set(inPart.filter { cards[$0].round == last })
+            // The rest between rounds goes with the round it led into.
+            if let rest = inPart.last(where: { cards[$0].round == last - 1 }), cards[rest].kind == .rest, ahead.contains(rest) {
+                doomed.insert(rest)
+            }
+            drop(doomed)
+            for i in cards.indices where cards[i].part == part {
+                cards[i].rounds = last - 1
+                if cards[i].sets == last { cards[i].sets = last - 1 }
+            }
+            return "a round of the circuit"
+        }
+
+        // Strength: each group (main lift, its pair, its rest) loses its last set, if that set hasn't started.
+        var doomed = Set<Int>()
+        var changed = Set<String>()
+        let groups = Set(cards.indices.compactMap { i in cards[i].group.map { "\(cards[i].part).\($0)" } })
+        for key in groups {
+            let inGroup = cards.indices.filter { cards[$0].group.map { "\(cards[$0].part).\($0)" } == key }
+            guard let last = inGroup.map({ cards[$0].setNo }).max(), last > 1 else { continue }
+            let lastSet = inGroup.filter { cards[$0].setNo == last }
+            guard lastSet.allSatisfy(ahead.contains) else { continue }
+            doomed.formUnion(lastSet)
+            // A group's final set has no rest after it when it ends the part, so the set before loses its rest.
+            if !lastSet.contains(where: { cards[$0].kind == .rest }),
+               let rest = inGroup.last(where: { cards[$0].setNo == last - 1 && cards[$0].kind == .rest }), ahead.contains(rest) {
+                doomed.insert(rest)
+            }
+            changed.insert(key)
+        }
+        guard !doomed.isEmpty else { return nil }
+        drop(doomed)
+        for i in cards.indices {
+            if let g = cards[i].group, changed.contains("\(cards[i].part).\(g)") { cards[i].sets -= 1 }
+        }
+        return "a set of each lift"
     }
 
     mutating func pause(at now: Date) {

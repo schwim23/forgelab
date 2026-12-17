@@ -1,0 +1,282 @@
+import AVFoundation
+import Observation
+import Speech
+
+/// The voice coach for a running workout: listens through the AirPods (on-device SpeechAnalyzer),
+/// turns what you say into commands (VoiceGrammar, CommandRunner), and says the cues (Cue) with a
+/// short tone first. Runs only while a workout runs; keeps going with the phone locked (background audio).
+@MainActor @Observable
+final class VoiceCoach {
+    static var enabledByDefault: Bool { UserDefaults.standard.object(forKey: "voiceEnabled") as? Bool ?? true }
+
+    private(set) var on = false
+    private(set) var status = "Voice off"
+    /// The last thing heard and the last thing said, for the Workout screen.
+    private(set) var heard: String?
+    private(set) var said: String?
+    private(set) var input: String?
+
+    private let listener = VoiceListener()
+    private let speaker = Speaker()
+    private let runner = CommandRunner()
+    private var tracker = CueTracker()
+    private weak var controller: WorkoutController?
+    private var timer: Timer?
+
+    init() {
+        speaker.onSpeaking = { [weak self] speaking in self?.listener.muted = speaking }
+    }
+
+    func toggle(_ controller: WorkoutController) async {
+        UserDefaults.standard.set(!on, forKey: "voiceEnabled")
+        if on { await stop() } else { await start(controller) }
+    }
+
+    func start(_ controller: WorkoutController) async {
+        guard !on else { return }
+        self.controller = controller
+        tracker = CueTracker()
+        do {
+            try AudioRoute.activate()
+        } catch {
+            status = "Audio: \(error.localizedDescription)"
+            return
+        }
+        on = true
+        status = "Starting…"
+        listener.onFinal = { [weak self] text in self?.heard(text) }
+        listener.onStatus = { [weak self] text in self?.status = text }
+        await listener.start()
+        input = AudioRoute.input
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        tick()
+    }
+
+    func stop() async {
+        timer?.invalidate()
+        timer = nil
+        await listener.stop()
+        speaker.stop()
+        AudioRoute.deactivate()
+        (on, status, heard, said) = (false, "Voice off", nil, nil)
+    }
+
+    private func tick() {
+        guard let controller else { return }
+        controller.tick()  // the clocks move on with the screen hidden or the phone locked
+        let w = controller.workout
+        if w.isFinished {
+            Task { await stop() }
+            return
+        }
+        for line in tracker.cues(w, at: Date()) { say(line) }
+    }
+
+    private func heard(_ text: String) {
+        guard let controller else { return }
+        heard = text
+        let command = VoiceGrammar.parse(text)
+        if let reply = runner.run(command, on: controller) { say(reply) }
+        tick()
+    }
+
+    private func say(_ line: String) {
+        said = line
+        speaker.say(line)
+    }
+}
+
+/// The audio session as M0 proved it: play and record, the AirPods mic as input, mixed with your
+/// music, which dips only while the coach is talking.
+enum AudioRoute {
+    static func activate() throws {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playAndRecord, mode: .default, options: base)
+        try session.setActive(true)
+    }
+
+    static func deactivate() {
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    /// Ducks other audio while the coach talks, then lets it back up.
+    static func duck(_ on: Bool) {
+        try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default, options: on ? base.union(.duckOthers) : base)
+    }
+
+    static var input: String {
+        AVAudioSession.sharedInstance().currentRoute.inputs.map(\.portName).joined(separator: ", ")
+    }
+
+    private static let base: AVAudioSession.CategoryOptions = [.allowBluetoothHFP, .mixWithOthers, .defaultToSpeaker]
+}
+
+/// Says lines with Apple's built-in voice, a short tone before each.
+@MainActor
+final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
+    var onSpeaking: (Bool) -> Void = { _ in }
+    private let synth = AVSpeechSynthesizer()
+    private var tone: AVAudioPlayer?
+    private let voice = AVSpeechSynthesisVoice(language: "en-US")
+
+    override init() {
+        super.init()
+        synth.delegate = self
+        tone = try? AVAudioPlayer(data: Self.toneData())
+        tone?.volume = 0.5
+    }
+
+    func say(_ line: String) {
+        if !synth.isSpeaking {
+            AudioRoute.duck(true)
+            onSpeaking(true)
+            tone?.currentTime = 0
+            tone?.play()
+        }
+        let u = AVSpeechUtterance(string: line)
+        u.voice = voice
+        u.rate = AVSpeechUtteranceDefaultSpeechRate * 1.05
+        u.preUtteranceDelay = synth.isSpeaking ? 0 : 0.18
+        synth.speak(u)
+    }
+
+    func stop() {
+        synth.stopSpeaking(at: .immediate)
+        onSpeaking(false)
+    }
+
+    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
+        Task { @MainActor in self.finished() }
+    }
+
+    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) {
+        Task { @MainActor in self.finished() }
+    }
+
+    private func finished() {
+        guard !synth.isSpeaking else { return }
+        onSpeaking(false)
+        AudioRoute.duck(false)
+    }
+
+    /// A 0.12-second 880 Hz tone, as a WAV in memory: the "it's the coach" sound.
+    nonisolated static func toneData() -> Data {
+        let rate = 44_100, count = Int(Double(rate) * 0.12)
+        var samples = Data(capacity: count * 2)
+        for i in 0..<count {
+            let t = Double(i) / Double(rate)
+            let envelope = min(1, Double(i) / 400, Double(count - i) / 800)
+            var v = Int16(sin(2 * .pi * 880 * t) * 0.6 * envelope * Double(Int16.max)).littleEndian
+            withUnsafeBytes(of: &v) { samples.append(contentsOf: $0) }
+        }
+        func le<T: FixedWidthInteger>(_ v: T) -> Data { withUnsafeBytes(of: v.littleEndian) { Data($0) } }
+        var wav = Data("RIFF".utf8) + le(UInt32(36 + samples.count)) + Data("WAVEfmt ".utf8)
+        wav += le(UInt32(16)) + le(UInt16(1)) + le(UInt16(1)) + le(UInt32(rate)) + le(UInt32(rate * 2)) + le(UInt16(2)) + le(UInt16(16))
+        wav += Data("data".utf8) + le(UInt32(samples.count)) + samples
+        return wav
+    }
+}
+
+/// On-device SpeechAnalyzer with a SpeechTranscriber, fed from the mic (the AirPods when connected).
+/// From the M0 spike (ios/Spikes/Phone/Listener.swift).
+@MainActor
+final class VoiceListener {
+    var onFinal: (String) -> Void = { _ in }
+    var onStatus: (String) -> Void = { _ in }
+    /// Set while the coach speaks, so it doesn't hear itself. Read on the audio thread.
+    nonisolated(unsafe) var muted = false
+
+    private let engine = AVAudioEngine()
+    private var analyzer: SpeechAnalyzer?
+    private var feed: AsyncStream<AnalyzerInput>.Continuation?
+    private var results: Task<Void, Never>?
+    private var listening = false
+
+    func start() async {
+        guard !listening else { return }
+        guard await AVAudioApplication.requestRecordPermission() else { return onStatus("No microphone access: allow it in Settings") }
+        guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "en-US")) else {
+            return onStatus("This iPhone has no on-device English transcriber")
+        }
+        let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [])
+        do {
+            if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+                onStatus("Downloading the speech model…")
+                try await request.downloadAndInstall()
+            }
+        } catch { return onStatus("Speech model: \(error.localizedDescription)") }
+        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
+            return onStatus("No audio format for the transcriber")
+        }
+        let analyzer = SpeechAnalyzer(modules: [transcriber])
+        let (stream, feed) = AsyncStream.makeStream(of: AnalyzerInput.self)
+        self.analyzer = analyzer
+        self.feed = feed
+        results = Task { @MainActor [weak self] in
+            do {
+                for try await result in transcriber.results where result.isFinal {
+                    let text = String(result.text.characters).trimmingCharacters(in: .whitespaces)
+                    if !text.isEmpty { self?.onFinal(text) }
+                }
+            } catch { self?.onStatus("Listening stopped: \(error.localizedDescription)") }
+        }
+        do { try await analyzer.start(inputSequence: stream) } catch { return onStatus("Analyzer: \(error.localizedDescription)") }
+
+        let mic = engine.inputNode.outputFormat(forBus: 0)
+        guard let converter = AVAudioConverter(from: mic, to: format) else { return onStatus("Can't convert the mic's audio") }
+        engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: mic,
+                                    block: Self.tap(MuteBox(listener: self), converter, format, feed))
+        do {
+            engine.prepare()
+            try engine.start()
+        } catch { return onStatus("Mic: \(error.localizedDescription)") }
+        listening = true
+        onStatus("Listening")
+    }
+
+    func stop() async {
+        guard listening else { return }
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        feed?.finish()
+        try? await analyzer?.finalizeAndFinishThroughEndOfInput()
+        results?.cancel()
+        (analyzer, feed, results, listening) = (nil, nil, nil, false)
+    }
+
+    /// Lets the audio thread read `muted` without touching the main actor.
+    private final class MuteBox: @unchecked Sendable {
+        nonisolated(unsafe) weak var listener: VoiceListener?
+        init(listener: VoiceListener) { self.listener = listener }
+        nonisolated var muted: Bool { listener?.muted ?? true }
+    }
+
+    /// Built outside the main actor: the mic calls it on the audio thread.
+    nonisolated private static func tap(_ box: MuteBox, _ converter: AVAudioConverter, _ format: AVAudioFormat,
+                                        _ feed: AsyncStream<AnalyzerInput>.Continuation) -> AVAudioNodeTapBlock {
+        { buffer, _ in
+            guard !box.muted, let out = convert(buffer, with: converter, to: format) else { return }
+            feed.yield(AnalyzerInput(buffer: out))
+        }
+    }
+
+    nonisolated private static func convert(_ buffer: AVAudioPCMBuffer, with converter: AVAudioConverter, to format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        let capacity = AVAudioFrameCount(Double(buffer.frameLength) * format.sampleRate / buffer.format.sampleRate) + 1
+        guard let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else { return nil }
+        nonisolated(unsafe) var given = false
+        var error: NSError?
+        converter.convert(to: out, error: &error) { _, status in
+            if given {
+                status.pointee = .noDataNow
+                return nil
+            }
+            given = true
+            status.pointee = .haveData
+            return buffer
+        }
+        return error == nil && out.frameLength > 0 ? out : nil
+    }
+}

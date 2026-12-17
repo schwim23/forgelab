@@ -42,6 +42,9 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }  # a server on this Mac, for testing
         NSSupportsLiveActivities: true
+        UIBackgroundModes: [audio]
+        NSMicrophoneUsageDescription: Forge Lab listens through your AirPods for commands like "ten at fifty" during a workout, on this iPhone.
+        NSSpeechRecognitionUsageDescription: Forge Lab turns what you say during a workout into text on this iPhone; nothing is sent anywhere.
   ForgeLabWidgets:
     type: app-extension
     platform: iOS

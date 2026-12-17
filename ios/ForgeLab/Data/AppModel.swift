@@ -34,6 +34,10 @@ final class AppModel {
     var workout: WorkoutController?
     /// The Lock Screen and Dynamic Island while a workout runs.
     let liveActivity = LiveActivityController()
+    /// Listening and speaking during a workout.
+    let voice = VoiceCoach()
+    /// Live heart rate in beats a minute, from the Watch's mirrored workout (M4); nil without one.
+    var heartRate: Double?
     /// The Workout screen is up. Hiding it leaves the workout running; only finishing it ends it.
     var showWorkout = false
     var tab = Tab.today
@@ -58,7 +62,10 @@ final class AppModel {
             guard let self, let client = self.client else { return nil }
             return APIUploader(client: client)
         }
-        if let saved = WorkoutController.restore(app: self) { (workout, showWorkout) = (saved, true) }
+        if let saved = WorkoutController.restore(app: self) {
+            (workout, showWorkout) = (saved, true)
+            if !saved.workout.isFinished { startVoice() }
+        }
     }
 
     var client: Client? { token == nil ? nil : Server.client(token: token) }
@@ -279,12 +286,20 @@ final class AppModel {
                                                                 travel: travel))
         workout?.save()
         showWorkout = true
+        startVoice()
         Task { await queue.flush() }
+    }
+
+    /// Voice comes on with the workout unless you turned it off last time.
+    func startVoice() {
+        guard VoiceCoach.enabledByDefault, let workout else { return }
+        Task { await voice.start(workout) }
     }
 
     func closeWorkout() {
         WorkoutController.clearSaved()
         liveActivity.end(nil)
+        Task { await voice.stop() }
         showWorkout = false
         workout = nil
         plan = nil
@@ -332,8 +347,8 @@ extension WorkoutEvent {
     var payload: Schemas.EventsIn.EventsPayloadPayload {
         let id = UUID().uuidString.lowercased()
         switch self {
-        case let .set(exercise, setNo, reps, weight, at):
-            return .set(.init(clientId: id, at: at, _type: .set, exerciseId: exercise, setNo: setNo, reps: reps, weightLb: weight))
+        case let .set(exercise, setNo, reps, weight, rir, at):
+            return .set(.init(clientId: id, at: at, _type: .set, exerciseId: exercise, setNo: setNo, reps: reps, weightLb: weight, rir: rir))
         case let .run(zone, distance, target, actual, seconds, at):
             return .run(.init(clientId: id, at: at, _type: .run, zone: Schemas.Zone(rawValue: zone) ?? .easy,
                               distanceMi: distance, targetMph: target, actualMph: actual, seconds: seconds))

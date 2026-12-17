@@ -205,6 +205,20 @@ open ForgeLab.xcodeproj      # scheme ForgeLab, your iPhone, Run
   `make token NAME=iphone`, then **Save the token**. It stays in the phone's Keychain, never in the repo.
   **Check the connection** says whether Prometheus accepts it.
 
+### Voice (M3)
+
+- With the workout running, the coach listens through the AirPods (on-device SpeechAnalyzer, nothing
+  sent anywhere) and says each move, rest and run with a short tone first; your music dips only while
+  it talks. The mic button on the Workout screen turns it off (remembered); it keeps going with the
+  phone locked.
+- `ForgeLab/Engine/VoiceGrammar.swift` turns what you say into a command: "ten at fifty", "eight, felt
+  easy", "I'm at seven eight", "swap this", "first one", "thirty more seconds", "how am I doing?",
+  "make today shorter", "note: shoulder feels tight", "end workout". Anything else gets "Didn't catch that"
+  and changes nothing. The Workout screen shows what it heard.
+- `ios/ForgeLabTests/Fixtures/phrases.csv` is the grammar's test table (phrase, command). Add your own
+  recordings there: what the screen showed it heard, and the command you meant.
+- The Lock Screen and Dynamic Island show the move and the countdown (a Live Activity).
+
 ### How a workout runs
 
 - Build asks Prometheus for a plan; Start runs it **on the phone**: the plan is flattened into

@@ -1,0 +1,199 @@
+# What you say, and the command it must become (docs/PLAN.md, voice table). Add your own recordings
+# below: copy the text the app heard (the Workout screen shows it), then the command you meant.
+# Commands: done [reps=N] [weight=W] [rir=R] · next · skip · swap · pick N · rest · more S · pause · resume
+#           start · speed X · status · whats-next · left · shorter · note TEXT · end · unknown
+phrase,command
+done,done
+Done.,done
+"Coach, done",done
+done!,done
+got it,done
+finished,done
+that's it,done
+set done,done
+"okay, done",done
+done that one,done
+ten at fifty,done reps=10 weight=50
+Ten at fifty.,done reps=10 weight=50
+10 at 50,done reps=10 weight=50
+10 @ 50,done reps=10 weight=50
+ten at 50,done reps=10 weight=50
+10 at fifty,done reps=10 weight=50
+eight at fifty five,done reps=8 weight=55
+8 at 55,done reps=8 weight=55
+eight at fifty-five,done reps=8 weight=55
+eight at 5 5,done reps=8 weight=55
+twelve at 5 0,done reps=12 weight=50
+eight reps at fifty,done reps=8 weight=50
+eight reps at fifty pounds,done reps=8 weight=50
+8 reps at 50 lbs,done reps=8 weight=50
+8 reps at 50lbs,done reps=8 weight=50
+ten with forty,done reps=10 weight=40
+ten with forty pounds,done reps=10 weight=40
+"done, ten at fifty",done reps=10 weight=50
+done ten at fifty,done reps=10 weight=50
+i did ten at fifty,done reps=10 weight=50
+ten at one twenty five,done reps=10 weight=125
+ten at a hundred,done reps=10 weight=100
+six at one hundred,done reps=6 weight=100
+six at one hundred and five,done reps=6 weight=105
+six at one oh five,done reps=6 weight=105
+five at two hundred,done reps=5 weight=200
+ten at 125,done reps=10 weight=125
+eight at fifty two and a half,done reps=8 weight=52.5
+eight at 52.5,done reps=8 weight=52.5
+eight at fifty two point five,done reps=8 weight=52.5
+ten at twenty two and a half,done reps=10 weight=22.5
+ten at seventy,done reps=10 weight=70
+fifteen at thirty,done reps=15 weight=30
+twenty at ten,done reps=20 weight=10
+eleven at sixty,done reps=11 weight=60
+nine at ninety,done reps=9 weight=90
+seven at eighty five,done reps=7 weight=85
+ten reps,done reps=10
+10 reps,done reps=10
+twelve,done reps=12
+eight,done reps=8
+"eight, felt easy",done reps=8 rir=3
+eight felt easy,done reps=8 rir=3
+"Eight reps, felt easy",done reps=8 rir=3
+"ten at fifty, felt hard",done reps=10 weight=50 rir=1
+ten at fifty felt tough,done reps=10 weight=50 rir=1
+"ten at fifty, too easy",done reps=10 weight=50 rir=3
+"six, that was heavy",done reps=6 rir=1
+"eight at fifty, failure",done reps=8 weight=50 rir=0
+eight to failure,done reps=8 rir=0
+"twelve, felt good",done reps=12 rir=2
+"done, felt easy",done rir=3
+"done, that was hard",done rir=1
+easy,done rir=3
+that was easy,done rir=3
+at fifty,done weight=50
+next,next
+Next.,next
+next one,next
+"coach, next",next
+move on,next
+moving on,next
+next exercise,next
+next set,next
+skip,skip
+skip this,skip
+skip it,skip
+"Skip that, please",skip
+swap,swap
+swap this,swap
+swap it,swap
+switch,swap
+something else,swap
+give me something else,swap
+different exercise,swap
+change this,swap
+first one,pick 1
+the first one,pick 1
+first,pick 1
+option one,pick 1
+number one,pick 1
+second one,pick 2
+the second one,pick 2
+second,pick 2
+option two,pick 2
+the other one,pick 2
+rest,rest
+rest now,rest
+start the rest,rest
+thirty more seconds,more 30
+30 more seconds,more 30
+twenty more seconds,more 20
+fifteen more seconds,more 15
+more rest,more 30
+give me more rest,more 30
+another minute,more 60
+one more minute,more 60
+add thirty seconds,more 30
+add a minute,more 60
+two more minutes,more 120
+pause,pause
+Pause.,pause
+hold on,pause
+wait,pause
+stop,pause
+give me a second,pause
+resume,resume
+unpause,resume
+continue,resume
+keep going,resume
+i'm back,resume
+start the run,start
+start run,start
+start,start
+go,start
+let's go,start
+ready,start
+i'm ready,start
+start the interval,start
+start the timer,start
+I'm at seven eight,speed 7.8
+i'm at seven point eight,speed 7.8
+I'm at 7.8,speed 7.8
+im at 7 8,speed 7.8
+i'm at eight,speed 8
+I'm at 8.0,speed 8
+i'm at seven point five,speed 7.5
+speed seven five,speed 7.5
+speed 7.5,speed 7.5
+i'm at six,speed 6
+I'm at six point two,speed 6.2
+i'm at ten point five,speed 10.5
+i'm going eight point five,speed 8.5
+seven point eight mph,speed 7.8
+7.8 mph,speed 7.8
+i'm at 7.8 mph,speed 7.8
+i'm at three point five,speed 3.5
+set to seven,speed 7
+i'm running seven two,speed 7.2
+how am i doing,status
+How am I doing?,status
+how's it going,status
+what's my heart rate,status
+status,status
+what's next,whats-next
+What's next?,whats-next
+whats next,whats-next
+what is next,whats-next
+what comes next,whats-next
+how many left,left
+How many left?,left
+how many more,left
+how many rounds left,left
+how many sets left,left
+how much time left,left
+how long left,left
+make today shorter,shorter
+Make today shorter.,shorter
+shorter,shorter
+i'm short on time,shorter
+cut it short,shorter
+note shoulder feels tight,note Shoulder feels tight
+Note: shoulder feels tight,note Shoulder feels tight
+"note, left knee is sore",note Left knee is sore
+make a note my grip is going,note My grip is going
+shoulder feels tight,note Shoulder feels tight
+my lower back is a bit sore,note My lower back is a bit sore
+left knee hurts,note Left knee hurts
+"Coach, my elbow is aching",note My elbow is aching
+end workout,end
+end the workout,end
+finish the workout,end
+stop the workout,end
+i'm done for today,end
+that's it for today,end
+call it a day,end
+what's the weather,unknown
+play some music,unknown
+uh,unknown
+,unknown
+banana,unknown
+ten at,unknown
+I love this song,unknown
+turn it up,unknown

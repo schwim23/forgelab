@@ -5,7 +5,7 @@ import UIKit
 /// Runs the engine for the Workout screen: the clock, the commands, the queue, and a copy on disk
 /// so a closed app picks the workout up where it was.
 @MainActor @Observable
-final class WorkoutController: WorkoutCommands {
+final class WorkoutController: VoiceTarget {
     private(set) var workout: Workout
     private(set) var now = Date()
     /// The reps and weight the steppers show for the current lift.
@@ -39,18 +39,29 @@ final class WorkoutController: WorkoutCommands {
         timer = nil
     }
 
-    private func tick() {
+    /// Moves the clocks on. The Workout screen's timer calls it; so does the voice coach's, with the screen hidden or locked.
+    func tick() {
         now = Date()
         apply { $0.tick(at: now) }
     }
 
     // MARK: WorkoutCommands
 
-    func done(reps: Int?, weight: Double?) {
+    func done(reps: Int?, weight: Double?, rir: Int?) {
         let reps = reps ?? self.reps
         let weight = weight ?? self.weight
-        apply { $0.done(reps: reps, weight: weight, at: Date()) }
+        apply { $0.done(reps: reps, weight: weight, rir: rir, at: Date()) }
     }
+
+    /// "Make today shorter": one cut in the planner's order. Says what went.
+    func shorten() -> String? {
+        var cut: String?
+        change { cut = $0.shorten(at: Date()) }
+        return cut
+    }
+
+    /// Heart rate from the Watch, when it's running (M4).
+    var heartRate: Int? { app?.heartRate.map { Int($0.rounded()) } }
 
     func next() { apply { $0.next(at: Date()) } }
     func skip() { apply { $0.skip(at: Date()) } }

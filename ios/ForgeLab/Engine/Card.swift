@@ -24,6 +24,8 @@ struct Card: Codable, Hashable, Sendable {
     var zone: String?
     var targetMph: Double?
     var swapOptions: [SwapChoice] = []
+    /// Which group of its strength part this card is in (main lift, pair, rest); nil outside strength.
+    var group: Int? = nil
     /// A run away from a treadmill: "bike" or "bodyweight" intervals, timed, with an effort but no speed.
     var mode: String? = nil
 
@@ -139,7 +141,9 @@ extension Card {
                     for set in 1...sets {
                         for (i, step) in group {
                             if step.type == .rest && set == sets && g == groups.count - 1 { continue }
-                            cards.append(card(i, step, round: 1, rounds: 1, setNo: set, sets: sets))
+                            var c = card(i, step, round: 1, rounds: 1, setNo: set, sets: sets)
+                            c.group = g
+                            cards.append(c)
                         }
                     }
                 }
