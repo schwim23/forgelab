@@ -24,6 +24,8 @@ final class VoiceCoach {
     private(set) var partial: String?
     /// The mic's loudness, 0...1, so you can see it hears anything at all.
     private(set) var level: Float = 0
+    /// A line heard but not taken as a command, and why, for the screen.
+    private(set) var passedOver: String?
     /// True while listening works; false with `status` saying what went wrong.
     var listening: Bool { status == "Listening" }
     /// AirPods (or another headset), or the phone's own mic on its stand.
@@ -50,6 +52,7 @@ final class VoiceCoach {
     private weak var controller: WorkoutController?
     private var timer: Timer?
     private var gate = VoiceGate()
+    private var lines = Utterances()
     private var speaking = false
     private var observers: [NSObjectProtocol] = []
 
@@ -101,6 +104,7 @@ final class VoiceCoach {
         // The engine stops itself when the mic changes; a change it rode out needs nothing.
         guard on, !restarting, !listener.running else { return }
         restarting = true
+        lines = Utterances()  // a new transcriber starts a new line
         Task {
             await listener.stop()
             await listener.start()
@@ -127,12 +131,20 @@ final class VoiceCoach {
         }
         on = true
         status = "Starting…"
-        listener.onFinal = { [weak self] text in self?.heard(text) }
+        listener.onFinal = { [weak self] text in
+            guard let self else { return }
+            partial = nil
+            if let rest = lines.final(text) { heard(rest) }
+        }
         listener.onStatus = { [weak self] text in
             voiceLog.notice("status: \(text, privacy: .public)")
             self?.status = text
         }
-        listener.onPartial = { [weak self] text in self?.partial = text }
+        listener.onPartial = { [weak self] text in
+            guard let self else { return }
+            partial = text
+            lines.partial(text, at: Date())
+        }
         await listener.start()
         gate = VoiceGate()
         readRoute()
@@ -153,13 +165,19 @@ final class VoiceCoach {
         await listener.stop()
         speaker.stop()
         AudioRoute.deactivate()
-        (on, status, heard, said, partial, level) = (false, "Voice off", nil, nil, nil, 0)
+        (on, status, heard, said, partial, level, passedOver) = (false, "Voice off", nil, nil, nil, 0, nil)
+        lines = Utterances()
     }
 
     private func tick() {
         guard let controller else { return }
         controller.tick()  // the clocks move on with the screen hidden or the phone locked
         level = listener.level
+        // A line the transcriber hasn't finalized yet, but that has stopped changing: act on it now.
+        if let line = lines.due(at: Date()) {
+            partial = nil
+            heard(line)
+        }
         let w = controller.workout
         if w.isFinished {
             Task { await stop() }
@@ -171,17 +189,19 @@ final class VoiceCoach {
 
     private func heard(_ text: String) {
         guard let controller else { return }
-        partial = nil
         voiceLog.notice("heard: \(text, privacy: .public) [\(String(describing: self.route), privacy: .public)]")
         let words: String
         switch gate.judge(text, route: route, mode: mode, at: Date()) {
-        case .ignored: return  // the TV, someone else, or no "coach" in front
+        case .ignored:  // the TV, someone else, or no "coach" in front
+            passedOver = "“\(text)”: not for me, start with “Coach”"
+            return
         case .armed:
             heard = text
             speaker.chime()
             return
         case .command(let rest): words = rest
         }
+        passedOver = nil
         heard = text
         let command = VoiceGrammar.parse(words)
         if let reply = runner.run(command, on: controller) { say(reply) }
@@ -331,7 +351,7 @@ final class VoiceListener {
         guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "en-US")) else {
             return onStatus("This iPhone has no on-device English transcriber")
         }
-        let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [])
+        let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
         do {
             if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
                 onStatus("Downloading the speech model…")

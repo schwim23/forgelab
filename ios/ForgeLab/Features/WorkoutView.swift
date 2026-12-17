@@ -97,6 +97,7 @@ struct WorkoutView: View {
                 } else if let heard = v.heard {
                     Text("“\(heard)”").font(.callout)
                 }
+                if let passed = v.passedOver { Text(passed).font(.footnote).foregroundStyle(Color.ash) }
                 if let said = v.said { Text(said).font(.callout).foregroundStyle(Color.ash) }
             }
             .lineLimit(1)

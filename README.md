@@ -224,6 +224,10 @@ open ForgeLab.xcodeproj      # scheme ForgeLab, your iPhone, Run
   shut while the coach talks and for a moment after, so it doesn't hear itself, and listening
   restarts on the new mic when AirPods connect or disconnect mid-workout
   (`ForgeLab/Engine/VoiceGate.swift`). The buttons always work too.
+- **Acting without waiting:** Apple's on-device transcriber finalizes a line only after a long
+  pause, which a treadmill or a TV can keep from coming. So a line that has stopped changing for about
+  a second is acted on straight away (`ForgeLab/Engine/Utterances.swift`), and the same words are
+  never acted on twice. A line passed over for having no "Coach" in front shows under the top bar.
 - **When voice does nothing:** the line under the top bar shows which mic it's on, five bars for how
   loud the mic hears you, the words as they're heard, and in orange whatever is stopping it (no
   microphone access, the speech model still downloading, the mic in use elsewhere). With the phone
