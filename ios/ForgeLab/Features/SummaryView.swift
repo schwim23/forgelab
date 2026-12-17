@@ -14,10 +14,18 @@ struct SummaryView: View {
         let w = controller.workout
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                if let travel = w.travel { TravelLabel(name: travel).font(.headline) }
                 Text("\(w.focus.focusName), done").font(.largeTitle.bold())
                 Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 12) {
                     GridRow { stat("Time", clock(w.active(at: w.finishedAt ?? Date()))); stat("Sets", "\(w.sets.count)") }
-                    GridRow { stat("Weight moved", "\(number(w.totalWeight)) lb"); stat("Run", "\(miles(w.runMiles)) mi") }
+                    GridRow {
+                        stat("Weight moved", "\(number(w.totalWeight)) lb")
+                        if (w.intervalSeconds ?? 0) > 0 && w.runMiles == 0 {
+                            stat("Intervals", clock(w.intervalSeconds ?? 0))
+                        } else {
+                            stat("Run", "\(miles(w.runMiles)) mi")
+                        }
+                    }
                 }
                 Text("Heart rate, zones and calories come with the Watch app.").font(.footnote).foregroundStyle(Color.ash)
 
@@ -145,5 +153,13 @@ struct FlowRow: Layout {
         }
         if !items.isEmpty { rows.append((items, y, x - spacing, height)) }
         return rows
+    }
+}
+
+/// "Travel: Marriott Austin", on the summary and in History.
+struct TravelLabel: View {
+    let name: String
+    var body: some View {
+        Label("Travel: \(name)", systemImage: "suitcase.fill").foregroundStyle(Color.ember)
     }
 }

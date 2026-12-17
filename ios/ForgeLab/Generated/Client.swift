@@ -221,6 +221,306 @@ internal struct Client: APIProtocol {
             }
         )
     }
+    /// Equipment profiles: Home first, then saved travel profiles
+    ///
+    /// - Remark: HTTP `GET /profiles`.
+    /// - Remark: Generated from `#/paths//profiles/get(list_profiles_profiles_get)`.
+    internal func listProfilesProfilesGet(_ input: Operations.ListProfilesProfilesGet.Input) async throws -> Operations.ListProfilesProfilesGet.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.ListProfilesProfilesGet.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/profiles",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.ListProfilesProfilesGet.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            [Components.Schemas.ProfileOut].self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// One equipment profile
+    ///
+    /// - Remark: HTTP `GET /profiles/{profile_id}`.
+    /// - Remark: Generated from `#/paths//profiles/{profile_id}/get(get_profile_profiles__profile_id__get)`.
+    internal func getProfileProfilesProfileIdGet(_ input: Operations.GetProfileProfilesProfileIdGet.Input) async throws -> Operations.GetProfileProfilesProfileIdGet.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.GetProfileProfilesProfileIdGet.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/profiles/{}",
+                    parameters: [
+                        input.path.profileId
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.GetProfileProfilesProfileIdGet.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.ProfileOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Save a travel profile from the checklist (create or replace)
+    ///
+    /// - Remark: HTTP `PUT /profiles/{profile_id}`.
+    /// - Remark: Generated from `#/paths//profiles/{profile_id}/put(put_profile_profiles__profile_id__put)`.
+    internal func putProfileProfilesProfileIdPut(_ input: Operations.PutProfileProfilesProfileIdPut.Input) async throws -> Operations.PutProfileProfilesProfileIdPut.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.PutProfileProfilesProfileIdPut.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/profiles/{}",
+                    parameters: [
+                        input.path.profileId
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .put
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.PutProfileProfilesProfileIdPut.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.ProfileOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Delete a travel profile
+    ///
+    /// - Remark: HTTP `DELETE /profiles/{profile_id}`.
+    /// - Remark: Generated from `#/paths//profiles/{profile_id}/delete(delete_profile_profiles__profile_id__delete)`.
+    internal func deleteProfileProfilesProfileIdDelete(_ input: Operations.DeleteProfileProfilesProfileIdDelete.Input) async throws -> Operations.DeleteProfileProfilesProfileIdDelete.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.DeleteProfileProfilesProfileIdDelete.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/profiles/{}",
+                    parameters: [
+                        input.path.profileId
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .delete
+                )
+                suppressMutabilityWarning(&request)
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 204:
+                    return .noContent(.init())
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Describe a gym in plain words; get a draft checklist to confirm
+    ///
+    /// - Remark: HTTP `POST /profiles/describe`.
+    /// - Remark: Generated from `#/paths//profiles/describe/post(describe_gym_profiles_describe_post)`.
+    internal func describeGymProfilesDescribePost(_ input: Operations.DescribeGymProfilesDescribePost.Input) async throws -> Operations.DescribeGymProfilesDescribePost.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.DescribeGymProfilesDescribePost.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/profiles/describe",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.DescribeGymProfilesDescribePost.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.DescribeOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
     /// Focus the planner suggests today and why
     ///
     /// - Remark: HTTP `GET /recommendation`.
@@ -704,6 +1004,68 @@ internal struct Client: APIProtocol {
             }
         )
     }
+    /// The session's progress review; its headline is the two-line recap
+    ///
+    /// - Remark: HTTP `POST /sessions/{session_id}/recap`.
+    /// - Remark: Generated from `#/paths//sessions/{session_id}/recap/post(recap_sessions__session_id__recap_post)`.
+    internal func recapSessionsSessionIdRecapPost(_ input: Operations.RecapSessionsSessionIdRecapPost.Input) async throws -> Operations.RecapSessionsSessionIdRecapPost.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.RecapSessionsSessionIdRecapPost.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/sessions/{}/recap",
+                    parameters: [
+                        input.path.sessionId
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.RecapSessionsSessionIdRecapPost.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.ReviewOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
     /// Log Alpha Fit or a Peloton class so the rotation counts it
     ///
     /// A future date is fine: logging Saturday's Alpha Fit class on Thursday keeps Friday free
@@ -898,6 +1260,538 @@ internal struct Client: APIProtocol {
                         preconditionFailure("bestContentType chose an invalid content type.")
                     }
                     return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Is the AI coach on?
+    ///
+    /// - Remark: HTTP `GET /coach/status`.
+    /// - Remark: Generated from `#/paths//coach/status/get(status_coach_status_get)`.
+    internal func statusCoachStatusGet(_ input: Operations.StatusCoachStatusGet.Input) async throws -> Operations.StatusCoachStatusGet.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.StatusCoachStatusGet.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/coach/status",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.StatusCoachStatusGet.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.CoachStatus.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Shape today from how the day looks; the rules check and build the plan
+    ///
+    /// - Remark: HTTP `POST /coach/day`.
+    /// - Remark: Generated from `#/paths//coach/day/post(coach_day_coach_day_post)`.
+    internal func coachDayCoachDayPost(_ input: Operations.CoachDayCoachDayPost.Input) async throws -> Operations.CoachDayCoachDayPost.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.CoachDayCoachDayPost.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/coach/day",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 201:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.CoachDayCoachDayPost.Output.Created.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.PlanOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .created(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Stored progress reviews, newest first
+    ///
+    /// - Remark: HTTP `GET /coach/reviews`.
+    /// - Remark: Generated from `#/paths//coach/reviews/get(reviews_coach_reviews_get)`.
+    internal func reviewsCoachReviewsGet(_ input: Operations.ReviewsCoachReviewsGet.Input) async throws -> Operations.ReviewsCoachReviewsGet.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.ReviewsCoachReviewsGet.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/coach/reviews",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "kind",
+                    value: input.query.kind
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "limit",
+                    value: input.query.limit
+                )
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.ReviewsCoachReviewsGet.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            [Components.Schemas.ReviewOut].self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Write a weekly review now, for the 7 days ending on `date` (default today)
+    ///
+    /// - Remark: HTTP `POST /coach/reviews/weekly`.
+    /// - Remark: Generated from `#/paths//coach/reviews/weekly/post(weekly_coach_reviews_weekly_post)`.
+    internal func weeklyCoachReviewsWeeklyPost(_ input: Operations.WeeklyCoachReviewsWeeklyPost.Input) async throws -> Operations.WeeklyCoachReviewsWeeklyPost.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.WeeklyCoachReviewsWeeklyPost.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/coach/reviews/weekly",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "date",
+                    value: input.query.date
+                )
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 201:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.WeeklyCoachReviewsWeeklyPost.Output.Created.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.ReviewOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .created(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Accept a suggestion; the rules re-check it first (409 if they now say no)
+    ///
+    /// - Remark: HTTP `POST /coach/reviews/{review_id}/suggestions/{index}/accept`.
+    /// - Remark: Generated from `#/paths//coach/reviews/{review_id}/suggestions/{index}/accept/post(accept_coach_reviews__review_id__suggestions__index__accept_post)`.
+    internal func acceptCoachReviewsReviewIdSuggestionsIndexAcceptPost(_ input: Operations.AcceptCoachReviewsReviewIdSuggestionsIndexAcceptPost.Input) async throws -> Operations.AcceptCoachReviewsReviewIdSuggestionsIndexAcceptPost.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.AcceptCoachReviewsReviewIdSuggestionsIndexAcceptPost.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/coach/reviews/{}/suggestions/{}/accept",
+                    parameters: [
+                        input.path.reviewId,
+                        input.path.index
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.AcceptCoachReviewsReviewIdSuggestionsIndexAcceptPost.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.ReviewOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Dismiss a suggestion
+    ///
+    /// - Remark: HTTP `POST /coach/reviews/{review_id}/suggestions/{index}/dismiss`.
+    /// - Remark: Generated from `#/paths//coach/reviews/{review_id}/suggestions/{index}/dismiss/post(dismiss_coach_reviews__review_id__suggestions__index__dismiss_post)`.
+    internal func dismissCoachReviewsReviewIdSuggestionsIndexDismissPost(_ input: Operations.DismissCoachReviewsReviewIdSuggestionsIndexDismissPost.Input) async throws -> Operations.DismissCoachReviewsReviewIdSuggestionsIndexDismissPost.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.DismissCoachReviewsReviewIdSuggestionsIndexDismissPost.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/coach/reviews/{}/suggestions/{}/dismiss",
+                    parameters: [
+                        input.path.reviewId,
+                        input.path.index
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.DismissCoachReviewsReviewIdSuggestionsIndexDismissPost.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.ReviewOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Body weight log, oldest first
+    ///
+    /// - Remark: HTTP `GET /body-weight`.
+    /// - Remark: Generated from `#/paths//body-weight/get(body_weight_body_weight_get)`.
+    internal func bodyWeightBodyWeightGet(_ input: Operations.BodyWeightBodyWeightGet.Input) async throws -> Operations.BodyWeightBodyWeightGet.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.BodyWeightBodyWeightGet.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/body-weight",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "days",
+                    value: input.query.days
+                )
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.BodyWeightBodyWeightGet.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            [Components.Schemas.BodyWeightOut].self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Log body weight (idempotent by client_id)
+    ///
+    /// - Remark: HTTP `POST /body-weight`.
+    /// - Remark: Generated from `#/paths//body-weight/post(add_body_weight_body_weight_post)`.
+    internal func addBodyWeightBodyWeightPost(_ input: Operations.AddBodyWeightBodyWeightPost.Input) async throws -> Operations.AddBodyWeightBodyWeightPost.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.AddBodyWeightBodyWeightPost.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/body-weight",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 201:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.AddBodyWeightBodyWeightPost.Output.Created.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.BodyWeightOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .created(.init(body: body))
                 default:
                     return .undocumented(
                         statusCode: response.status.code,

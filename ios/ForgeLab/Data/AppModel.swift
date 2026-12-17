@@ -22,14 +22,24 @@ final class AppModel {
     var recommendation: Schemas.RecommendationOut?
     var history: Schemas.HistoryOut?
     var plan: Schemas.PlanOut?
+    /// The profile the plan above was built for ("home" or a travel profile's id).
+    var planProfile = ProfilePick.home
+    /// Home first, then travel profiles, from GET /profiles.
+    var profiles: [Schemas.ProfileOut] = []
+    /// Sessions done on a travel profile: session id to the profile's name. GET /history doesn't say,
+    /// so the phone remembers the ones it started.
+    var travelSessions: [String: String] = [:]
+    var coachStatus: Schemas.CoachStatus?
+    var reviews: [Schemas.ReviewOut]?
     var workout: WorkoutController?
     /// The Workout screen is up. Hiding it leaves the workout running; only finishing it ends it.
     var showWorkout = false
     var tab = Tab.today
     /// Build's picker, which Today's Start fills in.
-    var request = Schemas.PlanRequest(focus: .upper, minutes: ._30, run: true, runDistanceMi: 0.5, intensity: .standard, skip: [])
+    var request = Schemas.PlanRequest(focus: .upper, minutes: ._30, profile: ProfilePick.home, run: true, runDistanceMi: 0.5,
+                                      intensity: .standard, skip: [])
 
-    enum Tab: Hashable { case today, build, history }
+    enum Tab: Hashable { case today, build, coach, history }
 
     init(context: ModelContext) {
         self.context = context
@@ -37,6 +47,11 @@ final class AppModel {
         recommendation = load("recommendation")
         history = load("history")
         plan = load("plan")
+        planProfile = load("planProfile") ?? ProfilePick.home
+        profiles = load("profiles") ?? []
+        travelSessions = load("travelSessions") ?? [:]
+        reviews = load("reviews")
+        request.profile = ProfilePick.resolve(.load(), available: profiles.map(\.id), now: Date())
         queue = SyncQueue(context: context) { [weak self] in
             guard let self, let client = self.client else { return nil }
             return APIUploader(client: client)
@@ -45,6 +60,22 @@ final class AppModel {
     }
 
     var client: Client? { token == nil ? nil : Server.client(token: token) }
+
+    /// For calls that wait on the coach: day shaping, gym descriptions, reviews.
+    func coachClient() throws -> Client {
+        _ = try authed()
+        guard let client = Server.client(token: token, timeout: 45) else { throw APIError.noServer }
+        return client
+    }
+
+    /// The profile Build has picked, if GET /profiles has been loaded.
+    var profile: Schemas.ProfileOut? { profiles.first { $0.id == (request.profile ?? ProfilePick.home) } }
+
+    /// The travel profile's name for a plan built on `id`; nil at home.
+    func travelName(_ id: String) -> String? {
+        guard id != ProfilePick.home else { return nil }
+        return profiles.first { $0.id == id }?.name ?? id
+    }
 
     func setToken(_ value: String) {
         let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -97,13 +128,128 @@ final class AppModel {
     func buildPlan() async throws {
         var request = request
         request.date = Date().day
-        if request.run == false { request.runDistanceMi = nil }
+        request.profile = request.profile ?? ProfilePick.home
+        // Distance per round is a treadmill thing; bike and bodyweight intervals are timed.
+        if request.run == false || (profile.map { $0.cardio != .treadmill } ?? false) { request.runDistanceMi = nil }
         switch try await authed().createPlanPlansPost(body: .json(request)) {
-        case .created(let created):
-            plan = try created.body.json
-            save("plan", plan)
-        case .undocumented(let code, _): throw APIError.status(code)
+        case .created(let created): setPlan(try created.body.json, profile: request.profile!)
+        case .undocumented(let code, let payload): throw await APIError.from(code, payload)
         }
+    }
+
+    private func setPlan(_ new: Schemas.PlanOut, profile: String) {
+        plan = new
+        planProfile = profile
+        save("plan", plan)
+        save("planProfile", planProfile)
+        ProfilePick(id: profile, lastUsed: Date()).save()
+    }
+
+    // MARK: Profiles
+
+    func loadProfiles() async throws {
+        switch try await authed().listProfilesProfilesGet() {
+        case .ok(let ok):
+            profiles = try ok.body.json
+            save("profiles", profiles)
+            if profile == nil { request.profile = ProfilePick.home }
+        case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+        }
+    }
+
+    /// A draft checklist from a sentence about the gym. Nothing is saved.
+    func describeGym(_ text: String, name: String?) async throws -> Schemas.DescribeOut {
+        switch try await coachClient().describeGymProfilesDescribePost(body: .json(.init(text: text, name: name))) {
+        case .ok(let ok): return try ok.body.json
+        case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+        }
+    }
+
+    @discardableResult
+    func saveProfile(id: String, name: String, items: Schemas.ProfileItems) async throws -> Schemas.ProfileOut {
+        switch try await authed().putProfileProfilesProfileIdPut(path: .init(profileId: id), body: .json(.init(name: name, items: items))) {
+        case .ok(let ok):
+            let saved = try ok.body.json
+            try? await loadProfiles()
+            return saved
+        case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+        }
+    }
+
+    func deleteProfile(_ id: String) async throws {
+        switch try await authed().deleteProfileProfilesProfileIdDelete(path: .init(profileId: id)) {
+        case .noContent:
+            profiles.removeAll { $0.id == id }
+            save("profiles", profiles)
+            if request.profile == id { request.profile = ProfilePick.home }
+        case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+        }
+    }
+
+    // MARK: Coach
+
+    func loadCoachStatus() async throws {
+        switch try await authed().statusCoachStatusGet() {
+        case .ok(let ok): coachStatus = try ok.body.json
+        case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+        }
+    }
+
+    /// "Shape my day": the coach picks, the rules check and build. The plan lands in Build's preview.
+    func shapeDay(_ day: Schemas.DayRequest) async throws {
+        var day = day
+        day.date = Date().day
+        day.profile = day.profile ?? request.profile ?? ProfilePick.home
+        switch try await coachClient().coachDayCoachDayPost(body: .json(day)) {
+        case .created(let created):
+            let new = try created.body.json
+            setPlan(new, profile: day.profile!)
+            request.profile = day.profile
+            request.focus = new.plan.focus
+            request.minutes = .init(rawValue: day.minutes.rawValue) ?? request.minutes
+        case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+        }
+    }
+
+    func loadReviews() async throws {
+        switch try await authed().reviewsCoachReviewsGet(query: .init(limit: 20)) {
+        case .ok(let ok):
+            reviews = try ok.body.json
+            save("reviews", reviews)
+        case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+        }
+    }
+
+    func writeWeeklyReview() async throws {
+        switch try await coachClient().weeklyCoachReviewsWeeklyPost() {
+        case .created(let created): replace(try created.body.json)
+        case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+        }
+    }
+
+    /// Accept or dismiss a suggestion. Accepting is checked by the rules again; a 409 says why not.
+    func answer(_ review: Schemas.ReviewOut, suggestion index: Int, accept: Bool) async throws {
+        let output: Schemas.ReviewOut
+        if accept {
+            switch try await authed().acceptCoachReviewsReviewIdSuggestionsIndexAcceptPost(path: .init(reviewId: review.id, index: index)) {
+            case .ok(let ok): output = try ok.body.json
+            case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+            }
+        } else {
+            switch try await authed().dismissCoachReviewsReviewIdSuggestionsIndexDismissPost(path: .init(reviewId: review.id, index: index)) {
+            case .ok(let ok): output = try ok.body.json
+            case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+            }
+        }
+        replace(output)
+    }
+
+    private func replace(_ review: Schemas.ReviewOut) {
+        var list = reviews ?? []
+        list.removeAll { $0.id == review.id }
+        list.insert(review, at: 0)
+        reviews = list.sorted { ($0.periodEnd, $0.id) > ($1.periodEnd, $1.id) }
+        save("reviews", reviews)
     }
 
     func logOutside(_ kind: Schemas.OutsideKind, minutes: Int?) async throws {
@@ -121,8 +267,14 @@ final class AppModel {
         guard let plan, workout == nil else { return }
         let id = UUID()
         let now = Date()
+        let travel = travelName(planProfile)
         queue.start(.init(planId: plan.id, id: id.uuidString.lowercased(), startedAt: now))
-        workout = WorkoutController(app: self, workout: Workout(sessionId: id, planId: plan.id, plan: plan.plan.shape, startedAt: now))
+        if let travel {
+            travelSessions[id.uuidString.lowercased()] = travel
+            save("travelSessions", travelSessions)
+        }
+        workout = WorkoutController(app: self, workout: Workout(sessionId: id, planId: plan.id, plan: plan.plan.shape, startedAt: now,
+                                                                travel: travel))
         workout?.save()
         showWorkout = true
         Task { await queue.flush() }
@@ -134,7 +286,7 @@ final class AppModel {
         workout = nil
         plan = nil
         save("plan", Optional<Schemas.PlanOut>.none)
-        Task { try? await loadHistory(); try? await loadRecommendation() }
+        Task { try? await loadHistory(); try? await loadRecommendation(); try? await loadReviews() }
     }
 
     // MARK: Cache
@@ -165,7 +317,8 @@ extension Schemas.Plan {
                     type: Card.Kind(rawValue: step._type.rawValue) ?? .lift, exerciseId: step.exerciseId, name: step.name,
                     cue: step.cue, sets: step.sets, repsLow: step.repsLow, repsHigh: step.repsHigh, weight: step.weightLb,
                     seconds: step.seconds, distanceMi: step.distanceMi, zone: step.zone?.rawValue, targetMph: step.targetMph,
-                    swapOptions: (step.swapOptions ?? []).map { SwapChoice(exerciseId: $0.exerciseId, name: $0.name) })
+                    swapOptions: (step.swapOptions ?? []).map { SwapChoice(exerciseId: $0.exerciseId, name: $0.name) },
+                    mode: step.mode?.rawValue)
             })
         })
     }

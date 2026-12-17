@@ -16,10 +16,11 @@ enum Server {
         return URL(string: text)
     }
 
-    static func client(token: String?, url: URL? = Server.url) -> Client? {
+    /// `timeout` is longer for calls that wait on the coach (the server gives it up to 25 seconds).
+    static func client(token: String?, url: URL? = Server.url, timeout: TimeInterval = 15) -> Client? {
         guard let url else { return nil }
         let config = URLSessionConfiguration.default
-        config.timeoutIntervalForRequest = 15
+        config.timeoutIntervalForRequest = timeout
         return Client(
             serverURL: url,
             configuration: .init(dateTranscoder: ServerDates()),
@@ -55,6 +56,20 @@ enum APIError: LocalizedError, Equatable {
     case noServer
     case noToken
     case status(Int)
+    /// The server turned the request down and said why (FastAPI's `detail`).
+    case refused(Int, String)
+
+    /// An answer the generated client has no case for, with the server's reason if it gave one.
+    static func from(_ code: Int, _ payload: UndocumentedPayload) async -> APIError {
+        guard let body = payload.body, let data = try? await Data(collecting: body, upTo: 64 * 1024),
+              let detail = detail(data) else { return .status(code) }
+        return .refused(code, detail)
+    }
+
+    static func detail(_ data: Data) -> String? {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return (object["detail"] as? String)?.nilIfEmpty
+    }
 
     var errorDescription: String? {
         switch self {
@@ -62,13 +77,17 @@ enum APIError: LocalizedError, Equatable {
         case .noToken: "Add your device token in Settings."
         case .status(401): "Prometheus didn't accept the device token. Check it in Settings."
         case .status(let code): "Prometheus answered \(code)."
+        case .refused(401, _): APIError.status(401).errorDescription
+        case .refused(_, let detail): detail
         }
     }
 
     /// A request the server turned down for good (not a sign-in, busy or timeout problem): retrying won't help.
     var isPermanent: Bool {
-        if case .status(let code) = self { return (400..<500).contains(code) && ![401, 408, 429].contains(code) }
-        return false
+        switch self {
+        case .status(let code), .refused(let code, _): (400..<500).contains(code) && ![401, 408, 429].contains(code)
+        default: false
+        }
     }
 }
 

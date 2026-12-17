@@ -12,7 +12,7 @@ struct HistoryView: View {
                 if let history = app.history {
                     Section("Sessions") {
                         if history.sessions.isEmpty && history.outside.isEmpty { Text("Nothing yet.").foregroundStyle(Color.ash) }
-                        ForEach(history.sessions, id: \.id) { SessionRow(session: $0) }
+                        ForEach(history.sessions, id: \.id) { SessionRow(session: $0, travel: app.travelSessions[$0.id]) }
                         ForEach(history.outside, id: \.id) { outside in
                             HStack {
                                 Text(outside.kind == .alphaFit ? "Alpha Fit" : "Peloton class")
@@ -47,6 +47,7 @@ struct HistoryView: View {
 
 struct SessionRow: View {
     let session: Schemas.HistorySession
+    var travel: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -55,6 +56,7 @@ struct SessionRow: View {
                 Spacer()
                 Text(session.date.shortDay).foregroundStyle(Color.ash)
             }
+            if let travel { TravelLabel(name: travel).font(.subheadline.bold()) }
             Text(details).font(.subheadline).foregroundStyle(Color.ash)
         }
     }

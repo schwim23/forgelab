@@ -89,6 +89,7 @@ struct WorkoutView: View {
     private func target(_ card: Card) -> String? {
         switch card.kind {
         case .run:
+            if let effort = card.effort { return effort }
             guard let d = card.distanceMi, let mph = card.targetMph else { return nil }
             return "\(miles(d)) mi at \(ForgeLab.mph(mph)) mph"
         case .lift:
@@ -121,7 +122,11 @@ struct WorkoutView: View {
                 }
                 Button("Done") { controller.done(reps: nil, weight: nil) }.buttonStyle(Primary())
             } else if card.isTimed && !controller.workout.isRunning {
-                Button(card.kind == .run ? "Start the run" : "Start") { controller.startClock() }.buttonStyle(Primary())
+                Button(card.kind != .run ? "Start" : card.onTreadmill ? "Start the run" : "Start the interval") { controller.startClock() }
+                    .buttonStyle(Primary())
+            } else if card.kind == .run && !card.onTreadmill {
+                // Bike or bodyweight: a timer and an effort, no speed to set.
+                Button("Interval done") { controller.next() }.buttonStyle(Primary())
             } else if card.kind == .run {
                 HStack {
                     Button("Slower", systemImage: "minus") { controller.setSpeed(mph: (speed ?? 0) - 0.1) }
@@ -169,7 +174,11 @@ struct WorkoutView: View {
             Spacer()
             Label("\(w.sets.count) sets", systemImage: "dumbbell")
             Spacer()
-            Label("\(miles(w.runMiles)) mi", systemImage: "figure.run")
+            if (w.intervalSeconds ?? 0) > 0 && w.runMiles == 0 {
+                Label(clock(w.intervalSeconds ?? 0), systemImage: w.cards.contains { $0.mode == "bike" } ? "figure.indoor.cycle" : "figure.run")
+            } else {
+                Label("\(miles(w.runMiles)) mi", systemImage: "figure.run")
+            }
             Spacer()
             Label("–", systemImage: "heart.fill").foregroundStyle(Color.ash)  // heart rate comes with the Watch (M4)
         }
@@ -196,7 +205,10 @@ struct Ring: View {
                 .rotationEffect(.degrees(-90))
             VStack {
                 Text(clock(left)).font(.system(size: 64, weight: .heavy)).monospacedDigit()
-                if card.kind == .run { Text("\(miles(card.distanceMi ?? 0)) mi").font(.title3).foregroundStyle(Color.ash) }
+                if card.kind == .run {
+                    Text(card.onTreadmill ? "\(miles(card.distanceMi ?? 0)) mi" : (card.zone ?? "easy").zoneName)
+                        .font(.title3).foregroundStyle(card.onTreadmill ? Color.ash : Color.zone(card.zone))
+                }
                 if workout.isPaused { Text("Paused").font(.title3.bold()).foregroundStyle(Color.ember) }
             }
         }

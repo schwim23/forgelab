@@ -1,7 +1,8 @@
 """Puts shared/openapi.json in a form Apple's generator likes. Reads stdin, writes stdout.
 
 - "this or null" becomes an optional field (left out of `required`), as the generator wants.
-- `const` becomes a one-value enum.
+- `const` becomes a one-value enum, a choice of string enums becomes one enum, and an untyped
+  choice of numbers is a number.
 - The enums the spec repeats inline become one shared type each.
 - Only 2xx responses: the app handles errors in one place.
 - The CSV export is left as raw text.
@@ -25,6 +26,14 @@ def tidy(node):
         return [tidy(n) for n in node]
     if not isinstance(node, dict):
         return node
+    # "a focus or 'any'" (an enum or a const) becomes one enum, not a struct with two optionals.
+    options = node.get("anyOf", [])
+    if len(options) > 1 and all(o.get("type") == "string" and ("enum" in o or "const" in o) for o in options):
+        values = [v for o in node.pop("anyOf") for v in o.get("enum", [o.get("const")])]
+        node = {**node, "type": "string", "enum": values}
+    # A choice of numbers (step_lb: 2.5, 5 or 10) has no type in the spec; say it's a number.
+    if "type" not in node and node.get("enum") and all(isinstance(v, (int, float)) for v in node["enum"]):
+        node = {**node, "type": "number"}
     node = {k: tidy(v) for k, v in node.items()}
     if "const" in node:
         node["enum"] = [node.pop("const")]

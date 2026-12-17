@@ -44,10 +44,10 @@ final class TapThroughTests: XCTestCase {
         var shots = 0
         for _ in 0..<150 {
             if app.buttons["Save"].exists { break }
-            for name in ["Done", "Start the run", "Start", "Run done", "Next"] {
+            for name in ["Done", "Start the run", "Start the interval", "Start", "Run done", "Interval done", "Next"] {
                 let button = app.buttons[name]
                 if button.exists && button.isHittable {
-                    if shots < 3 && ["Done", "Run done"].contains(name) { shot("5-workout-\(shots)"); shots += 1 }
+                    if shots < 3 && ["Done", "Run done", "Interval done"].contains(name) { shot("5-workout-\(shots)"); shots += 1 }
                     button.tap()
                     break
                 }

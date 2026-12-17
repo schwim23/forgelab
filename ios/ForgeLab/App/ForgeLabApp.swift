@@ -29,6 +29,7 @@ struct Root: View {
         TabView(selection: $app.tab) {
             Tab("Today", systemImage: "sun.max", value: AppModel.Tab.today) { TodayView() }
             Tab("Build", systemImage: "square.stack.3d.up", value: AppModel.Tab.build) { BuildView() }
+            Tab("Coach", systemImage: "sparkles", value: AppModel.Tab.coach) { CoachView() }
             Tab("History", systemImage: "clock.arrow.circlepath", value: AppModel.Tab.history) { HistoryView() }
         }
         .environment(app)

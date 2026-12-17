@@ -175,8 +175,18 @@ The same options, history, date and seed always give the same plan.
 
 ## iPhone app (`ios/`)
 
-SwiftUI, iOS 26, SwiftData, built on the Mac with Xcode. M2 so far: Today, Build, Workout,
+SwiftUI, iOS 26, SwiftData, built on the Mac with Xcode. M2 so far: Today, Build, Coach, Workout,
 Summary and History, run with buttons. Voice (M3) and the Watch (M4) come next.
+
+- **Travel mode:** Build's Where picks Home or a travel profile (from `GET /profiles`), warns when the
+  profile has no move for a slot, and sends it with the plan. New profile: describe the gym in a
+  sentence (`POST /profiles/describe`), check the checklist, save (`PUT /profiles/{id}`); edit or delete
+  in Settings. Bike and bodyweight intervals run as a timer and an effort and log as runs with distance 0.
+  A session on a travel profile says so on the summary and in History (the phone remembers which
+  sessions it started on one; `GET /history` doesn't say).
+- **Coach tab:** Shape my day (time, focus or any, energy, sore spots, a note; `POST /coach/day`) puts
+  the plan in Build's preview with the coach's reason, or why the rules built it alone. Below it, the
+  progress reviews, with Accept or Dismiss on each valid suggestion and This week for a weekly review.
 `ios/Spikes/` is the separate, throwaway M0 test app; its README says how to run the three tests.
 
 ### Run it on your phone
@@ -228,6 +238,9 @@ TEST_RUNNER_FORGE_TEST_SERVER=http://127.0.0.1:8081 TEST_RUNNER_FORGE_TEST_TOKEN
 
 - `LiveServerTests`: a whole 30-minute session in simulated time through the real client and queue,
   then checks the server's history and that resending the events changes nothing.
+- `LiveServerTests` also save a room-only travel profile and run a 20-minute session on it (bodyweight
+  intervals, distance 0), draft a checklist from a sentence, shape a day and write a weekly review.
+  With the coach off they check the rules fallback.
 - `TapThroughTests` (UI): a whole session using only taps in the simulator. Add
   `TEST_RUNNER_FORGE_SCREENSHOTS=<folder>` to save a screenshot of each screen.
 

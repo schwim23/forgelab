@@ -20,6 +20,31 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PUT /settings`.
     /// - Remark: Generated from `#/paths//settings/put(put_settings_settings_put)`.
     func putSettingsSettingsPut(_ input: Operations.PutSettingsSettingsPut.Input) async throws -> Operations.PutSettingsSettingsPut.Output
+    /// Equipment profiles: Home first, then saved travel profiles
+    ///
+    /// - Remark: HTTP `GET /profiles`.
+    /// - Remark: Generated from `#/paths//profiles/get(list_profiles_profiles_get)`.
+    func listProfilesProfilesGet(_ input: Operations.ListProfilesProfilesGet.Input) async throws -> Operations.ListProfilesProfilesGet.Output
+    /// One equipment profile
+    ///
+    /// - Remark: HTTP `GET /profiles/{profile_id}`.
+    /// - Remark: Generated from `#/paths//profiles/{profile_id}/get(get_profile_profiles__profile_id__get)`.
+    func getProfileProfilesProfileIdGet(_ input: Operations.GetProfileProfilesProfileIdGet.Input) async throws -> Operations.GetProfileProfilesProfileIdGet.Output
+    /// Save a travel profile from the checklist (create or replace)
+    ///
+    /// - Remark: HTTP `PUT /profiles/{profile_id}`.
+    /// - Remark: Generated from `#/paths//profiles/{profile_id}/put(put_profile_profiles__profile_id__put)`.
+    func putProfileProfilesProfileIdPut(_ input: Operations.PutProfileProfilesProfileIdPut.Input) async throws -> Operations.PutProfileProfilesProfileIdPut.Output
+    /// Delete a travel profile
+    ///
+    /// - Remark: HTTP `DELETE /profiles/{profile_id}`.
+    /// - Remark: Generated from `#/paths//profiles/{profile_id}/delete(delete_profile_profiles__profile_id__delete)`.
+    func deleteProfileProfilesProfileIdDelete(_ input: Operations.DeleteProfileProfilesProfileIdDelete.Input) async throws -> Operations.DeleteProfileProfilesProfileIdDelete.Output
+    /// Describe a gym in plain words; get a draft checklist to confirm
+    ///
+    /// - Remark: HTTP `POST /profiles/describe`.
+    /// - Remark: Generated from `#/paths//profiles/describe/post(describe_gym_profiles_describe_post)`.
+    func describeGymProfilesDescribePost(_ input: Operations.DescribeGymProfilesDescribePost.Input) async throws -> Operations.DescribeGymProfilesDescribePost.Output
     /// Focus the planner suggests today and why
     ///
     /// - Remark: HTTP `GET /recommendation`.
@@ -58,6 +83,11 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /sessions/{session_id}/finish`.
     /// - Remark: Generated from `#/paths//sessions/{session_id}/finish/post(finish_sessions__session_id__finish_post)`.
     func finishSessionsSessionIdFinishPost(_ input: Operations.FinishSessionsSessionIdFinishPost.Input) async throws -> Operations.FinishSessionsSessionIdFinishPost.Output
+    /// The session's progress review; its headline is the two-line recap
+    ///
+    /// - Remark: HTTP `POST /sessions/{session_id}/recap`.
+    /// - Remark: Generated from `#/paths//sessions/{session_id}/recap/post(recap_sessions__session_id__recap_post)`.
+    func recapSessionsSessionIdRecapPost(_ input: Operations.RecapSessionsSessionIdRecapPost.Input) async throws -> Operations.RecapSessionsSessionIdRecapPost.Output
     /// Log Alpha Fit or a Peloton class so the rotation counts it
     ///
     /// A future date is fine: logging Saturday's Alpha Fit class on Thursday keeps Friday free
@@ -76,6 +106,46 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /export/workouts.csv`.
     /// - Remark: Generated from `#/paths//export/workouts.csv/get(export_csv_export_workouts_csv_get)`.
     func exportCsvExportWorkoutsCsvGet(_ input: Operations.ExportCsvExportWorkoutsCsvGet.Input) async throws -> Operations.ExportCsvExportWorkoutsCsvGet.Output
+    /// Is the AI coach on?
+    ///
+    /// - Remark: HTTP `GET /coach/status`.
+    /// - Remark: Generated from `#/paths//coach/status/get(status_coach_status_get)`.
+    func statusCoachStatusGet(_ input: Operations.StatusCoachStatusGet.Input) async throws -> Operations.StatusCoachStatusGet.Output
+    /// Shape today from how the day looks; the rules check and build the plan
+    ///
+    /// - Remark: HTTP `POST /coach/day`.
+    /// - Remark: Generated from `#/paths//coach/day/post(coach_day_coach_day_post)`.
+    func coachDayCoachDayPost(_ input: Operations.CoachDayCoachDayPost.Input) async throws -> Operations.CoachDayCoachDayPost.Output
+    /// Stored progress reviews, newest first
+    ///
+    /// - Remark: HTTP `GET /coach/reviews`.
+    /// - Remark: Generated from `#/paths//coach/reviews/get(reviews_coach_reviews_get)`.
+    func reviewsCoachReviewsGet(_ input: Operations.ReviewsCoachReviewsGet.Input) async throws -> Operations.ReviewsCoachReviewsGet.Output
+    /// Write a weekly review now, for the 7 days ending on `date` (default today)
+    ///
+    /// - Remark: HTTP `POST /coach/reviews/weekly`.
+    /// - Remark: Generated from `#/paths//coach/reviews/weekly/post(weekly_coach_reviews_weekly_post)`.
+    func weeklyCoachReviewsWeeklyPost(_ input: Operations.WeeklyCoachReviewsWeeklyPost.Input) async throws -> Operations.WeeklyCoachReviewsWeeklyPost.Output
+    /// Accept a suggestion; the rules re-check it first (409 if they now say no)
+    ///
+    /// - Remark: HTTP `POST /coach/reviews/{review_id}/suggestions/{index}/accept`.
+    /// - Remark: Generated from `#/paths//coach/reviews/{review_id}/suggestions/{index}/accept/post(accept_coach_reviews__review_id__suggestions__index__accept_post)`.
+    func acceptCoachReviewsReviewIdSuggestionsIndexAcceptPost(_ input: Operations.AcceptCoachReviewsReviewIdSuggestionsIndexAcceptPost.Input) async throws -> Operations.AcceptCoachReviewsReviewIdSuggestionsIndexAcceptPost.Output
+    /// Dismiss a suggestion
+    ///
+    /// - Remark: HTTP `POST /coach/reviews/{review_id}/suggestions/{index}/dismiss`.
+    /// - Remark: Generated from `#/paths//coach/reviews/{review_id}/suggestions/{index}/dismiss/post(dismiss_coach_reviews__review_id__suggestions__index__dismiss_post)`.
+    func dismissCoachReviewsReviewIdSuggestionsIndexDismissPost(_ input: Operations.DismissCoachReviewsReviewIdSuggestionsIndexDismissPost.Input) async throws -> Operations.DismissCoachReviewsReviewIdSuggestionsIndexDismissPost.Output
+    /// Body weight log, oldest first
+    ///
+    /// - Remark: HTTP `GET /body-weight`.
+    /// - Remark: Generated from `#/paths//body-weight/get(body_weight_body_weight_get)`.
+    func bodyWeightBodyWeightGet(_ input: Operations.BodyWeightBodyWeightGet.Input) async throws -> Operations.BodyWeightBodyWeightGet.Output
+    /// Log body weight (idempotent by client_id)
+    ///
+    /// - Remark: HTTP `POST /body-weight`.
+    /// - Remark: Generated from `#/paths//body-weight/post(add_body_weight_body_weight_post)`.
+    func addBodyWeightBodyWeightPost(_ input: Operations.AddBodyWeightBodyWeightPost.Input) async throws -> Operations.AddBodyWeightBodyWeightPost.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -105,6 +175,61 @@ extension APIProtocol {
         body: Operations.PutSettingsSettingsPut.Input.Body
     ) async throws -> Operations.PutSettingsSettingsPut.Output {
         try await putSettingsSettingsPut(Operations.PutSettingsSettingsPut.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Equipment profiles: Home first, then saved travel profiles
+    ///
+    /// - Remark: HTTP `GET /profiles`.
+    /// - Remark: Generated from `#/paths//profiles/get(list_profiles_profiles_get)`.
+    internal func listProfilesProfilesGet(headers: Operations.ListProfilesProfilesGet.Input.Headers = .init()) async throws -> Operations.ListProfilesProfilesGet.Output {
+        try await listProfilesProfilesGet(Operations.ListProfilesProfilesGet.Input(headers: headers))
+    }
+    /// One equipment profile
+    ///
+    /// - Remark: HTTP `GET /profiles/{profile_id}`.
+    /// - Remark: Generated from `#/paths//profiles/{profile_id}/get(get_profile_profiles__profile_id__get)`.
+    internal func getProfileProfilesProfileIdGet(
+        path: Operations.GetProfileProfilesProfileIdGet.Input.Path,
+        headers: Operations.GetProfileProfilesProfileIdGet.Input.Headers = .init()
+    ) async throws -> Operations.GetProfileProfilesProfileIdGet.Output {
+        try await getProfileProfilesProfileIdGet(Operations.GetProfileProfilesProfileIdGet.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Save a travel profile from the checklist (create or replace)
+    ///
+    /// - Remark: HTTP `PUT /profiles/{profile_id}`.
+    /// - Remark: Generated from `#/paths//profiles/{profile_id}/put(put_profile_profiles__profile_id__put)`.
+    internal func putProfileProfilesProfileIdPut(
+        path: Operations.PutProfileProfilesProfileIdPut.Input.Path,
+        headers: Operations.PutProfileProfilesProfileIdPut.Input.Headers = .init(),
+        body: Operations.PutProfileProfilesProfileIdPut.Input.Body
+    ) async throws -> Operations.PutProfileProfilesProfileIdPut.Output {
+        try await putProfileProfilesProfileIdPut(Operations.PutProfileProfilesProfileIdPut.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a travel profile
+    ///
+    /// - Remark: HTTP `DELETE /profiles/{profile_id}`.
+    /// - Remark: Generated from `#/paths//profiles/{profile_id}/delete(delete_profile_profiles__profile_id__delete)`.
+    internal func deleteProfileProfilesProfileIdDelete(path: Operations.DeleteProfileProfilesProfileIdDelete.Input.Path) async throws -> Operations.DeleteProfileProfilesProfileIdDelete.Output {
+        try await deleteProfileProfilesProfileIdDelete(Operations.DeleteProfileProfilesProfileIdDelete.Input(path: path))
+    }
+    /// Describe a gym in plain words; get a draft checklist to confirm
+    ///
+    /// - Remark: HTTP `POST /profiles/describe`.
+    /// - Remark: Generated from `#/paths//profiles/describe/post(describe_gym_profiles_describe_post)`.
+    internal func describeGymProfilesDescribePost(
+        headers: Operations.DescribeGymProfilesDescribePost.Input.Headers = .init(),
+        body: Operations.DescribeGymProfilesDescribePost.Input.Body
+    ) async throws -> Operations.DescribeGymProfilesDescribePost.Output {
+        try await describeGymProfilesDescribePost(Operations.DescribeGymProfilesDescribePost.Input(
             headers: headers,
             body: body
         ))
@@ -209,6 +334,19 @@ extension APIProtocol {
             body: body
         ))
     }
+    /// The session's progress review; its headline is the two-line recap
+    ///
+    /// - Remark: HTTP `POST /sessions/{session_id}/recap`.
+    /// - Remark: Generated from `#/paths//sessions/{session_id}/recap/post(recap_sessions__session_id__recap_post)`.
+    internal func recapSessionsSessionIdRecapPost(
+        path: Operations.RecapSessionsSessionIdRecapPost.Input.Path,
+        headers: Operations.RecapSessionsSessionIdRecapPost.Input.Headers = .init()
+    ) async throws -> Operations.RecapSessionsSessionIdRecapPost.Output {
+        try await recapSessionsSessionIdRecapPost(Operations.RecapSessionsSessionIdRecapPost.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// Log Alpha Fit or a Peloton class so the rotation counts it
     ///
     /// A future date is fine: logging Saturday's Alpha Fit class on Thursday keeps Friday free
@@ -249,6 +387,104 @@ extension APIProtocol {
         try await exportCsvExportWorkoutsCsvGet(Operations.ExportCsvExportWorkoutsCsvGet.Input(
             query: query,
             headers: headers
+        ))
+    }
+    /// Is the AI coach on?
+    ///
+    /// - Remark: HTTP `GET /coach/status`.
+    /// - Remark: Generated from `#/paths//coach/status/get(status_coach_status_get)`.
+    internal func statusCoachStatusGet(headers: Operations.StatusCoachStatusGet.Input.Headers = .init()) async throws -> Operations.StatusCoachStatusGet.Output {
+        try await statusCoachStatusGet(Operations.StatusCoachStatusGet.Input(headers: headers))
+    }
+    /// Shape today from how the day looks; the rules check and build the plan
+    ///
+    /// - Remark: HTTP `POST /coach/day`.
+    /// - Remark: Generated from `#/paths//coach/day/post(coach_day_coach_day_post)`.
+    internal func coachDayCoachDayPost(
+        headers: Operations.CoachDayCoachDayPost.Input.Headers = .init(),
+        body: Operations.CoachDayCoachDayPost.Input.Body
+    ) async throws -> Operations.CoachDayCoachDayPost.Output {
+        try await coachDayCoachDayPost(Operations.CoachDayCoachDayPost.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Stored progress reviews, newest first
+    ///
+    /// - Remark: HTTP `GET /coach/reviews`.
+    /// - Remark: Generated from `#/paths//coach/reviews/get(reviews_coach_reviews_get)`.
+    internal func reviewsCoachReviewsGet(
+        query: Operations.ReviewsCoachReviewsGet.Input.Query = .init(),
+        headers: Operations.ReviewsCoachReviewsGet.Input.Headers = .init()
+    ) async throws -> Operations.ReviewsCoachReviewsGet.Output {
+        try await reviewsCoachReviewsGet(Operations.ReviewsCoachReviewsGet.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Write a weekly review now, for the 7 days ending on `date` (default today)
+    ///
+    /// - Remark: HTTP `POST /coach/reviews/weekly`.
+    /// - Remark: Generated from `#/paths//coach/reviews/weekly/post(weekly_coach_reviews_weekly_post)`.
+    internal func weeklyCoachReviewsWeeklyPost(
+        query: Operations.WeeklyCoachReviewsWeeklyPost.Input.Query = .init(),
+        headers: Operations.WeeklyCoachReviewsWeeklyPost.Input.Headers = .init()
+    ) async throws -> Operations.WeeklyCoachReviewsWeeklyPost.Output {
+        try await weeklyCoachReviewsWeeklyPost(Operations.WeeklyCoachReviewsWeeklyPost.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Accept a suggestion; the rules re-check it first (409 if they now say no)
+    ///
+    /// - Remark: HTTP `POST /coach/reviews/{review_id}/suggestions/{index}/accept`.
+    /// - Remark: Generated from `#/paths//coach/reviews/{review_id}/suggestions/{index}/accept/post(accept_coach_reviews__review_id__suggestions__index__accept_post)`.
+    internal func acceptCoachReviewsReviewIdSuggestionsIndexAcceptPost(
+        path: Operations.AcceptCoachReviewsReviewIdSuggestionsIndexAcceptPost.Input.Path,
+        headers: Operations.AcceptCoachReviewsReviewIdSuggestionsIndexAcceptPost.Input.Headers = .init()
+    ) async throws -> Operations.AcceptCoachReviewsReviewIdSuggestionsIndexAcceptPost.Output {
+        try await acceptCoachReviewsReviewIdSuggestionsIndexAcceptPost(Operations.AcceptCoachReviewsReviewIdSuggestionsIndexAcceptPost.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Dismiss a suggestion
+    ///
+    /// - Remark: HTTP `POST /coach/reviews/{review_id}/suggestions/{index}/dismiss`.
+    /// - Remark: Generated from `#/paths//coach/reviews/{review_id}/suggestions/{index}/dismiss/post(dismiss_coach_reviews__review_id__suggestions__index__dismiss_post)`.
+    internal func dismissCoachReviewsReviewIdSuggestionsIndexDismissPost(
+        path: Operations.DismissCoachReviewsReviewIdSuggestionsIndexDismissPost.Input.Path,
+        headers: Operations.DismissCoachReviewsReviewIdSuggestionsIndexDismissPost.Input.Headers = .init()
+    ) async throws -> Operations.DismissCoachReviewsReviewIdSuggestionsIndexDismissPost.Output {
+        try await dismissCoachReviewsReviewIdSuggestionsIndexDismissPost(Operations.DismissCoachReviewsReviewIdSuggestionsIndexDismissPost.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Body weight log, oldest first
+    ///
+    /// - Remark: HTTP `GET /body-weight`.
+    /// - Remark: Generated from `#/paths//body-weight/get(body_weight_body_weight_get)`.
+    internal func bodyWeightBodyWeightGet(
+        query: Operations.BodyWeightBodyWeightGet.Input.Query = .init(),
+        headers: Operations.BodyWeightBodyWeightGet.Input.Headers = .init()
+    ) async throws -> Operations.BodyWeightBodyWeightGet.Output {
+        try await bodyWeightBodyWeightGet(Operations.BodyWeightBodyWeightGet.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Log body weight (idempotent by client_id)
+    ///
+    /// - Remark: HTTP `POST /body-weight`.
+    /// - Remark: Generated from `#/paths//body-weight/post(add_body_weight_body_weight_post)`.
+    internal func addBodyWeightBodyWeightPost(
+        headers: Operations.AddBodyWeightBodyWeightPost.Input.Headers = .init(),
+        body: Operations.AddBodyWeightBodyWeightPost.Input.Body
+    ) async throws -> Operations.AddBodyWeightBodyWeightPost.Output {
+        try await addBodyWeightBodyWeightPost(Operations.AddBodyWeightBodyWeightPost.Input(
+            headers: headers,
+            body: body
         ))
     }
 }

@@ -23,6 +23,8 @@ struct Workout: Codable, Sendable {
     let planId: String
     let focus: String
     let plannedMinutes: Int
+    /// The travel profile's name when the session was built away from home; nil at home.
+    let travel: String?
     private(set) var cards: [Card]
     private(set) var index = 0
     let startedAt: Date
@@ -31,6 +33,8 @@ struct Workout: Codable, Sendable {
     private(set) var finishedAt: Date?
     private(set) var sets: [LoggedSet] = []
     private(set) var runMiles: Double = 0
+    /// Bike and bodyweight intervals done, in seconds (optional so a workout saved before travel mode still loads).
+    private(set) var intervalSeconds: Double?
 
     // The current card's clock, in active seconds; nil until it starts.
     private(set) var clockStart: Double?
@@ -40,9 +44,10 @@ struct Workout: Codable, Sendable {
     private(set) var coveredBefore: Double = 0
     private(set) var speedSince: Double = 0
 
-    init(sessionId: UUID, planId: String, plan: PlanShape, startedAt: Date) {
+    init(sessionId: UUID, planId: String, plan: PlanShape, startedAt: Date, travel: String? = nil) {
         self.sessionId = sessionId
         self.planId = planId
+        self.travel = travel
         self.focus = plan.focus
         self.plannedMinutes = plan.minutes
         self.cards = Card.cards(from: plan)
@@ -118,7 +123,7 @@ struct Workout: Codable, Sendable {
 
     /// "I'm at seven eight": the run carries on from what's covered at the new speed.
     mutating func setSpeed(_ newMph: Double, at now: Date) {
-        guard current?.kind == .run, clockStart != nil, newMph > 0 else { return }
+        guard let card = current, card.onTreadmill, clockStart != nil, newMph > 0 else { return }
         coveredBefore = covered(at: now)
         speedSince = active(at: now)
         mph = (newMph * 10).rounded() / 10
@@ -193,9 +198,12 @@ struct Workout: Codable, Sendable {
         let planned = card.distanceMi ?? 0
         let miles = early ? min(planned, covered(at: now)) : planned
         let rounded = (miles * 100).rounded() / 100
+        let seconds = (active(at: now) - start).rounded()
         runMiles += rounded
-        return [.run(zone: card.zone ?? "easy", distanceMi: rounded, targetMph: card.targetMph,
-                     actualMph: mph, seconds: Int((active(at: now) - start).rounded()), at: now)]
+        if !card.onTreadmill { intervalSeconds = (intervalSeconds ?? 0) + seconds }
+        // Bike and bodyweight intervals log as runs with distance 0 and no speed (docs/DESIGN.md, "Travel mode").
+        return [.run(zone: card.zone ?? "easy", distanceMi: rounded, targetMph: card.onTreadmill ? card.targetMph : nil,
+                     actualMph: card.onTreadmill ? mph : nil, seconds: Int(seconds), at: now)]
     }
 
     private mutating func advance(at now: Date) {
@@ -203,14 +211,14 @@ struct Workout: Codable, Sendable {
     }
 
     /// Rests and stretches start by themselves; runs and holds wait for a tap, except a run straight
-    /// after a run (a walk, then an easy jog), since you're already on the treadmill.
+    /// after a run (a walk, then an easy jog), since you're already on the treadmill or the bike.
     private mutating func enter(at newIndex: Int, now: Date) {
         let previous = cards.indices.contains(newIndex - 1) && newIndex == index + 1 ? cards[newIndex - 1] : nil
         index = newIndex
         (clockStart, extraSeconds, mph, coveredBefore, speedSince) = (nil, 0, nil, 0, 0)
         guard let card = current, card.isTimed else { return }
-        let onTreadmill = card.kind == .run && previous?.kind == .run
-        guard !card.waitsForStart || onTreadmill else { return }
+        let alreadyGoing = card.kind == .run && previous?.kind == .run
+        guard !card.waitsForStart || alreadyGoing else { return }
         clockStart = active(at: now)
         if card.kind == .run { (mph, speedSince) = (card.targetMph, active(at: now)) }
     }

@@ -45,6 +45,315 @@ extension Components {
                 case previousBestLb = "previous_best_lb"
             }
         }
+        /// - Remark: Generated from `#/components/schemas/BodyWeightIn`.
+        internal struct BodyWeightIn: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/BodyWeightIn/client_id`.
+            internal var clientId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BodyWeightIn/date`.
+            internal var date: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BodyWeightIn/lb`.
+            internal var lb: Swift.Double
+            /// Creates a new `BodyWeightIn`.
+            ///
+            /// - Parameters:
+            ///   - clientId:
+            ///   - date:
+            ///   - lb:
+            internal init(
+                clientId: Swift.String,
+                date: Swift.String,
+                lb: Swift.Double
+            ) {
+                self.clientId = clientId
+                self.date = date
+                self.lb = lb
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case clientId = "client_id"
+                case date
+                case lb
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/BodyWeightOut`.
+        internal struct BodyWeightOut: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/BodyWeightOut/date`.
+            internal var date: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BodyWeightOut/lb`.
+            internal var lb: Swift.Double
+            /// Creates a new `BodyWeightOut`.
+            ///
+            /// - Parameters:
+            ///   - date:
+            ///   - lb:
+            internal init(
+                date: Swift.String,
+                lb: Swift.Double
+            ) {
+                self.date = date
+                self.lb = lb
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case date
+                case lb
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CoachStatus`.
+        internal struct CoachStatus: Codable, Hashable, Sendable {
+            /// COACH_ENABLED and a key are both set
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachStatus/enabled`.
+            internal var enabled: Swift.Bool
+            /// COACH_MODEL (or the default) when enabled
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachStatus/model`.
+            internal var model: Swift.String?
+            /// Why the coach is off, when it is
+            ///
+            /// - Remark: Generated from `#/components/schemas/CoachStatus/reason`.
+            internal var reason: Swift.String?
+            /// Creates a new `CoachStatus`.
+            ///
+            /// - Parameters:
+            ///   - enabled: COACH_ENABLED and a key are both set
+            ///   - model: COACH_MODEL (or the default) when enabled
+            ///   - reason: Why the coach is off, when it is
+            internal init(
+                enabled: Swift.Bool,
+                model: Swift.String? = nil,
+                reason: Swift.String? = nil
+            ) {
+                self.enabled = enabled
+                self.model = model
+                self.reason = reason
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case enabled
+                case model
+                case reason
+            }
+        }
+        /// How the day looks. The coach picks focus and moves from the catalog; the rules check
+        /// and build. Without the coach, the same request gets a plain rules plan.
+        ///
+        /// - Remark: Generated from `#/components/schemas/DayRequest`.
+        internal struct DayRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DayRequest/minutes`.
+            internal enum MinutesPayload: Int, Codable, Hashable, Sendable, CaseIterable {
+                case _20 = 20
+                case _30 = 30
+                case _45 = 45
+                case _60 = 60
+            }
+            /// - Remark: Generated from `#/components/schemas/DayRequest/minutes`.
+            internal var minutes: Components.Schemas.DayRequest.MinutesPayload
+            /// Equipment profile id from GET /profiles
+            ///
+            /// - Remark: Generated from `#/components/schemas/DayRequest/profile`.
+            internal var profile: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/DayRequest/focus`.
+            internal enum FocusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case upper = "upper"
+                case lower = "lower"
+                case full = "full"
+                case core = "core"
+                case any = "any"
+            }
+            /// - Remark: Generated from `#/components/schemas/DayRequest/focus`.
+            internal var focus: Components.Schemas.DayRequest.FocusPayload?
+            /// - Remark: Generated from `#/components/schemas/DayRequest/energy`.
+            internal var energy: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/DayRequest/SorenessPayload`.
+            internal enum SorenessPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case legs = "legs"
+                case glutes = "glutes"
+                case lowerBack = "lower_back"
+                case upperBack = "upper_back"
+                case chest = "chest"
+                case shoulders = "shoulders"
+                case arms = "arms"
+                case core = "core"
+            }
+            /// - Remark: Generated from `#/components/schemas/DayRequest/soreness`.
+            internal typealias SorenessPayload = [Components.Schemas.DayRequest.SorenessPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/DayRequest/soreness`.
+            internal var soreness: Components.Schemas.DayRequest.SorenessPayload?
+            /// Anything else, in your words
+            ///
+            /// - Remark: Generated from `#/components/schemas/DayRequest/notes`.
+            internal var notes: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/DayRequest/run`.
+            internal var run: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/DayRequest/date`.
+            internal var date: Swift.String?
+            /// Creates a new `DayRequest`.
+            ///
+            /// - Parameters:
+            ///   - minutes:
+            ///   - profile: Equipment profile id from GET /profiles
+            ///   - focus:
+            ///   - energy:
+            ///   - soreness:
+            ///   - notes: Anything else, in your words
+            ///   - run:
+            ///   - date:
+            internal init(
+                minutes: Components.Schemas.DayRequest.MinutesPayload,
+                profile: Swift.String? = nil,
+                focus: Components.Schemas.DayRequest.FocusPayload? = nil,
+                energy: Swift.Int? = nil,
+                soreness: Components.Schemas.DayRequest.SorenessPayload? = nil,
+                notes: Swift.String? = nil,
+                run: Swift.Bool? = nil,
+                date: Swift.String? = nil
+            ) {
+                self.minutes = minutes
+                self.profile = profile
+                self.focus = focus
+                self.energy = energy
+                self.soreness = soreness
+                self.notes = notes
+                self.run = run
+                self.date = date
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case minutes
+                case profile
+                case focus
+                case energy
+                case soreness
+                case notes
+                case run
+                case date
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DescribeIn`.
+        internal struct DescribeIn: Codable, Hashable, Sendable {
+            /// The gym in your own words
+            ///
+            /// - Remark: Generated from `#/components/schemas/DescribeIn/text`.
+            internal var text: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DescribeIn/name`.
+            internal var name: Swift.String?
+            /// Creates a new `DescribeIn`.
+            ///
+            /// - Parameters:
+            ///   - text: The gym in your own words
+            ///   - name:
+            internal init(
+                text: Swift.String,
+                name: Swift.String? = nil
+            ) {
+                self.text = text
+                self.name = name
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case text
+                case name
+            }
+        }
+        /// A draft checklist to confirm (and fix) before saving with PUT /profiles/{id}.
+        ///
+        /// - Remark: Generated from `#/components/schemas/DescribeOut`.
+        internal struct DescribeOut: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DescribeOut/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DescribeOut/items`.
+            internal var items: Components.Schemas.ProfileItems
+            /// - Remark: Generated from `#/components/schemas/DescribeOut/built_by`.
+            internal enum BuiltByPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case ai = "ai"
+                case rules = "rules"
+            }
+            /// - Remark: Generated from `#/components/schemas/DescribeOut/built_by`.
+            internal var builtBy: Components.Schemas.DescribeOut.BuiltByPayload
+            /// - Remark: Generated from `#/components/schemas/DescribeOut/fallback_reason`.
+            internal var fallbackReason: Swift.String?
+            /// Things mentioned that didn't map
+            ///
+            /// - Remark: Generated from `#/components/schemas/DescribeOut/unclear`.
+            internal var unclear: [Swift.String]?
+            /// - Remark: Generated from `#/components/schemas/DescribeOut/coverage`.
+            internal struct CoveragePayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                internal var additionalProperties: [String: Swift.Int]
+                /// Creates a new `CoveragePayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                internal init(additionalProperties: [String: Swift.Int] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                internal func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/DescribeOut/coverage`.
+            internal var coverage: Components.Schemas.DescribeOut.CoveragePayload
+            /// Creates a new `DescribeOut`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - items:
+            ///   - builtBy:
+            ///   - fallbackReason:
+            ///   - unclear: Things mentioned that didn't map
+            ///   - coverage:
+            internal init(
+                name: Swift.String,
+                items: Components.Schemas.ProfileItems,
+                builtBy: Components.Schemas.DescribeOut.BuiltByPayload,
+                fallbackReason: Swift.String? = nil,
+                unclear: [Swift.String]? = nil,
+                coverage: Components.Schemas.DescribeOut.CoveragePayload
+            ) {
+                self.name = name
+                self.items = items
+                self.builtBy = builtBy
+                self.fallbackReason = fallbackReason
+                self.unclear = unclear
+                self.coverage = coverage
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case name
+                case items
+                case builtBy = "built_by"
+                case fallbackReason = "fallback_reason"
+                case unclear
+                case coverage
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DumbbellRange`.
+        internal struct DumbbellRange: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DumbbellRange/min_lb`.
+            internal var minLb: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DumbbellRange/max_lb`.
+            internal var maxLb: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/DumbbellRange/step_lb`.
+            internal var stepLb: Swift.Double?
+            /// Creates a new `DumbbellRange`.
+            ///
+            /// - Parameters:
+            ///   - minLb:
+            ///   - maxLb:
+            ///   - stepLb:
+            internal init(
+                minLb: Swift.Double? = nil,
+                maxLb: Swift.Double,
+                stepLb: Swift.Double? = nil
+            ) {
+                self.minLb = minLb
+                self.maxLb = maxLb
+                self.stepLb = stepLb
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case minLb = "min_lb"
+                case maxLb = "max_lb"
+                case stepLb = "step_lb"
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/EventsIn`.
         internal struct EventsIn: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/EventsIn/EventsPayload`.
@@ -495,6 +804,10 @@ extension Components {
             internal var repsHigh: Swift.Int
             /// - Remark: Generated from `#/components/schemas/NextWeight/progressed`.
             internal var progressed: Swift.Bool
+            /// PowerBlock move at the dumbbells' max: add reps, not weight
+            ///
+            /// - Remark: Generated from `#/components/schemas/NextWeight/at_max`.
+            internal var atMax: Swift.Bool?
             /// Creates a new `NextWeight`.
             ///
             /// - Parameters:
@@ -504,13 +817,15 @@ extension Components {
             ///   - repsLow:
             ///   - repsHigh:
             ///   - progressed:
+            ///   - atMax: PowerBlock move at the dumbbells' max: add reps, not weight
             internal init(
                 exerciseId: Swift.String,
                 name: Swift.String,
                 weightLb: Swift.Double? = nil,
                 repsLow: Swift.Int,
                 repsHigh: Swift.Int,
-                progressed: Swift.Bool
+                progressed: Swift.Bool,
+                atMax: Swift.Bool? = nil
             ) {
                 self.exerciseId = exerciseId
                 self.name = name
@@ -518,6 +833,7 @@ extension Components {
                 self.repsLow = repsLow
                 self.repsHigh = repsHigh
                 self.progressed = progressed
+                self.atMax = atMax
             }
             internal enum CodingKeys: String, CodingKey {
                 case exerciseId = "exercise_id"
@@ -526,6 +842,7 @@ extension Components {
                 case repsLow = "reps_low"
                 case repsHigh = "reps_high"
                 case progressed
+                case atMax = "at_max"
             }
         }
         /// - Remark: Generated from `#/components/schemas/NoteEvent`.
@@ -727,6 +1044,41 @@ extension Components {
             internal var createdAt: Foundation.Date
             /// - Remark: Generated from `#/components/schemas/PlanOut/warnings`.
             internal var warnings: [Swift.String]?
+            /// "ai" when the coach picked the focus and moves, "rules" otherwise
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanOut/built_by`.
+            internal enum BuiltByPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case rules = "rules"
+                case ai = "ai"
+            }
+            /// "ai" when the coach picked the focus and moves, "rules" otherwise
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanOut/built_by`.
+            internal var builtBy: Components.Schemas.PlanOut.BuiltByPayload?
+            /// Coach-built plans: reason, picks used and dropped, or why it fell back to the rules
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanOut/coach`.
+            internal struct CoachPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                internal var additionalProperties: OpenAPIRuntime.OpenAPIObjectContainer
+                /// Creates a new `CoachPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                internal init(additionalProperties: OpenAPIRuntime.OpenAPIObjectContainer = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                internal func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// Coach-built plans: reason, picks used and dropped, or why it fell back to the rules
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanOut/coach`.
+            internal var coach: Components.Schemas.PlanOut.CoachPayload?
             /// - Remark: Generated from `#/components/schemas/PlanOut/plan`.
             internal var plan: Components.Schemas.Plan
             /// Creates a new `PlanOut`.
@@ -737,6 +1089,8 @@ extension Components {
             ///   - seed:
             ///   - createdAt:
             ///   - warnings:
+            ///   - builtBy: "ai" when the coach picked the focus and moves, "rules" otherwise
+            ///   - coach: Coach-built plans: reason, picks used and dropped, or why it fell back to the rules
             ///   - plan:
             internal init(
                 id: Swift.String,
@@ -744,6 +1098,8 @@ extension Components {
                 seed: Swift.Int,
                 createdAt: Foundation.Date,
                 warnings: [Swift.String]? = nil,
+                builtBy: Components.Schemas.PlanOut.BuiltByPayload? = nil,
+                coach: Components.Schemas.PlanOut.CoachPayload? = nil,
                 plan: Components.Schemas.Plan
             ) {
                 self.id = id
@@ -751,6 +1107,8 @@ extension Components {
                 self.seed = seed
                 self.createdAt = createdAt
                 self.warnings = warnings
+                self.builtBy = builtBy
+                self.coach = coach
                 self.plan = plan
             }
             internal enum CodingKeys: String, CodingKey {
@@ -759,6 +1117,8 @@ extension Components {
                 case seed
                 case createdAt = "created_at"
                 case warnings
+                case builtBy = "built_by"
+                case coach
                 case plan
             }
         }
@@ -768,12 +1128,17 @@ extension Components {
             internal var focus: Components.Schemas.Focus
             /// - Remark: Generated from `#/components/schemas/PlanRequest/minutes`.
             internal enum MinutesPayload: Int, Codable, Hashable, Sendable, CaseIterable {
+                case _20 = 20
                 case _30 = 30
                 case _45 = 45
                 case _60 = 60
             }
             /// - Remark: Generated from `#/components/schemas/PlanRequest/minutes`.
             internal var minutes: Components.Schemas.PlanRequest.MinutesPayload
+            /// Equipment profile id from GET /profiles
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanRequest/profile`.
+            internal var profile: Swift.String?
             /// - Remark: Generated from `#/components/schemas/PlanRequest/run`.
             internal var run: Swift.Bool?
             /// Distance per circuit run; default 0.5 Upper and Core, 0.25 Lower and Full
@@ -799,6 +1164,7 @@ extension Components {
             /// - Parameters:
             ///   - focus:
             ///   - minutes:
+            ///   - profile: Equipment profile id from GET /profiles
             ///   - run:
             ///   - runDistanceMi: Distance per circuit run; default 0.5 Upper and Core, 0.25 Lower and Full
             ///   - intensity:
@@ -808,6 +1174,7 @@ extension Components {
             internal init(
                 focus: Components.Schemas.Focus,
                 minutes: Components.Schemas.PlanRequest.MinutesPayload,
+                profile: Swift.String? = nil,
                 run: Swift.Bool? = nil,
                 runDistanceMi: Swift.Double? = nil,
                 intensity: Components.Schemas.Intensity? = nil,
@@ -817,6 +1184,7 @@ extension Components {
             ) {
                 self.focus = focus
                 self.minutes = minutes
+                self.profile = profile
                 self.run = run
                 self.runDistanceMi = runDistanceMi
                 self.intensity = intensity
@@ -827,12 +1195,212 @@ extension Components {
             internal enum CodingKeys: String, CodingKey {
                 case focus
                 case minutes
+                case profile
                 case run
                 case runDistanceMi = "run_distance_mi"
                 case intensity
                 case skip
                 case date
                 case seed
+            }
+        }
+        /// Read only; set in shared/exercises.yaml under `powerblock:`.
+        ///
+        /// - Remark: Generated from `#/components/schemas/PowerBlockOut`.
+        internal struct PowerBlockOut: Codable, Hashable, Sendable {
+            /// Heaviest weight per dumbbell; suggestions never go above it
+            ///
+            /// - Remark: Generated from `#/components/schemas/PowerBlockOut/max_lb`.
+            internal var maxLb: Swift.Double
+            /// Weights the dumbbells can make, per dumbbell
+            ///
+            /// - Remark: Generated from `#/components/schemas/PowerBlockOut/steps_lb`.
+            internal var stepsLb: [Swift.Double]
+            /// Creates a new `PowerBlockOut`.
+            ///
+            /// - Parameters:
+            ///   - maxLb: Heaviest weight per dumbbell; suggestions never go above it
+            ///   - stepsLb: Weights the dumbbells can make, per dumbbell
+            internal init(
+                maxLb: Swift.Double,
+                stepsLb: [Swift.Double]
+            ) {
+                self.maxLb = maxLb
+                self.stepsLb = stepsLb
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case maxLb = "max_lb"
+                case stepsLb = "steps_lb"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ProfileIn`.
+        internal struct ProfileIn: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ProfileIn/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ProfileIn/items`.
+            internal var items: Components.Schemas.ProfileItems
+            /// Creates a new `ProfileIn`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - items:
+            internal init(
+                name: Swift.String,
+                items: Components.Schemas.ProfileItems
+            ) {
+                self.name = name
+                self.items = items
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case name
+                case items
+            }
+        }
+        /// The checklist. Bodyweight is always available.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ProfileItems`.
+        internal struct ProfileItems: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ProfileItems/dumbbells`.
+            internal var dumbbells: Components.Schemas.DumbbellRange?
+            /// Cable machine or functional trainer, with a bar
+            ///
+            /// - Remark: Generated from `#/components/schemas/ProfileItems/cable`.
+            internal var cable: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/ProfileItems/smith`.
+            internal var smith: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/ProfileItems/treadmill`.
+            internal var treadmill: Swift.Bool?
+            /// Any stationary bike
+            ///
+            /// - Remark: Generated from `#/components/schemas/ProfileItems/bike`.
+            internal var bike: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/ProfileItems/bench`.
+            internal enum BenchPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case none = "none"
+                case flat = "flat"
+                case adjustable = "adjustable"
+            }
+            /// - Remark: Generated from `#/components/schemas/ProfileItems/bench`.
+            internal var bench: Components.Schemas.ProfileItems.BenchPayload?
+            /// - Remark: Generated from `#/components/schemas/ProfileItems/bands`.
+            internal var bands: Swift.Bool?
+            /// Creates a new `ProfileItems`.
+            ///
+            /// - Parameters:
+            ///   - dumbbells:
+            ///   - cable: Cable machine or functional trainer, with a bar
+            ///   - smith:
+            ///   - treadmill:
+            ///   - bike: Any stationary bike
+            ///   - bench:
+            ///   - bands:
+            internal init(
+                dumbbells: Components.Schemas.DumbbellRange? = nil,
+                cable: Swift.Bool? = nil,
+                smith: Swift.Bool? = nil,
+                treadmill: Swift.Bool? = nil,
+                bike: Swift.Bool? = nil,
+                bench: Components.Schemas.ProfileItems.BenchPayload? = nil,
+                bands: Swift.Bool? = nil
+            ) {
+                self.dumbbells = dumbbells
+                self.cable = cable
+                self.smith = smith
+                self.treadmill = treadmill
+                self.bike = bike
+                self.bench = bench
+                self.bands = bands
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case dumbbells
+                case cable
+                case smith
+                case treadmill
+                case bike
+                case bench
+                case bands
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ProfileOut`.
+        internal struct ProfileOut: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ProfileOut/id`.
+            internal var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ProfileOut/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ProfileOut/kind`.
+            internal enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case home = "home"
+                case travel = "travel"
+            }
+            /// - Remark: Generated from `#/components/schemas/ProfileOut/kind`.
+            internal var kind: Components.Schemas.ProfileOut.KindPayload
+            /// null for home (the full home gym)
+            ///
+            /// - Remark: Generated from `#/components/schemas/ProfileOut/items`.
+            internal var items: Components.Schemas.ProfileItems?
+            /// - Remark: Generated from `#/components/schemas/ProfileOut/cardio`.
+            internal enum CardioPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case treadmill = "treadmill"
+                case bike = "bike"
+                case bodyweight = "bodyweight"
+            }
+            /// - Remark: Generated from `#/components/schemas/ProfileOut/cardio`.
+            internal var cardio: Components.Schemas.ProfileOut.CardioPayload
+            /// Usable moves per training slot; 0 = a gap
+            ///
+            /// - Remark: Generated from `#/components/schemas/ProfileOut/coverage`.
+            internal struct CoveragePayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                internal var additionalProperties: [String: Swift.Int]
+                /// Creates a new `CoveragePayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                internal init(additionalProperties: [String: Swift.Int] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                internal func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// Usable moves per training slot; 0 = a gap
+            ///
+            /// - Remark: Generated from `#/components/schemas/ProfileOut/coverage`.
+            internal var coverage: Components.Schemas.ProfileOut.CoveragePayload
+            /// Creates a new `ProfileOut`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - name:
+            ///   - kind:
+            ///   - items: null for home (the full home gym)
+            ///   - cardio:
+            ///   - coverage: Usable moves per training slot; 0 = a gap
+            internal init(
+                id: Swift.String,
+                name: Swift.String,
+                kind: Components.Schemas.ProfileOut.KindPayload,
+                items: Components.Schemas.ProfileItems? = nil,
+                cardio: Components.Schemas.ProfileOut.CardioPayload,
+                coverage: Components.Schemas.ProfileOut.CoveragePayload
+            ) {
+                self.id = id
+                self.name = name
+                self.kind = kind
+                self.items = items
+                self.cardio = cardio
+                self.coverage = coverage
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case kind
+                case items
+                case cardio
+                case coverage
             }
         }
         /// - Remark: Generated from `#/components/schemas/RecommendationOut`.
@@ -886,6 +1454,113 @@ extension Components {
                 case reason
                 case restDay = "rest_day"
                 case legsReady = "legs_ready"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ReviewOut`.
+        internal struct ReviewOut: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ReviewOut/id`.
+            internal var id: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/ReviewOut/kind`.
+            internal enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case session = "session"
+                case weekly = "weekly"
+            }
+            /// - Remark: Generated from `#/components/schemas/ReviewOut/kind`.
+            internal var kind: Components.Schemas.ReviewOut.KindPayload
+            /// - Remark: Generated from `#/components/schemas/ReviewOut/session_id`.
+            internal var sessionId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ReviewOut/period_start`.
+            internal var periodStart: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ReviewOut/period_end`.
+            internal var periodEnd: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ReviewOut/created_at`.
+            internal var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/ReviewOut/built_by`.
+            internal enum BuiltByPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case ai = "ai"
+                case rules = "rules"
+            }
+            /// - Remark: Generated from `#/components/schemas/ReviewOut/built_by`.
+            internal var builtBy: Components.Schemas.ReviewOut.BuiltByPayload
+            /// - Remark: Generated from `#/components/schemas/ReviewOut/model`.
+            internal var model: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ReviewOut/fallback_reason`.
+            internal var fallbackReason: Swift.String?
+            /// Two short lines; the session recap
+            ///
+            /// - Remark: Generated from `#/components/schemas/ReviewOut/headline`.
+            internal var headline: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ReviewOut/improving`.
+            internal var improving: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/ReviewOut/stalled`.
+            internal var stalled: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/ReviewOut/change`.
+            internal var change: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/ReviewOut/suggestions`.
+            internal var suggestions: [Components.Schemas.SuggestionOut]
+            /// Creates a new `ReviewOut`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - kind:
+            ///   - sessionId:
+            ///   - periodStart:
+            ///   - periodEnd:
+            ///   - createdAt:
+            ///   - builtBy:
+            ///   - model:
+            ///   - fallbackReason:
+            ///   - headline: Two short lines; the session recap
+            ///   - improving:
+            ///   - stalled:
+            ///   - change:
+            ///   - suggestions:
+            internal init(
+                id: Swift.Int,
+                kind: Components.Schemas.ReviewOut.KindPayload,
+                sessionId: Swift.String? = nil,
+                periodStart: Swift.String,
+                periodEnd: Swift.String,
+                createdAt: Foundation.Date,
+                builtBy: Components.Schemas.ReviewOut.BuiltByPayload,
+                model: Swift.String? = nil,
+                fallbackReason: Swift.String? = nil,
+                headline: Swift.String,
+                improving: [Swift.String],
+                stalled: [Swift.String],
+                change: [Swift.String],
+                suggestions: [Components.Schemas.SuggestionOut]
+            ) {
+                self.id = id
+                self.kind = kind
+                self.sessionId = sessionId
+                self.periodStart = periodStart
+                self.periodEnd = periodEnd
+                self.createdAt = createdAt
+                self.builtBy = builtBy
+                self.model = model
+                self.fallbackReason = fallbackReason
+                self.headline = headline
+                self.improving = improving
+                self.stalled = stalled
+                self.change = change
+                self.suggestions = suggestions
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case kind
+                case sessionId = "session_id"
+                case periodStart = "period_start"
+                case periodEnd = "period_end"
+                case createdAt = "created_at"
+                case builtBy = "built_by"
+                case model
+                case fallbackReason = "fallback_reason"
+                case headline
+                case improving
+                case stalled
+                case change
+                case suggestions
             }
         }
         /// - Remark: Generated from `#/components/schemas/RunEvent`.
@@ -1143,10 +1818,12 @@ extension Components {
             internal var restWeekday: Swift.Int?
             /// - Remark: Generated from `#/components/schemas/SettingsOut/units`.
             internal var units: Swift.String
-            /// Stations used by active moves (read only)
+            /// Equipment used by active moves (read only)
             ///
             /// - Remark: Generated from `#/components/schemas/SettingsOut/equipment`.
             internal var equipment: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/SettingsOut/powerblock`.
+            internal var powerblock: Components.Schemas.PowerBlockOut
             /// - Remark: Generated from `#/components/schemas/SettingsOut/favorites`.
             internal var favorites: [Swift.String]
             /// - Remark: Generated from `#/components/schemas/SettingsOut/banned`.
@@ -1158,7 +1835,8 @@ extension Components {
             ///   - maxHr:
             ///   - restWeekday: 0 = Monday ... 6 = Sunday
             ///   - units:
-            ///   - equipment: Stations used by active moves (read only)
+            ///   - equipment: Equipment used by active moves (read only)
+            ///   - powerblock:
             ///   - favorites:
             ///   - banned:
             internal init(
@@ -1167,6 +1845,7 @@ extension Components {
                 restWeekday: Swift.Int? = nil,
                 units: Swift.String,
                 equipment: [Swift.String],
+                powerblock: Components.Schemas.PowerBlockOut,
                 favorites: [Swift.String],
                 banned: [Swift.String]
             ) {
@@ -1175,6 +1854,7 @@ extension Components {
                 self.restWeekday = restWeekday
                 self.units = units
                 self.equipment = equipment
+                self.powerblock = powerblock
                 self.favorites = favorites
                 self.banned = banned
             }
@@ -1184,6 +1864,7 @@ extension Components {
                 case restWeekday = "rest_weekday"
                 case units
                 case equipment
+                case powerblock
                 case favorites
                 case banned
             }
@@ -1341,6 +2022,17 @@ extension Components {
             internal var targetMph: Swift.Double?
             /// - Remark: Generated from `#/components/schemas/Step/swap_options`.
             internal var swapOptions: [Components.Schemas.SwapOption]?
+            /// Run steps only: null is the treadmill; bike or bodyweight intervals on travel profiles without one (no speed or distance then)
+            ///
+            /// - Remark: Generated from `#/components/schemas/Step/mode`.
+            internal enum ModePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case bike = "bike"
+                case bodyweight = "bodyweight"
+            }
+            /// Run steps only: null is the treadmill; bike or bodyweight intervals on travel profiles without one (no speed or distance then)
+            ///
+            /// - Remark: Generated from `#/components/schemas/Step/mode`.
+            internal var mode: Components.Schemas.Step.ModePayload?
             /// Creates a new `Step`.
             ///
             /// - Parameters:
@@ -1357,6 +2049,7 @@ extension Components {
             ///   - zone:
             ///   - targetMph:
             ///   - swapOptions:
+            ///   - mode: Run steps only: null is the treadmill; bike or bodyweight intervals on travel profiles without one (no speed or distance then)
             internal init(
                 _type: Components.Schemas.Step._TypePayload,
                 exerciseId: Swift.String? = nil,
@@ -1370,7 +2063,8 @@ extension Components {
                 distanceMi: Swift.Double? = nil,
                 zone: Components.Schemas.Zone? = nil,
                 targetMph: Swift.Double? = nil,
-                swapOptions: [Components.Schemas.SwapOption]? = nil
+                swapOptions: [Components.Schemas.SwapOption]? = nil,
+                mode: Components.Schemas.Step.ModePayload? = nil
             ) {
                 self._type = _type
                 self.exerciseId = exerciseId
@@ -1385,6 +2079,7 @@ extension Components {
                 self.zone = zone
                 self.targetMph = targetMph
                 self.swapOptions = swapOptions
+                self.mode = mode
             }
             internal enum CodingKeys: String, CodingKey {
                 case _type = "type"
@@ -1400,6 +2095,75 @@ extension Components {
                 case zone
                 case targetMph = "target_mph"
                 case swapOptions = "swap_options"
+                case mode
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SuggestionOut`.
+        internal struct SuggestionOut: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SuggestionOut/kind`.
+            internal enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case addWeight = "add_weight"
+                case swapMove = "swap_move"
+                case easierWeek = "easier_week"
+            }
+            /// - Remark: Generated from `#/components/schemas/SuggestionOut/kind`.
+            internal var kind: Components.Schemas.SuggestionOut.KindPayload
+            /// - Remark: Generated from `#/components/schemas/SuggestionOut/exercise_id`.
+            internal var exerciseId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/SuggestionOut/replacement_id`.
+            internal var replacementId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/SuggestionOut/why`.
+            internal var why: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/SuggestionOut/status`.
+            internal enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case valid = "valid"
+                case rejected = "rejected"
+                case accepted = "accepted"
+                case dismissed = "dismissed"
+            }
+            /// - Remark: Generated from `#/components/schemas/SuggestionOut/status`.
+            internal var status: Components.Schemas.SuggestionOut.StatusPayload
+            /// What the planner rules said about it
+            ///
+            /// - Remark: Generated from `#/components/schemas/SuggestionOut/rule`.
+            internal var rule: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SuggestionOut/weight_lb`.
+            internal var weightLb: Swift.Double?
+            /// Creates a new `SuggestionOut`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - exerciseId:
+            ///   - replacementId:
+            ///   - why:
+            ///   - status:
+            ///   - rule: What the planner rules said about it
+            ///   - weightLb:
+            internal init(
+                kind: Components.Schemas.SuggestionOut.KindPayload,
+                exerciseId: Swift.String? = nil,
+                replacementId: Swift.String? = nil,
+                why: Swift.String? = nil,
+                status: Components.Schemas.SuggestionOut.StatusPayload,
+                rule: Swift.String,
+                weightLb: Swift.Double? = nil
+            ) {
+                self.kind = kind
+                self.exerciseId = exerciseId
+                self.replacementId = replacementId
+                self.why = why
+                self.status = status
+                self.rule = rule
+                self.weightLb = weightLb
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case kind
+                case exerciseId = "exercise_id"
+                case replacementId = "replacement_id"
+                case why
+                case status
+                case rule
+                case weightLb = "weight_lb"
             }
         }
         /// - Remark: Generated from `#/components/schemas/SwapEvent`.

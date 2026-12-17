@@ -24,6 +24,8 @@ struct Card: Codable, Hashable, Sendable {
     var zone: String?
     var targetMph: Double?
     var swapOptions: [SwapChoice] = []
+    /// A run away from a treadmill: "bike" or "bodyweight" intervals, timed, with an effort but no speed.
+    var mode: String? = nil
 
     /// How the server names this step: "<part>.<step>".
     var itemId: String { "\(part).\(step)" }
@@ -43,12 +45,36 @@ struct Card: Codable, Hashable, Sendable {
         return 0
     }
 
+    /// A run on the treadmill: a distance at a speed. Bike and bodyweight intervals are a timer and an effort.
+    var onTreadmill: Bool { kind == .run && mode == nil }
+
+    /// "Bike, moderate effort" for a run that isn't on a treadmill.
+    var effort: String? {
+        guard kind == .run, !onTreadmill else { return nil }
+        let level = "\((zone ?? "easy").zoneName) effort"
+        return mode == "bike" ? "Bike, \(level.lowercased())" : level
+    }
+
     var reps: String? {
         switch (repsLow, repsHigh) {
         case let (low?, high?) where low != high: "\(low)–\(high) reps"
         case let (low?, _): "\(low) reps"
         case let (nil, high?): "\(high) reps"
         default: nil
+        }
+    }
+}
+
+extension String {
+    /// A pace zone as an effort, for intervals with no speed.
+    var zoneName: String {
+        switch self {
+        case "walk": "Very easy"
+        case "easy": "Easy"
+        case "moderate": "Moderate"
+        case "hard": "Hard"
+        case "sprint": "All-out"
+        default: capitalized
         }
     }
 }
@@ -80,6 +106,7 @@ struct PlanShape: Sendable {
         var zone: String?
         var targetMph: Double?
         var swapOptions: [SwapChoice] = []
+        var mode: String? = nil
     }
     var focus: String
     var minutes: Int
@@ -96,7 +123,8 @@ extension Card {
                 Card(part: p, partKind: part.kind, step: s, round: round, rounds: rounds, setNo: setNo, sets: sets,
                      kind: step.type, exerciseId: step.exerciseId, name: step.name, cue: step.cue,
                      repsLow: step.repsLow, repsHigh: step.repsHigh, weight: step.weight, seconds: step.seconds,
-                     distanceMi: step.distanceMi, zone: step.zone, targetMph: step.targetMph, swapOptions: step.swapOptions)
+                     distanceMi: step.distanceMi, zone: step.zone, targetMph: step.targetMph, swapOptions: step.swapOptions,
+                     mode: step.mode)
             }
             let steps = Array(part.steps.enumerated())
             if part.kind == "strength" {

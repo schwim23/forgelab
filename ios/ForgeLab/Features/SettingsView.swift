@@ -7,6 +7,9 @@ struct SettingsView: View {
     @State private var token = ""
     @State private var result: String?
     @State private var checking = false
+    @State private var editing: Schemas.ProfileOut?
+    @State private var adding = false
+    @State private var profileProblem: String?
 
     var body: some View {
         NavigationStack {
@@ -38,12 +41,45 @@ struct SettingsView: View {
                     if let result { Text(result) }
                 }
                 Section {
+                    ForEach(app.profiles.filter(\.isTravel), id: \.id) { profile in
+                        Button { editing = profile } label: {
+                            VStack(alignment: .leading) {
+                                Text(profile.name).foregroundStyle(.white)
+                                Text(profile.cardioName + (profile.gaps.isEmpty ? "" : ", nothing for \(profile.gaps.joined(separator: ", "))"))
+                                    .font(.footnote).foregroundStyle(Color.ash)
+                            }
+                        }
+                    }
+                    .onDelete { offsets in
+                        let doomed = offsets.map { app.profiles.filter(\.isTravel)[$0].id }
+                        Task {
+                            do {
+                                for id in doomed { try await app.deleteProfile(id) }
+                                profileProblem = nil
+                            } catch {
+                                profileProblem = describe(error)
+                            }
+                        }
+                    }
+                    Button("New profile") { adding = true }
+                    if let profileProblem { Problem(text: profileProblem) }
+                } header: {
+                    Text("Travel profiles")
+                } footer: {
+                    Text("Home is built in. Tap a profile to edit its checklist; swipe to delete it.")
+                }
+                Section {
                     Text("Forge Lab \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
                         .foregroundStyle(Color.ash)
                 }
             }
             .navigationTitle("Settings")
             .toolbar { Button("Done") { dismiss() } }
+            .task { try? await app.loadProfiles() }
+            .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
+                if let editing { ProfileEditor(editing: editing) }
+            }
+            .sheet(isPresented: $adding) { ProfileEditor(editing: nil) }
         }
     }
 
