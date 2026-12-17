@@ -32,6 +32,8 @@ final class AppModel {
     var coachStatus: Schemas.CoachStatus?
     var reviews: [Schemas.ReviewOut]?
     var workout: WorkoutController?
+    /// The Lock Screen and Dynamic Island while a workout runs.
+    let liveActivity = LiveActivityController()
     /// The Workout screen is up. Hiding it leaves the workout running; only finishing it ends it.
     var showWorkout = false
     var tab = Tab.today
@@ -282,6 +284,7 @@ final class AppModel {
 
     func closeWorkout() {
         WorkoutController.clearSaved()
+        liveActivity.end(nil)
         showWorkout = false
         workout = nil
         plan = nil

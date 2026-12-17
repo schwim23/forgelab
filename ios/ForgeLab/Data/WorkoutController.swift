@@ -26,6 +26,7 @@ final class WorkoutController: WorkoutCommands {
     /// Starts the clock ticking and keeps the screen awake. The Workout screen calls this when it appears.
     func attach() {
         UIApplication.shared.isIdleTimerDisabled = true
+        app?.liveActivity.start(workout)
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -85,6 +86,13 @@ final class WorkoutController: WorkoutCommands {
         body(&workout)
         now = Date()
         save()
+        showOnLockScreen()
+    }
+
+    /// Keeps the Live Activity in step; at the end, takes it down.
+    private func showOnLockScreen() {
+        guard let app else { return }
+        if workout.isFinished { app.liveActivity.end(workout) } else { app.liveActivity.update(workout) }
     }
 
     private func apply(_ body: (inout Workout) -> [WorkoutEvent]) {
@@ -94,6 +102,7 @@ final class WorkoutController: WorkoutCommands {
         for event in events { app?.queue.event(session: sessionId, event.payload) }
         prepareSteppers()
         save()
+        showOnLockScreen()
         if !events.isEmpty, let app { Task { await app.queue.flush() } }
     }
 

@@ -20,8 +20,9 @@ targets:
   ForgeLab:
     type: application
     platform: iOS
-    sources: [ForgeLab]
+    sources: [ForgeLab, Shared]
     dependencies:
+      - target: ForgeLabWidgets
       - package: OpenAPIRuntime
       - package: OpenAPIURLSession
     settings:
@@ -40,6 +41,22 @@ targets:
         UIUserInterfaceStyle: Dark
         ITSAppUsesNonExemptEncryption: false
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }  # a server on this Mac, for testing
+        NSSupportsLiveActivities: true
+  ForgeLabWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [ForgeLabWidgets, Shared]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.schwim23.forgelab.app.widgets
+      TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: ForgeLabWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Forge Lab
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   ForgeLabTests:
     type: bundle.unit-test
     platform: iOS

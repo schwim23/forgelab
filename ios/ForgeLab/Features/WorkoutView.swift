@@ -86,18 +86,7 @@ struct WorkoutView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func target(_ card: Card) -> String? {
-        switch card.kind {
-        case .run:
-            if let effort = card.effort { return effort }
-            guard let d = card.distanceMi, let mph = card.targetMph else { return nil }
-            return "\(miles(d)) mi at \(ForgeLab.mph(mph)) mph"
-        case .lift:
-            return [card.reps, card.weight.map { "\(number($0)) lb" }].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
-        default:
-            return nil
-        }
-    }
+    private func target(_ card: Card) -> String? { card.target }
 
     // MARK: Buttons, for when voice isn't handy
 
