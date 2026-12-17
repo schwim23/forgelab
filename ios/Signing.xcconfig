@@ -1,4 +1,5 @@
 // Automatic signing with your team, from Team.xcconfig next to this file (git-ignored):
 // DEVELOPMENT_TEAM = ABCDE12345
 #include "Config/Server.xcconfig"
+#include "Config/Cast.xcconfig"
 #include? "Team.xcconfig"

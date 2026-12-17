@@ -20,6 +20,8 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>CastAppID</key>
+	<string>$(CAST_APP_ID)</string>
 	<key>ForgeServer</key>
 	<string>$(FORGE_SERVER)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
@@ -29,10 +31,17 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_googlecast._tcp</string>
+		<string>_$(CAST_APP_ID)._googlecast._tcp</string>
+	</array>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Forge Lab shows the heart rate and calories from your Watch during a workout.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Forge Lab saves each session to Apple Health as one Functional Strength Training workout.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Forge Lab looks for a Chromecast or Google TV on your Wi-Fi to show your workout on the TV.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Forge Lab listens through your AirPods for commands like "ten at fifty" during a workout, on this iPhone.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

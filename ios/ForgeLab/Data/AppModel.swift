@@ -38,6 +38,9 @@ final class AppModel {
     let voice = VoiceCoach()
     /// The Watch workout: heart rate, calories, the wrist tap before rest ends, the save to Health.
     let watch = WatchLink()
+    /// The TV: a Chromecast through Google Cast, or an Apple TV through AirPlay screen mirroring.
+    let cast = CastLink()
+    var airPlayConnected = false
     /// Live heart rate in beats a minute, from the Watch; nil without one.
     var heartRate: Double? { watch.log.current }
     /// Pace zones, max heart rate, equipment: GET /settings, kept for when Prometheus can't be reached.
@@ -52,6 +55,10 @@ final class AppModel {
     enum Tab: Hashable { case today, build, coach, history }
 
     init(context: ModelContext) {
+        defer {
+            cast.setUp()
+            TVSceneDelegate.app = self
+        }
         self.context = context
         token = Keychain.token
         recommendation = load("recommendation")

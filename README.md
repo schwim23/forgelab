@@ -230,6 +230,30 @@ open ForgeLab.xcodeproj      # scheme ForgeLab, your iPhone, Run
   on a cable, `log stream --predicate 'subsystem == "com.schwim23.forgelab"'` on the Mac shows each step.
 - The Lock Screen and Dynamic Island show the move and the countdown (a Live Activity).
 
+### TV: AirPlay and Google Cast
+
+The workout goes on the TV as its own big-screen layout (part, move, set and target, countdown,
+what's next, heart rate), not a copy of the phone; the phone stays the controller, and voice and the
+Live Activity carry on. `ForgeLab/Data/TV.swift` has both.
+
+- **Apple TV (AirPlay):** nothing to set up. During a workout open Control Center, tap Screen
+  Mirroring and pick the Apple TV (the Workout screen's ⋯ menu says the same). iOS gives the app the
+  TV as a second screen and it draws the big layout there.
+- **Chromecast or Google TV (Google Cast):** the Cast button appears on the Workout screen once the
+  build has a Cast app ID. One-time setup, on your own Google account:
+  1. Host `cast/receiver/index.html` over HTTPS where the Chromecast can load it, e.g. GitHub Pages
+     (Settings > Pages for this repo, or a small public repo holding just that file). The Prometheus
+     server is only on the tailnet, which the Chromecast isn't, so it can't host it.
+  2. In the Google Cast SDK Developer Console (cast.google.com/publish, a one-time US$5 fee), add a
+     **Custom Receiver** with that URL. It gives an app ID like `ABCD1234`.
+  3. While the app is unpublished, register your Chromecast's serial number under Devices in the same
+     console, then restart the Chromecast (registration takes about 15 minutes).
+  4. Put the ID in `ios/Config/Cast.xcconfig` (`CAST_APP_ID = ABCD1234`), or in your git-ignored
+     `ios/Team.xcconfig`, run `xcodegen`, and build. The first time you tap Cast, iOS asks to use the
+     local network: allow it.
+- The phone sends the receiver JSON on the `urn:x-cast:com.schwim23.forgelab` namespace when what's
+  shown changes and every 10 seconds; times go as seconds left so the TV's clock doesn't matter.
+
 ### Apple Watch (M4)
 
 - Starting a workout on the phone opens Forge Lab on the Watch, which runs a Functional Strength

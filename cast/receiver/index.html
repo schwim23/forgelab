@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<!-- Forge Lab's Google Cast receiver: the workout on a Chromecast or Google TV, drawn from the JSON
+     the iPhone app sends (ios/ForgeLab/Data/TV.swift, TVMessage). The same layout as the AirPlay
+     screen (TVBoard). Host it over HTTPS and register its URL in the Cast SDK Developer Console. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Forge Lab</title>
+<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+<style>
+  :root { --ember: #FF6B2B; --coal: #121214; --ash: #9e9e9e; }
+  html, body { margin: 0; height: 100%; background: var(--coal); color: #fff;
+    font-family: -apple-system, "SF Pro Display", Roboto, "Helvetica Neue", sans-serif; overflow: hidden; }
+  #board { box-sizing: border-box; height: 100vh; padding: 4vh 6vh; display: flex; flex-direction: column;
+    align-items: center; text-align: center; }
+  #top { width: 100%; display: flex; gap: 4vh; align-items: baseline; font-size: 5vh; font-weight: 700; }
+  #part { color: var(--ember); flex: 1; text-align: left; }
+  #hr { color: var(--ember); }
+  #session { color: var(--ash); font-variant-numeric: tabular-nums; }
+  #middle { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  #move { font-size: 14vh; font-weight: 900; line-height: 1.05; }
+  #detail { font-size: 6vh; font-weight: 600; color: var(--ash); margin-top: 2vh; }
+  #clock { font-size: 24vh; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 2vh; }
+  #clock.paused { color: var(--ash); }
+  #paused { font-size: 6vh; font-weight: 700; color: var(--ember); }
+  #next { font-size: 5vh; font-weight: 700; color: var(--ash); }
+  #idle { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #idle .flame { font-size: 20vh; } #idle .name { font-size: 12vh; font-weight: 900; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="idle"><div class="flame">🔥</div><div class="name">Forge Lab</div></div>
+<div id="board" hidden>
+  <div id="top"><span id="part"></span><span id="hr"></span><span id="session"></span></div>
+  <div id="middle">
+    <div id="move"></div><div id="detail"></div><div id="clock"></div><div id="paused" hidden>Paused</div>
+  </div>
+  <div id="next"></div>
+</div>
+<script>
+  const NS = "urn:x-cast:com.schwim23.forgelab";
+  const $ = (id) => document.getElementById(id);
+  let state = null, at = 0;  // the last state, and when it arrived (this TV's clock)
+
+  function clock(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+  function left(seconds, running) {
+    if (seconds == null) return null;
+    return running ? seconds - (Date.now() - at) / 1000 : seconds;
+  }
+
+  function draw() {
+    const live = state && !state.done;
+    $("idle").hidden = !!live; $("board").hidden = !live;
+    if (!live) return;
+    $("part").textContent = state.part || "";
+    $("hr").textContent = state.heartRate ? "♥ " + state.heartRate : "";
+    $("session").textContent = clock(left(state.sessionLeft, state.sessionRunning)) + " left";
+    $("move").textContent = state.move || "";
+    $("detail").textContent = state.detail || "";
+    const c = left(state.clockLeft, state.clockRunning);
+    $("clock").hidden = c == null;
+    $("clock").textContent = c == null ? "" : clock(c);
+    $("clock").classList.toggle("paused", !!state.paused);
+    $("paused").hidden = !state.paused;
+    $("next").textContent = state.next ? "Next: " + state.next : "";
+  }
+
+  const context = cast.framework.CastReceiverContext.getInstance();
+  context.addCustomMessageListener(NS, (event) => {
+    const data = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+    if (data.type !== "state") return;
+    state = data; at = Date.now(); draw();
+  });
+  const options = new cast.framework.CastReceiverOptions();
+  options.disableIdleTimeout = true;  // a long rest isn't idle
+  options.customNamespaces = { [NS]: cast.framework.system.MessageType.JSON };
+  context.start(options);
+  setInterval(draw, 250);
+</script>
+</body>
+</html>

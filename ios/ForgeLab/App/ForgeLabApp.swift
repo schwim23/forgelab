@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct ForgeLabApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     let container: ModelContainer
     @State private var app: AppModel
 

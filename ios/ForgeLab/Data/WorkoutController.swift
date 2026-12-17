@@ -127,10 +127,12 @@ final class WorkoutController: VoiceTarget {
         if workout.isFinished {
             app.liveActivity.end(workout)
             app.watch.restEnds(nil)
+            app.cast.update(nil, focus: workout.focus)
             wrapUp()
             return
         }
         app.liveActivity.update(workout, heartRate: heartRate, heartZone: heartZone.map(String.init))
+        app.cast.update(workout.activityState(at: now, heartRate: heartRate, heartZone: heartZone.map(String.init)), focus: workout.focus)
         // The Watch taps your wrist 5 seconds before a running rest ends.
         let resting = workout.current?.kind == .rest && !workout.isPaused
         app.watch.restEnds(resting ? workout.remaining(at: now).map { now.addingTimeInterval($0) } : nil)

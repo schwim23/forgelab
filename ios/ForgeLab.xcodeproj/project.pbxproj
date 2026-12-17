@@ -40,6 +40,7 @@
 		7EE1988B43DC1128C5995806 /* WatchWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69BD44988965AB2C69DAE025 /* WatchWorkout.swift */; };
 		878FC91AAFE4CFD2C279F704 /* EngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 204984B6A8E17F49723FDDAC /* EngineTests.swift */; };
 		8ABBD59959B1B0C3F9520D03 /* SyncQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65A1B96B72B1B63CAD889C1F /* SyncQueue.swift */; };
+		8C80BBE16D185B5B46733EAB /* GoogleCastDynamic in Frameworks */ = {isa = PBXBuildFile; productRef = F0FC27A804364CBE54233A54 /* GoogleCastDynamic */; };
 		8FEFB998561D0A91C675A5BE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A9BA67ABA365A8BBB5D34C43 /* Assets.xcassets */; };
 		9634A6B23879962FEEFB53BA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F4E95F47EA4B38FD1970A397 /* Assets.xcassets */; };
 		98CEFDEA33894EE58CD366A6 /* Types+Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 671A90182F598966A7A49078 /* Types+Components.swift */; };
@@ -55,7 +56,9 @@
 		AF5FD98F155C2FE8DA5D1827 /* HeartZones.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5C9E747B59E90B6FB923D6C /* HeartZones.swift */; };
 		B3178870041CE2D3DA927789 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A9C15E015D4B23760451024 /* AppModel.swift */; };
 		B5EABC48E13C6004F960EABE /* WatchMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D71C1B91317F9FF68BA80AF /* WatchMessages.swift */; };
+		BA2E0606CDC8FDAD39DF8F32 /* TVTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A767E2756125871984BC3B0 /* TVTests.swift */; };
 		BC0FCD798C371FF0A39297B0 /* TapThroughTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23846F762ECC5835B9234D0B /* TapThroughTests.swift */; };
+		BC8025FD37E86CBA831C5EF3 /* TV.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E5DC2D6B5F3440E896686EF /* TV.swift */; };
 		BE55425100DEC9C05B83B8F8 /* HeartRateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9176F4838C3B4B3FF719134B /* HeartRateTests.swift */; };
 		C009DBEC471C8D23B70D6413 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D9366E06361DEF3417146C9 /* SettingsView.swift */; };
 		C0D1F425BEAAF674C4E031B3 /* API.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE3B33C9CDB761B71925EFF5 /* API.swift */; };
@@ -165,6 +168,7 @@
 		671A90182F598966A7A49078 /* Types+Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Types+Components.swift"; sourceTree = "<group>"; };
 		6876AF64938ABA30E54BA654 /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
 		69BD44988965AB2C69DAE025 /* WatchWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchWorkout.swift; sourceTree = "<group>"; };
+		6A767E2756125871984BC3B0 /* TVTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVTests.swift; sourceTree = "<group>"; };
 		6BA26BBF7B39923D53C2975C /* ForgeLabTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ForgeLabTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		6F8AF63F204DBA29E638CC4B /* WorkoutCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutCommands.swift; sourceTree = "<group>"; };
 		6FA556B6638BB17C8D51EE0E /* Client.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Client.swift; sourceTree = "<group>"; };
@@ -177,6 +181,7 @@
 		86E773D7CE98729A51D82DE2 /* SummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryView.swift; sourceTree = "<group>"; };
 		892FBEF0A0FBCB0C3DD159FB /* Coach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Coach.swift; sourceTree = "<group>"; };
 		8A13F731FAF1EC46533B9602 /* TravelCoachTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TravelCoachTests.swift; sourceTree = "<group>"; };
+		8E5DC2D6B5F3440E896686EF /* TV.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TV.swift; sourceTree = "<group>"; };
 		9176F4838C3B4B3FF719134B /* HeartRateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartRateTests.swift; sourceTree = "<group>"; };
 		A32E141077A1D4DA4CA4728D /* ForgeLab.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ForgeLab.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A8671BC9EBFB8138D4F169A8 /* Types+Operations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Types+Operations.swift"; sourceTree = "<group>"; };
@@ -197,7 +202,7 @@
 		EF71CAD580B5CD0DDCDF1390 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
 		EFB480019D9604EB1583E2B6 /* Types+Components+Schemas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Types+Components+Schemas.swift"; sourceTree = "<group>"; };
 		F4E95F47EA4B38FD1970A397 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		"TEMP_50243B20-7D6B-4206-8BFC-B98375025D34" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		"TEMP_AC81A8E9-F9D4-4DAC-B960-5A876447E70C" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -207,6 +212,7 @@
 			files = (
 				A4668E65C4679276E6C73E87 /* OpenAPIRuntime in Frameworks */,
 				5DB9F8D249FC26CE6EC5E833 /* OpenAPIURLSession in Frameworks */,
+				8C80BBE16D185B5B46733EAB /* GoogleCastDynamic in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -310,6 +316,7 @@
 				4E35C5A6E466DFF4CF54D371 /* LiveActivity.swift */,
 				65A1B96B72B1B63CAD889C1F /* SyncQueue.swift */,
 				12C7A89EA02D3BCB39669BF9 /* Travel.swift */,
+				8E5DC2D6B5F3440E896686EF /* TV.swift */,
 				612059A9D7EA374EE7F477CC /* Voice.swift */,
 				B2CCE6B7E1F5B55E3FE054E6 /* WatchLink.swift */,
 				29AF4B0DF21538796247A691 /* WorkoutController.swift */,
@@ -326,6 +333,7 @@
 				4E57F582A83EF99271B954DC /* LiveServerTests.swift */,
 				48ED46C0D09B0A70FE67F122 /* SyncQueueTests.swift */,
 				8A13F731FAF1EC46533B9602 /* TravelCoachTests.swift */,
+				6A767E2756125871984BC3B0 /* TVTests.swift */,
 				8329B65E0425AE429F41EDE6 /* VoiceCoachTests.swift */,
 				47A99F357D3B09AD7D3A29F0 /* VoiceGateTests.swift */,
 				343717781EC6D33B70050A99 /* VoiceGrammarTests.swift */,
@@ -389,10 +397,10 @@
 			path = ForgeLabUITests;
 			sourceTree = "<group>";
 		};
-		"TEMP_E9399887-4F12-4954-87CA-7952F52A60EC" /* ios */ = {
+		"TEMP_E2189197-8D9D-4F65-B298-DFDF1AF6A819" /* ios */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_50243B20-7D6B-4206-8BFC-B98375025D34" /* Signing.xcconfig */,
+				"TEMP_AC81A8E9-F9D4-4DAC-B960-5A876447E70C" /* Signing.xcconfig */,
 			);
 			path = ios;
 			sourceTree = "<group>";
@@ -420,6 +428,7 @@
 			packageProductDependencies = (
 				2EF3189C128AA302D9BC5568 /* OpenAPIRuntime */,
 				D9B874E3E3F0BC256D6C01AC /* OpenAPIURLSession */,
+				F0FC27A804364CBE54233A54 /* GoogleCastDynamic */,
 			);
 			productName = ForgeLab;
 			productReference = A32E141077A1D4DA4CA4728D /* ForgeLab.app */;
@@ -534,6 +543,7 @@
 			mainGroup = 207FD8342CD02F61251FD267;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				C90573808F321E32D0AC114B /* XCRemoteSwiftPackageReference "google-cast-ios-sdk" */,
 				9D6088DC9A23A570E5556B27 /* XCRemoteSwiftPackageReference "swift-openapi-runtime" */,
 				7C3D36F3A29CC3BA5E23F3F6 /* XCRemoteSwiftPackageReference "swift-openapi-urlsession" */,
 			);
@@ -621,6 +631,7 @@
 				704F878FFFEA76041CA60760 /* LiveActivityTests.swift in Sources */,
 				49D569DDFD836195EDDAA48C /* LiveServerTests.swift in Sources */,
 				01DC9AA318C397954997300E /* SyncQueueTests.swift in Sources */,
+				BA2E0606CDC8FDAD39DF8F32 /* TVTests.swift in Sources */,
 				0827FDCD7DDCE7169C428268 /* TravelCoachTests.swift in Sources */,
 				6A51247EE4B55940DDF9D8B2 /* VoiceCoachTests.swift in Sources */,
 				DDF1386A16FBD98CD7BD396D /* VoiceGateTests.swift in Sources */,
@@ -648,6 +659,7 @@
 				C009DBEC471C8D23B70D6413 /* SettingsView.swift in Sources */,
 				147C20D7DD7EAEB0A2375A1E /* SummaryView.swift in Sources */,
 				8ABBD59959B1B0C3F9520D03 /* SyncQueue.swift in Sources */,
+				BC8025FD37E86CBA831C5EF3 /* TV.swift in Sources */,
 				1DB2356444C811CAA88F6411 /* Theme.swift in Sources */,
 				A2C61677E67991EADE4E3211 /* TodayView.swift in Sources */,
 				A353C33575988D7ABBCD524F /* Travel.swift in Sources */,
@@ -700,7 +712,7 @@
 /* Begin XCBuildConfiguration section */
 		091B17FE944D6C207F59375F /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_50243B20-7D6B-4206-8BFC-B98375025D34" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_AC81A8E9-F9D4-4DAC-B960-5A876447E70C" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -866,7 +878,7 @@
 		};
 		9EEE620F59943FDE2E6DE3DA /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_50243B20-7D6B-4206-8BFC-B98375025D34" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_AC81A8E9-F9D4-4DAC-B960-5A876447E70C" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -1061,6 +1073,14 @@
 				minimumVersion = 1.8.0;
 			};
 		};
+		C90573808F321E32D0AC114B /* XCRemoteSwiftPackageReference "google-cast-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googlecast/google-cast-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 4.8.6;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1073,6 +1093,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 7C3D36F3A29CC3BA5E23F3F6 /* XCRemoteSwiftPackageReference "swift-openapi-urlsession" */;
 			productName = OpenAPIURLSession;
+		};
+		F0FC27A804364CBE54233A54 /* GoogleCastDynamic */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C90573808F321E32D0AC114B /* XCRemoteSwiftPackageReference "google-cast-ios-sdk" */;
+			productName = GoogleCastDynamic;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -16,6 +16,7 @@ settings:
 packages:
   OpenAPIRuntime: { url: https://github.com/apple/swift-openapi-runtime, from: 1.8.0 }
   OpenAPIURLSession: { url: https://github.com/apple/swift-openapi-urlsession, from: 1.1.0 }
+  GoogleCast: { url: https://github.com/googlecast/google-cast-ios-sdk, from: 4.8.6 }
 targets:
   ForgeLab:
     type: application
@@ -26,6 +27,8 @@ targets:
       - target: ForgeLabWatch
       - package: OpenAPIRuntime
       - package: OpenAPIURLSession
+      - package: GoogleCast
+        product: GoogleCastDynamic
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.schwim23.forgelab.app
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -48,6 +51,10 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }  # a server on this Mac, for testing
         NSSupportsLiveActivities: true
+        # Google Cast: your Cast receiver's app ID (Config/Cast.xcconfig or Team.xcconfig); empty hides Cast.
+        CastAppID: $(CAST_APP_ID)
+        NSBonjourServices: [_googlecast._tcp, _$(CAST_APP_ID)._googlecast._tcp]
+        NSLocalNetworkUsageDescription: Forge Lab looks for a Chromecast or Google TV on your Wi-Fi to show your workout on the TV.
         UIBackgroundModes: [audio]
         NSHealthShareUsageDescription: Forge Lab shows the heart rate and calories from your Watch during a workout.
         NSHealthUpdateUsageDescription: Forge Lab saves each session to Apple Health as one Functional Strength Training workout.

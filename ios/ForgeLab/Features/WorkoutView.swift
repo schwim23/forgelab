@@ -8,6 +8,7 @@ struct WorkoutView: View {
     @State private var ending = false
     @State private var noting = false
     @State private var noteText = ""
+    @State private var tvHelp = false
 
     var body: some View {
         let w = controller.workout
@@ -36,6 +37,13 @@ struct WorkoutView: View {
         .confirmationDialog("End the workout?", isPresented: $ending, titleVisibility: .visible) {
             Button("End it and go to the summary", role: .destructive) { controller.end() }
         }
+        .alert("Show it on your Apple TV", isPresented: $tvHelp) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(app.airPlayConnected
+                 ? "It's on the TV now. Keep using the phone as the remote; stop from Control Center > Screen Mirroring."
+                 : "Open Control Center, tap Screen Mirroring and pick your Apple TV. The TV shows the workout big; the phone stays the controller.")
+        }
         .alert("Note", isPresented: $noting) {
             TextField("Shoulder feels tight", text: $noteText)
             Button("Save") { controller.note(noteText); noteText = "" }
@@ -58,7 +66,9 @@ struct WorkoutView: View {
             }
             .labelStyle(.iconOnly).font(.title2)
             .foregroundStyle(app.voice.on ? Color.ember : Color.ash)
+            if app.cast.available { CastButton().frame(width: 28, height: 28).accessibilityLabel("Cast to a TV") }
             Menu {
+                Button("Show on an Apple TV", systemImage: "airplayvideo") { tvHelp = true }
                 Button("Add a note", systemImage: "note.text") { noting = true }
                 Button("End the workout", systemImage: "stop.fill", role: .destructive) { ending = true }
             } label: {

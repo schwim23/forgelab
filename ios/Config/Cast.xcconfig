@@ -1,0 +1,3 @@
+// The Google Cast receiver app ID from the Cast SDK Developer Console (see README, "TV").
+// Empty: the app shows AirPlay only. Set it here, or in Team.xcconfig to keep it to this Mac.
+CAST_APP_ID =
