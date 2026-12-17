@@ -119,12 +119,32 @@ All rules are pure functions in `server/app/planner/` with no database access:
 - `builder.py`: the five parts sized by the 30/45/60 table, time estimated from the steps,
   fitted to within a minute or two; cut order finisher, circuit rounds, strength sets.
 - `slots.py`: fills each movement slot from its pool; circuit moves don't repeat within
-  7 days unless the pool runs out; strength lifts hold 2 weeks then rotate; at most two
-  stations plus the treadmill per circuit; favorites come up more, banned never.
+  7 days unless the pool runs out; strength lifts hold 2 weeks then rotate and are always
+  compound moves; within one session moves avoid repeating a movement pattern (same
+  muscles, different move); at most two stations plus the treadmill per circuit (the
+  Smith bar counts as the FT2); favorites come up more, banned never. Upper and full-body
+  days always include a row.
 - `recovery.py`: 48 hours between leg-heavy days (Alpha Fit counts), no intervals the day
   before Alpha Fit (log the class ahead with `POST /outside`), sprints at most weekly, and
   today's recommendation.
 - `pace.py`: run speeds start at the low end of your zones; countdown = distance / speed.
-- `progression.py`: double progression per move.
+- `progression.py`: double progression per move. PowerBlock suggestions snap to weights
+  the handles can make and stop at the dumbbell max; at the max the target is more reps.
+
+### Home equipment and the PowerBlock config
+
+`shared/exercises.yaml` tags every move with its equipment (`PowerBlock`, `FT2 cable`,
+`FT2 Smith bar`, `FT2 lat bar`, `flat bench`, `adjustable bench`, `treadmill`) and a
+movement `pattern`. The Peloton is only logged as an outside class, never planned.
+
+```yaml
+powerblock:
+  max_lb: 70          # per dumbbell; raise it if the 70-90 kit is added
+  steps_lb: [5, 7.5, ..., 50, 55, 57.5, 60, 65, 67.5, 70]
+```
+
+The step list comes from PowerBlock's EXP listings; delete any weight your handles won't
+dial. FT2 cable-stack and Smith plate weights are not snapped. Restart the API (`make up`)
+after editing the yaml.
 
 The same options, history, date and seed always give the same plan.

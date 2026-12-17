@@ -50,7 +50,7 @@ def test_minutes_land_near_target_and_parts_follow_the_table(lib, focus, minutes
 def test_thirty_minutes_puts_the_main_patterns_in_the_circuit(lib):
     p = plan(lib, "upper", 30).plan
     slots = [lib.get(i).slot for i in moves(p, "circuit")]
-    assert slots == ["horizontal_push", "vertical_pull", "core"]
+    assert slots == ["horizontal_push", "vertical_pull", "row", "core"]
 
 
 def test_runs_off_means_no_circuit_runs_and_no_finisher(lib):
@@ -177,9 +177,9 @@ def test_strength_lift_held_for_two_weeks_then_rotated(lib):
 
 
 def test_circuit_uses_at_most_two_stations_plus_treadmill(lib):
-    assert stations_ok(["FT2", "Smith"], "floor")
-    assert stations_ok(["FT2", "Smith"], "treadmill")
-    assert not stations_ok(["FT2", "Smith"], "PowerBlock")
+    assert stations_ok(["FT2", "bench"], "floor")
+    assert stations_ok(["FT2", "bench"], "treadmill")
+    assert not stations_ok(["FT2", "bench"], "PowerBlock")
     for focus in ("upper", "lower", "full", "core"):
         for seed in range(30):
             r = build_plan(PlanOptions(focus, 30), lib, History(), Z, ON, seed=seed)

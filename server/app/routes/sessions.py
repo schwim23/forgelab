@@ -145,10 +145,10 @@ def finish(session_id: uuid.UUID, body: FinishIn, db: Session = Depends(get_db))
         if ex.weighted:
             records = [(local_date(s.started_at),
                         tuple(SetRecord(log.reps, log.weight_lb, log.rir) for log in ex_logs))]
-            t = next_target(ex, records)
+            t = next_target(ex, records, lib.powerblock)
             nexts.append(NextWeight(exercise_id=ex_id, name=ex.name, weight_lb=t.weight_lb,
                                     reps_low=t.reps_low, reps_high=t.reps_high,
-                                    progressed=t.progressed))
+                                    progressed=t.progressed, at_max=t.at_max))
     db.commit()
     return FinishOut(session_id=s.id, new_bests=bests, next_weights=nexts)
 

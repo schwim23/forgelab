@@ -4,18 +4,21 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
+from functools import lru_cache
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import local_date, local_tz
-from .exercise_library import to_exercise
+from .exercise_library import load_powerblock, to_exercise
 from .models import Exercise as ExerciseRow
 from .models import (
     ExercisePref, OutsideSession, PlanRow, RunSegment, SessionRow, SetLog, Setting,
 )
 from .planner.builder import plan_moves
-from .planner.types import DayRecord, History, Library, PaceZones, Plan, SetRecord
+from .planner.types import (
+    DayRecord, History, Library, PaceZones, Plan, PowerBlockLimits, SetRecord,
+)
 
 HISTORY_DAYS = 63  # nine weeks covers the 7-day and 2-week rules with room to spare
 PROGRESSION_DAYS = 365
@@ -38,7 +41,7 @@ def load_library(db: Session) -> Library:
             "id": r.id, "name": r.name, "slot": r.slot, "station": r.station,
             "equipment": r.equipment, "unilateral": r.unilateral, "rep_range": r.rep_range,
             "load_increment_lb": r.load_increment_lb, "cues": r.cues, "measure": r.measure,
-            "tags": r.tags, "active": r.active,
+            "tags": r.tags, "active": r.active, "pattern": r.pattern, "compound": r.compound,
         })
         for r in rows
     }
@@ -47,7 +50,14 @@ def load_library(db: Session) -> Library:
         exercises=exercises,
         favorites=frozenset(p.exercise_id for p in prefs if p.state == "favorite"),
         banned=frozenset(p.exercise_id for p in prefs if p.state == "banned"),
+        powerblock=powerblock_limits(),
     )
+
+
+@lru_cache
+def powerblock_limits() -> PowerBlockLimits:
+    """From the `powerblock:` block of exercises.yaml, read once per process."""
+    return load_powerblock()
 
 
 def load_zones(db: Session) -> PaceZones:

@@ -1187,6 +1187,12 @@
           "progressed": {
             "type": "boolean",
             "title": "Progressed"
+          },
+          "at_max": {
+            "type": "boolean",
+            "title": "At Max",
+            "description": "PowerBlock move at the dumbbells' max: add reps, not weight",
+            "default": false
           }
         },
         "type": "object",
@@ -1545,6 +1551,30 @@
           "minutes"
         ],
         "title": "PlanRequest"
+      },
+      "PowerBlockOut": {
+        "properties": {
+          "max_lb": {
+            "type": "number",
+            "title": "Max Lb",
+            "description": "Heaviest weight per dumbbell; suggestions never go above it"
+          },
+          "steps_lb": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Steps Lb",
+            "description": "Weights the dumbbells can make, per dumbbell"
+          }
+        },
+        "type": "object",
+        "required": [
+          "max_lb",
+          "steps_lb"
+        ],
+        "title": "PowerBlockOut",
+        "description": "Read only; set in shared/exercises.yaml under `powerblock:`."
       },
       "RecommendationOut": {
         "properties": {
@@ -1916,7 +1946,10 @@
             },
             "type": "array",
             "title": "Equipment",
-            "description": "Stations used by active moves (read only)"
+            "description": "Equipment used by active moves (read only)"
+          },
+          "powerblock": {
+            "$ref": "#/components/schemas/PowerBlockOut"
           },
           "favorites": {
             "items": {
@@ -1940,6 +1973,7 @@
           "rest_weekday",
           "units",
           "equipment",
+          "powerblock",
           "favorites",
           "banned"
         ],

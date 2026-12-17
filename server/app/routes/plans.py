@@ -86,7 +86,7 @@ def swap(plan_id: uuid.UUID, body: SwapRequest, db: Session = Depends(get_db)) -
     for ex in options:
         s = move_step(ex, rng, step.sets or 1)
         if s.type == "lift":
-            t = next_target(ex, history.sets.get(ex.id, ()))
+            t = next_target(ex, history.sets.get(ex.id, ()), lib.powerblock)
             s.weight_lb, s.reps_low, s.reps_high = t.weight_lb, t.reps_low, t.reps_high
         steps.append(s)
     return SwapOut(item_id=body.item_id, options=steps)

@@ -122,7 +122,27 @@ def violations(plan: Plan, opts: PlanOptions, lib: Library, hist: History, on: d
         for s in part.steps:
             ex = lib.get(s.exercise_id)
             if s.type == "lift" and ex and part.kind in ("strength", "circuit"):
-                expected = next_target(ex, hist.sets.get(ex.id, ()))
+                expected = next_target(ex, hist.sets.get(ex.id, ()), lib.powerblock)
                 if s.weight_lb != expected.weight_lb:
                     out.append(f"{ex.id}: weight {s.weight_lb}, progression says {expected.weight_lb}")
+                # PowerBlock: a weight the dumbbells can make, never above the max
+                if ex.uses_powerblock and s.weight_lb is not None and (
+                        s.weight_lb not in lib.powerblock.steps_lb
+                        or s.weight_lb > lib.powerblock.max_lb):
+                    out.append(f"{ex.id}: {s.weight_lb} lb is not a PowerBlock step <= max")
+
+    # strength block: main lifts are compound moves
+    for part in plan.parts:
+        if part.kind == "strength":
+            for s in part.steps:
+                ex = lib.get(s.exercise_id)
+                if s.type == "lift" and ex and ex.slot != "core" and not ex.compound:
+                    out.append(f"isolation move {ex.id} used as a main lift")
+
+    # upper and full body always pull: a row or a vertical pull somewhere in the session
+    if opts.focus in ("upper", "full"):
+        pulls = {lib.get(s.exercise_id).slot for p in plan.parts for s in p.steps
+                 if s.type == "lift" and lib.get(s.exercise_id)}
+        if not pulls & {"row", "vertical_pull"}:
+            out.append(f"{opts.focus} plan with no pulling move")
     return out

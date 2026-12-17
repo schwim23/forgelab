@@ -23,13 +23,21 @@ class Health(BaseModel):
 # --------------------------------------------------------------------------- settings
 
 
+class PowerBlockOut(BaseModel):
+    """Read only; set in shared/exercises.yaml under `powerblock:`."""
+
+    max_lb: float = Field(description="Heaviest weight per dumbbell; suggestions never go above it")
+    steps_lb: list[float] = Field(description="Weights the dumbbells can make, per dumbbell")
+
+
 class SettingsOut(BaseModel):
     pace_zones: dict[str, list[float]] = Field(
         description="Treadmill speeds in mph per zone: walk, easy, moderate, hard, sprint -> [low, high]")
     max_hr: int | None
     rest_weekday: int | None = Field(description="0 = Monday ... 6 = Sunday")
     units: str
-    equipment: list[str] = Field(description="Stations used by active moves (read only)")
+    equipment: list[str] = Field(description="Equipment used by active moves (read only)")
+    powerblock: PowerBlockOut
     favorites: list[str]
     banned: list[str]
 
@@ -200,6 +208,7 @@ class NextWeight(BaseModel):
     reps_low: int
     reps_high: int
     progressed: bool
+    at_max: bool = Field(False, description="PowerBlock move at the dumbbells' max: add reps, not weight")
 
 
 class FinishOut(BaseModel):

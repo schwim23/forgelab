@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..models import Exercise, ExercisePref
 from ..planner.types import ZONES
-from ..schemas import SettingsOut, SettingsUpdate
-from ..services import get_settings_row
+from ..schemas import PowerBlockOut, SettingsOut, SettingsUpdate
+from ..services import get_settings_row, powerblock_limits
 
 router = APIRouter(tags=["settings"])
 
@@ -14,12 +14,14 @@ router = APIRouter(tags=["settings"])
 def _out(db: Session) -> SettingsOut:
     row = get_settings_row(db)
     prefs = db.scalars(select(ExercisePref).order_by(ExercisePref.exercise_id)).all()
-    stations = sorted({s for s in db.scalars(select(Exercise.station).where(Exercise.active))}
-                      | {"treadmill"})
+    equipment = sorted({e for row in db.scalars(select(Exercise.equipment).where(Exercise.active))
+                        for e in row} | {"treadmill"})
+    limits = powerblock_limits()
     return SettingsOut(
         pace_zones={z: row.pace_zones[z] for z in ZONES if z in row.pace_zones},
         max_hr=row.max_hr, rest_weekday=row.rest_weekday, units=row.units,
-        equipment=stations,
+        equipment=equipment,
+        powerblock=PowerBlockOut(max_lb=limits.max_lb, steps_lb=list(limits.usable)),
         favorites=[p.exercise_id for p in prefs if p.state == "favorite"],
         banned=[p.exercise_id for p in prefs if p.state == "banned"],
     )

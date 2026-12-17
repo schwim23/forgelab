@@ -46,8 +46,10 @@ def eligible(lib: Library, slot: str, exclude: set[str], skip: frozenset[str]) -
 def choose(
     candidates: list[Exercise], rng: random.Random, history: History, on: date,
     favorites: frozenset[str], prefer_station: str | None = None,
+    avoid_patterns: set[str] | frozenset[str] = frozenset(),
 ) -> Exercise | None:
-    """Fresh moves first; if none, the least recently used. Favorites get a nudge."""
+    """Fresh moves first; if none, the least recently used. Within that group, a pattern not
+    already in the session (same muscles, a different move); then favorites get a nudge."""
     if not candidates:
         return None
     fresh = [c for c in candidates if is_fresh(history, on, c.id)]
@@ -56,6 +58,9 @@ def choose(
     else:
         oldest = min(last_used(history, on, c.id) for c in candidates)
         group = [c for c in candidates if last_used(history, on, c.id) == oldest]
+    if avoid_patterns:
+        varied = [c for c in group if c.pattern not in avoid_patterns]
+        group = varied or group
     if prefer_station:
         preferred = [c for c in group if c.station == prefer_station]
         group = preferred or group
@@ -87,7 +92,9 @@ def pick_strength(
     slot: str, lib: Library, history: History, on: date, rng: random.Random,
     exclude: set[str], skip: frozenset[str],
 ) -> Exercise | None:
-    candidates = eligible(lib, slot, exclude, skip)
+    everything = eligible(lib, slot, exclude, skip)
+    # Main lifts are compound moves; isolation moves (flies, curls ...) only if nothing else.
+    candidates = [c for c in everything if c.compound] or everything
     if not candidates:
         return None
     streak = strength_streak(history, on, slot, lib)
@@ -104,19 +111,20 @@ def pick_strength(
 def pick_circuit(
     slot: str, lib: Library, history: History, on: date, rng: random.Random,
     exclude: set[str], skip: frozenset[str], stations: list[str],
+    patterns: set[str] | frozenset[str] = frozenset(),
 ) -> Exercise | None:
     candidates = eligible(lib, slot, exclude, skip)
     fitting = [c for c in candidates if stations_ok(stations, c.station)]
-    return choose(fitting or candidates, rng, history, on, lib.favorites)
+    return choose(fitting or candidates, rng, history, on, lib.favorites, avoid_patterns=patterns)
 
 
 def pick_pair(
     lib: Library, history: History, on: date, rng: random.Random,
-    exclude: set[str], skip: frozenset[str],
+    exclude: set[str], skip: frozenset[str], patterns: set[str] | frozenset[str] = frozenset(),
 ) -> Exercise | None:
     """Core move done during a strength rest: rotates like a circuit move, floor preferred."""
     return choose(eligible(lib, "core", exclude, skip), rng, history, on, lib.favorites,
-                  prefer_station="floor")
+                  prefer_station="floor", avoid_patterns=patterns)
 
 
 def pick_simple(
@@ -136,6 +144,9 @@ def swap_candidates(
 ) -> list[Exercise]:
     """Other moves from the same slot, fresh first, fitting the circuit's stations."""
     candidates = eligible(lib, ex.slot, in_plan | {ex.id}, skip)
+    if circuit_stations is None and ex.compound:
+        # a strength-block lift swaps for another compound move
+        candidates = [c for c in candidates if c.compound] or candidates
     if circuit_stations is not None:
         fitting = [c for c in candidates if stations_ok(circuit_stations, c.station)]
         candidates = fitting or candidates

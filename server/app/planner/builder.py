@@ -58,6 +58,9 @@ SHORT_CIRCUIT_SLOTS = {
     "full": ["squat", "horizontal_push", "core"],
     "core": ["core", "core", "core", "carry"],
 }
+# Patterns every session of a focus must reach: a slot not already in the strength block or
+# circuit is added to the circuit just before core, so Upper and Full body always row.
+MUST_COVER = {"upper": ["row"], "full": ["row"]}
 RUN_DEFAULT_MI = {"upper": 0.5, "lower": 0.25, "full": 0.25, "core": 0.5}
 CIRCUIT_ZONE = {"upper": "moderate", "lower": "moderate", "full": "moderate", "core": "easy"}
 LOWER_BODY_SLOTS = frozenset({"squat", "hinge", "single_leg", "glute"})
@@ -465,23 +468,31 @@ def build_plan(opts: PlanOptions, lib: Library, history: History, zones: PaceZon
                 in_plan.add(ex.id)
 
     # 2. circuit moves (fresh within 7 days, two stations plus the treadmill)
-    circuit_slots = (CIRCUIT_SLOTS if mains else SHORT_CIRCUIT_SLOTS)[opts.focus]
+    circuit_slots = list((CIRCUIT_SLOTS if mains else SHORT_CIRCUIT_SLOTS)[opts.focus])
+    covered = {m.slot for m in mains} | set(circuit_slots)
+    for slot in MUST_COVER.get(opts.focus, []):
+        if slot not in covered:
+            at = circuit_slots.index("core") if "core" in circuit_slots else len(circuit_slots)
+            circuit_slots.insert(at, slot)
+    patterns = {m.pattern for m in mains}
     circuit_moves: list[Exercise] = []
     stations: list[str] = []
     for slot in circuit_slots:
-        ex = slots.pick_circuit(slot, lib, history, on, rng, in_plan, opts.skip, stations)
+        ex = slots.pick_circuit(slot, lib, history, on, rng, in_plan, opts.skip, stations, patterns)
         if ex:
             circuit_moves.append(ex)
             in_plan.add(ex.id)
             stations.append(ex.station)
+            patterns.add(ex.pattern)
 
     # 3. core moves paired with each main lift, done during the rest
     pairs: list[Exercise | None] = []
     for _ in mains:
-        ex = slots.pick_pair(lib, history, on, rng, in_plan, opts.skip)
+        ex = slots.pick_pair(lib, history, on, rng, in_plan, opts.skip, patterns)
         pairs.append(ex)
         if ex:
             in_plan.add(ex.id)
+            patterns.add(ex.pattern)
 
     parts: list[Part] = [_warmup(opts.focus, budget["warmup"], lib, zones, rng, opts.skip)]
     if mains:
@@ -506,7 +517,7 @@ def build_plan(opts: PlanOptions, lib: Library, history: History, zones: PaceZon
             if not ex:
                 continue
             if step.type == "lift":
-                target = next_target(ex, history.sets.get(ex.id, ()))
+                target = next_target(ex, history.sets.get(ex.id, ()), lib.powerblock)
                 step.weight_lb = target.weight_lb
                 step.reps_low, step.reps_high = target.reps_low, target.reps_high
             others = None

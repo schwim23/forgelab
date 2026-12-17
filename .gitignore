@@ -13,3 +13,4 @@ xcuserdata/
 DerivedData/
 *.xcuserstate
 Config/Secrets.xcconfig
+server/.env.bak*

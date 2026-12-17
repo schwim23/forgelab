@@ -30,6 +30,8 @@ class Exercise(Base):
     measure: Mapped[str] = mapped_column(String(16), default="reps")  # reps | seconds | steps
     tags: Mapped[list] = mapped_column(JSONB, default=list)  # warm-up and stretch focus tags
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    pattern: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    compound: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
 
 
 class ExercisePref(Base):

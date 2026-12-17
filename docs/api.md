@@ -40,7 +40,9 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
   `distance_mi` is what that time covers at the target speed. Speeds start at the low end of
   the zone in Settings.
 - **Weights.** `weight_lb` is the double-progression suggestion; `null` means no history yet
-  or a bodyweight move. The phone logs what you actually did.
+  or a bodyweight move. The phone logs what you actually did. PowerBlock weights are per
+  dumbbell, snapped to a weight the handles make and capped at `settings.powerblock.max_lb`;
+  `at_max` on a next weight means add reps, not weight.
 - **Events.** `POST /sessions/{id}/events` takes batches; every event has a `client_id` and a
   repeated `client_id` is ignored, so retrying a batch is always safe.
 - **Offline start.** `POST /sessions` accepts a client-made `id`; posting it again returns the

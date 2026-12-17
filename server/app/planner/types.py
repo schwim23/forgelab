@@ -25,7 +25,12 @@ SLOTS: tuple[str, ...] = (
     "horizontal_push", "vertical_pull", "row", "vertical_push", "accessory",
     "squat", "hinge", "single_leg", "glute", "core", "carry", "warmup", "stretch",
 )
-STATIONS: tuple[str, ...] = ("treadmill", "FT2", "Smith", "PowerBlock", "bench", "floor")
+STATIONS: tuple[str, ...] = ("treadmill", "FT2", "PowerBlock", "bench", "floor")
+# The home gym: what a move can touch (exercises.yaml "equipment").
+EQUIPMENT: tuple[str, ...] = (
+    "PowerBlock", "FT2 cable", "FT2 Smith bar", "FT2 lat bar", "flat bench", "adjustable bench",
+    "treadmill",
+)
 # Stations that do not count toward "at most two stations plus the treadmill" in a circuit:
 # the treadmill is allowed explicitly, and floor moves happen wherever you are standing.
 FREE_STATIONS = frozenset({"treadmill", "floor"})
@@ -86,10 +91,31 @@ class Exercise:
     measure: str = "reps"  # reps | seconds | steps
     tags: tuple[str, ...] = ()
     active: bool = True
+    pattern: str = ""
+    compound: bool = True
 
     @property
     def weighted(self) -> bool:
         return self.load_increment_lb > 0
+
+    @property
+    def uses_powerblock(self) -> bool:
+        return "PowerBlock" in self.equipment
+
+
+@dataclass(frozen=True)
+class PowerBlockLimits:
+    """Weights the dumbbells can make (per hand) and the heaviest one."""
+
+    max_lb: float = 70.0
+    steps_lb: tuple[float, ...] = (
+        5, 7.5, 10, 12.5, 15, 17.5, 20, 22.5, 25, 27.5, 30, 32.5, 35, 37.5, 40, 42.5, 45, 47.5,
+        50, 55, 57.5, 60, 65, 67.5, 70,
+    )
+
+    @property
+    def usable(self) -> tuple[float, ...]:
+        return tuple(sorted(w for w in self.steps_lb if w <= self.max_lb))
 
 
 @dataclass(frozen=True)
@@ -97,6 +123,7 @@ class Library:
     exercises: dict[str, Exercise]
     favorites: frozenset[str] = frozenset()
     banned: frozenset[str] = frozenset()
+    powerblock: PowerBlockLimits = PowerBlockLimits()
 
     def get(self, exercise_id: str | None) -> Exercise | None:
         return self.exercises.get(exercise_id) if exercise_id else None

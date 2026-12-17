@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app.config import today
 from app.models import DeviceToken, Exercise, SetLog
+from tests.helpers import library
 
 
 # --------------------------------------------------------------------------- auth, health
@@ -53,7 +54,8 @@ def test_settings_defaults_and_update(client, auth):
     s = client.get("/settings", headers=auth).json()
     assert s["pace_zones"]["moderate"] == [7.2, 7.6]
     assert s["rest_weekday"] == 6 and s["units"] == "imperial"
-    assert {"FT2", "Smith", "PowerBlock", "treadmill"} <= set(s["equipment"])
+    assert {"FT2 cable", "FT2 Smith bar", "PowerBlock", "treadmill"} <= set(s["equipment"])
+    assert s["powerblock"]["max_lb"] == 70 and s["powerblock"]["steps_lb"][-1] == 70
     r = client.put("/settings", headers=auth, json={
         "max_hr": 182, "pace_zones": {"moderate": [7.3, 7.7]},
         "favorites": ["goblet_squat"], "banned": ["walking_lunge"]})
@@ -112,11 +114,14 @@ def test_plan_validation(client, auth):
 
 
 def test_banned_moves_stay_out_of_plans(client, auth):
-    pushes = ["smith_bench_press", "powerblock_bench_press", "powerblock_incline_press",
-              "smith_incline_press", "feet_up_push_up"]
+    # ban every horizontal push but one: the circuit's push slot must use it
+    pushes = [e.id for e in library().exercises.values()
+              if e.slot == "horizontal_push" and e.id != "ft2_cable_chest_press"]
     client.put("/settings", headers=auth, json={"banned": pushes})
     plan = client.post("/plans", headers=auth, json={"focus": "upper", "minutes": 30}).json()["plan"]
     assert plan["parts"][1]["steps"][0]["exercise_id"] == "ft2_cable_chest_press"
+    ids = {s["exercise_id"] for part in plan["parts"] for s in part["steps"] if s.get("exercise_id")}
+    assert not ids & set(pushes)
 
 
 def test_swap_returns_two_moves_from_the_same_slot(client, auth, db):
