@@ -2,7 +2,8 @@ import AVFoundation
 import Observation
 import Speech
 
-/// The voice coach for a running workout: listens through the AirPods (on-device SpeechAnalyzer),
+/// The voice coach for a running workout: listens through the AirPods, or the phone's own mic when
+/// there are none (on-device SpeechAnalyzer; see VoiceGate for how it keeps out the TV and itself),
 /// turns what you say into commands (VoiceGrammar, CommandRunner), and says the cues (Cue) with a
 /// short tone first. Runs only while a workout runs; keeps going with the phone locked (background audio).
 @MainActor @Observable
@@ -15,6 +16,22 @@ final class VoiceCoach {
     private(set) var heard: String?
     private(set) var said: String?
     private(set) var input: String?
+    /// AirPods (or another headset), or the phone's own mic on its stand.
+    private(set) var route: VoiceRoute = .phone
+    /// Held down: the mic button on the Workout screen, for "Hold the mic to talk".
+    private(set) var holding = false
+    var mode: ListenMode { ListenMode.current }
+
+    /// What the Workout screen shows about the mic: which one, and how to talk to it.
+    var routeLine: String {
+        switch route {
+        case .headset(let name): "\(name) mic"
+        case .phone: "iPhone mic, \(mode.hint)"
+        }
+    }
+
+    /// Whether the Workout screen shows the hold-to-talk button.
+    var showsHoldButton: Bool { on && route.isPhone && mode == .hold }
 
     private let listener = VoiceListener()
     private let speaker = Speaker()
@@ -22,9 +39,63 @@ final class VoiceCoach {
     private var tracker = CueTracker()
     private weak var controller: WorkoutController?
     private var timer: Timer?
+    private var gate = VoiceGate()
+    private var speaking = false
+    private var observers: [NSObjectProtocol] = []
 
     init() {
-        speaker.onSpeaking = { [weak self] speaking in self?.listener.muted = speaking }
+        speaker.onSpeaking = { [weak self] speaking in
+            guard let self else { return }
+            self.speaking = speaking
+            if !speaking { self.gate.finishedSpeaking(route: self.route, at: Date()) }
+            self.updateMute()
+        }
+    }
+
+    /// The mic button held down or let go, for "Hold the mic to talk".
+    func hold(_ down: Bool) {
+        guard down != holding else { return }
+        holding = down
+        if !down { gate.releasedAt = Date() }
+        updateMute()
+    }
+
+    private func updateMute() {
+        listener.muted = gate.muted(speaking: speaking, holding: holding, route: route, mode: mode, at: Date())
+    }
+
+    private func readRoute() {
+        let ports = AVAudioSession.sharedInstance().currentRoute.inputs.map { (type: $0.portType.rawValue, name: $0.portName) }
+        route = VoiceRoute.from(inputPorts: ports)
+        input = AudioRoute.input
+        updateMute()
+    }
+
+    /// AirPods in or out mid-workout: the mic changes, so listening starts again on the new one.
+    private func watchRoute() {
+        let center = NotificationCenter.default
+        observers = [
+            center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.readRoute() }
+            },
+            center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.restartListening() }
+            },
+        ]
+    }
+
+    private var restarting = false
+
+    private func restartListening() {
+        // The engine stops itself when the mic changes; a change it rode out needs nothing.
+        guard on, !restarting, !listener.running else { return }
+        restarting = true
+        Task {
+            await listener.stop()
+            await listener.start()
+            readRoute()
+            restarting = false
+        }
     }
 
     func toggle(_ controller: WorkoutController) async {
@@ -47,7 +118,9 @@ final class VoiceCoach {
         listener.onFinal = { [weak self] text in self?.heard(text) }
         listener.onStatus = { [weak self] text in self?.status = text }
         await listener.start()
-        input = AudioRoute.input
+        gate = VoiceGate()
+        readRoute()
+        watchRoute()
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -58,6 +131,9 @@ final class VoiceCoach {
     func stop() async {
         timer?.invalidate()
         timer = nil
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+        holding = false
         await listener.stop()
         speaker.stop()
         AudioRoute.deactivate()
@@ -73,12 +149,22 @@ final class VoiceCoach {
             return
         }
         for line in tracker.cues(w, at: Date()) { say(line) }
+        updateMute()
     }
 
     private func heard(_ text: String) {
         guard let controller else { return }
+        let words: String
+        switch gate.judge(text, route: route, mode: mode, at: Date()) {
+        case .ignored: return  // the TV, someone else, or no "coach" in front
+        case .armed:
+            heard = text
+            speaker.chime()
+            return
+        case .command(let rest): words = rest
+        }
         heard = text
-        let command = VoiceGrammar.parse(text)
+        let command = VoiceGrammar.parse(words)
         if let reply = runner.run(command, on: controller) { say(reply) }
         tick()
     }
@@ -143,6 +229,12 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         synth.speak(u)
     }
 
+    /// Just the tone: "I'm listening", after "Coach" on its own.
+    func chime() {
+        tone?.currentTime = 0
+        tone?.play()
+    }
+
     func stop() {
         synth.stopSpeaking(at: .immediate)
         onSpeaking(false)
@@ -194,6 +286,7 @@ final class VoiceListener {
     private var feed: AsyncStream<AnalyzerInput>.Continuation?
     private var results: Task<Void, Never>?
     private var listening = false
+    var running: Bool { engine.isRunning }
 
     func start() async {
         guard !listening else { return }
@@ -258,8 +351,18 @@ final class VoiceListener {
     nonisolated private static func tap(_ box: MuteBox, _ converter: AVAudioConverter, _ format: AVAudioFormat,
                                         _ feed: AsyncStream<AnalyzerInput>.Continuation) -> AVAudioNodeTapBlock {
         { buffer, _ in
-            guard !box.muted, let out = convert(buffer, with: converter, to: format) else { return }
+            guard let out = convert(buffer, with: converter, to: format) else { return }
+            if box.muted { silence(out) }  // silence, not nothing, so the line in progress still ends
             feed.yield(AnalyzerInput(buffer: out))
+        }
+    }
+
+    nonisolated private static func silence(_ buffer: AVAudioPCMBuffer) {
+        let frames = Int(buffer.frameLength)
+        for ch in 0..<Int(buffer.format.channelCount) {
+            if let f = buffer.floatChannelData?[ch] { f.update(repeating: 0, count: frames) }
+            if let i = buffer.int16ChannelData?[ch] { i.update(repeating: 0, count: frames) }
+            if let i = buffer.int32ChannelData?[ch] { i.update(repeating: 0, count: frames) }
         }
     }
 

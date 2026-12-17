@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("speakerListen") private var listenMode: ListenMode = .wakeWord
     @State private var token = ""
     @State private var result: String?
     @State private var checking = false
@@ -67,6 +68,15 @@ struct SettingsView: View {
                     Text("Travel profiles")
                 } footer: {
                     Text("Home is built in. Tap a profile to edit its checklist; swipe to delete it.")
+                }
+                Section {
+                    Picker("Without AirPods", selection: $listenMode) {
+                        ForEach(ListenMode.allCases) { Text($0.title).tag($0) }
+                    }
+                } header: {
+                    Text("Voice")
+                } footer: {
+                    Text("With the phone's own mic, the coach also hears the TV and the treadmill. “Coach, ten at fifty” keeps it to what you say to it; “Coach” on its own, then the command, works too.")
                 }
                 Section {
                     Text("Forge Lab \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")

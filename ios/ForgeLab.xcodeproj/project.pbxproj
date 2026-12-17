@@ -46,6 +46,7 @@
 		9A73DEC358B17FCAA8F3726F /* VoiceGrammar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AE4230121046B4D65C1E2FF /* VoiceGrammar.swift */; };
 		9CE4134F33AB9561E9DC2938 /* Voice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 612059A9D7EA374EE7F477CC /* Voice.swift */; };
 		9DEB9B1EB650CC4C181624A2 /* Client.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FA556B6638BB17C8D51EE0E /* Client.swift */; };
+		A1E72E8D38C3EB8DA87BE28F /* VoiceGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA834CF25AC38F94972CE4E4 /* VoiceGate.swift */; };
 		A2C61677E67991EADE4E3211 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6876AF64938ABA30E54BA654 /* TodayView.swift */; };
 		A353C33575988D7ABBCD524F /* Travel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12C7A89EA02D3BCB39669BF9 /* Travel.swift */; };
 		A4668E65C4679276E6C73E87 /* OpenAPIRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = 2EF3189C128AA302D9BC5568 /* OpenAPIRuntime */; };
@@ -65,6 +66,7 @@
 		D7D0F4AAE55E342B62373E9E /* WorkoutLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 604030931B502E0E40F00398 /* WorkoutLiveActivity.swift */; };
 		D8FC58A2951079672AF3919C /* Types+Operations.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8671BC9EBFB8138D4F169A8 /* Types+Operations.swift */; };
 		DD9DADF7ED339AAB9EE7E9DC /* upper30.json in Resources */ = {isa = PBXBuildFile; fileRef = 1E9E4D7281DF964DBE389928 /* upper30.json */; };
+		DDF1386A16FBD98CD7BD396D /* VoiceGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47A99F357D3B09AD7D3A29F0 /* VoiceGateTests.swift */; };
 		DEB2ECB7E39DB5A5909D3AD3 /* ForgeLabApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63F82667CF6BEEB417D4944A /* ForgeLabApp.swift */; };
 		E938AC10BE827652175C67F8 /* CoachView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D87FE00F45A1588824D5BD05 /* CoachView.swift */; };
 		EC9E65347F09753257092CA6 /* phrases.csv in Resources */ = {isa = PBXBuildFile; fileRef = 439F0F8D3DD75E65919F1132 /* phrases.csv */; };
@@ -146,6 +148,7 @@
 		343717781EC6D33B70050A99 /* VoiceGrammarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceGrammarTests.swift; sourceTree = "<group>"; };
 		3F8F4AA7E35FA2BFE675167C /* ForgeLabWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ForgeLabWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		439F0F8D3DD75E65919F1132 /* phrases.csv */ = {isa = PBXFileReference; path = phrases.csv; sourceTree = "<group>"; };
+		47A99F357D3B09AD7D3A29F0 /* VoiceGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceGateTests.swift; sourceTree = "<group>"; };
 		47F2C8A6AD6A6493DC623BC3 /* ForgeLabUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ForgeLabUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		48ED46C0D09B0A70FE67F122 /* SyncQueueTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncQueueTests.swift; sourceTree = "<group>"; };
 		4E35C5A6E466DFF4CF54D371 /* LiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivity.swift; sourceTree = "<group>"; };
@@ -189,11 +192,12 @@
 		D59E19629E8DD8FB4E8A92A4 /* ForgeLabWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ForgeLabWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D5C9E747B59E90B6FB923D6C /* HeartZones.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartZones.swift; sourceTree = "<group>"; };
 		D87FE00F45A1588824D5BD05 /* CoachView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachView.swift; sourceTree = "<group>"; };
+		DA834CF25AC38F94972CE4E4 /* VoiceGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceGate.swift; sourceTree = "<group>"; };
 		EE2CD1058328937EA430FB66 /* Types+Components+Responses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Types+Components+Responses.swift"; sourceTree = "<group>"; };
 		EF71CAD580B5CD0DDCDF1390 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
 		EFB480019D9604EB1583E2B6 /* Types+Components+Schemas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Types+Components+Schemas.swift"; sourceTree = "<group>"; };
 		F4E95F47EA4B38FD1970A397 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		"TEMP_5DF4D30F-4150-4268-8DFA-139FF8182B4D" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		"TEMP_D7E25143-FD1E-47EC-89DC-1D15A14F3E38" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -251,6 +255,7 @@
 			children = (
 				EF71CAD580B5CD0DDCDF1390 /* Card.swift */,
 				892FBEF0A0FBCB0C3DD159FB /* Coach.swift */,
+				DA834CF25AC38F94972CE4E4 /* VoiceGate.swift */,
 				1AE4230121046B4D65C1E2FF /* VoiceGrammar.swift */,
 				58C397FA9ADFCBE26FF74312 /* Workout.swift */,
 				6F8AF63F204DBA29E638CC4B /* WorkoutCommands.swift */,
@@ -322,6 +327,7 @@
 				48ED46C0D09B0A70FE67F122 /* SyncQueueTests.swift */,
 				8A13F731FAF1EC46533B9602 /* TravelCoachTests.swift */,
 				8329B65E0425AE429F41EDE6 /* VoiceCoachTests.swift */,
+				47A99F357D3B09AD7D3A29F0 /* VoiceGateTests.swift */,
 				343717781EC6D33B70050A99 /* VoiceGrammarTests.swift */,
 				8E94169431D8196B452FA565 /* Fixtures */,
 			);
@@ -383,10 +389,10 @@
 			path = ForgeLabUITests;
 			sourceTree = "<group>";
 		};
-		"TEMP_CC276345-7D70-4E43-9997-5C4A5FDAE8E5" /* ios */ = {
+		"TEMP_BAFC958B-0FCB-4BDC-B5EE-799E2516DD74" /* ios */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_5DF4D30F-4150-4268-8DFA-139FF8182B4D" /* Signing.xcconfig */,
+				"TEMP_D7E25143-FD1E-47EC-89DC-1D15A14F3E38" /* Signing.xcconfig */,
 			);
 			path = ios;
 			sourceTree = "<group>";
@@ -617,6 +623,7 @@
 				01DC9AA318C397954997300E /* SyncQueueTests.swift in Sources */,
 				0827FDCD7DDCE7169C428268 /* TravelCoachTests.swift in Sources */,
 				6A51247EE4B55940DDF9D8B2 /* VoiceCoachTests.swift in Sources */,
+				DDF1386A16FBD98CD7BD396D /* VoiceGateTests.swift in Sources */,
 				34BF8FFB6A394DB5848D64EA /* VoiceGrammarTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -653,6 +660,7 @@
 				D8FC58A2951079672AF3919C /* Types+Operations.swift in Sources */,
 				F4434EFE440B4599F2CFC182 /* Types.swift in Sources */,
 				9CE4134F33AB9561E9DC2938 /* Voice.swift in Sources */,
+				A1E72E8D38C3EB8DA87BE28F /* VoiceGate.swift in Sources */,
 				9A73DEC358B17FCAA8F3726F /* VoiceGrammar.swift in Sources */,
 				A611F0F94036DCB943DEE875 /* WatchLink.swift in Sources */,
 				6BEFF8FA79AD9E90055D302E /* WatchMessages.swift in Sources */,
@@ -692,7 +700,7 @@
 /* Begin XCBuildConfiguration section */
 		091B17FE944D6C207F59375F /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_5DF4D30F-4150-4268-8DFA-139FF8182B4D" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_D7E25143-FD1E-47EC-89DC-1D15A14F3E38" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -858,7 +866,7 @@
 		};
 		9EEE620F59943FDE2E6DE3DA /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_5DF4D30F-4150-4268-8DFA-139FF8182B4D" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_D7E25143-FD1E-47EC-89DC-1D15A14F3E38" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

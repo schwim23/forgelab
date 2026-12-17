@@ -22,6 +22,7 @@ struct WorkoutView: View {
                     Spacer(minLength: 8)
                     center(w, card, now)
                     Spacer(minLength: 8)
+                    if app.voice.showsHoldButton { HoldToTalk(voice: app.voice) }
                     controls(card)
                     strip(w, now)
                 }
@@ -73,6 +74,8 @@ struct WorkoutView: View {
         let v = app.voice
         if v.on {
             VStack(spacing: 2) {
+                Label(v.routeLine, systemImage: v.route.isPhone ? "iphone.radiowaves.left.and.right" : "airpods")
+                    .font(.footnote).foregroundStyle(Color.ash)
                 if let heard = v.heard { Text("“\(heard)”").font(.callout) }
                 Text(v.said ?? v.status).font(.callout).foregroundStyle(Color.ash)
             }
@@ -230,4 +233,21 @@ struct Ring: View {
 
 extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
+}
+
+/// "Hold the mic to talk", for the phone's own mic: listens only while pressed.
+private struct HoldToTalk: View {
+    let voice: VoiceCoach
+
+    var body: some View {
+        Label(voice.holding ? "Listening…" : "Hold to talk", systemImage: voice.holding ? "mic.fill" : "mic")
+            .font(.title3.bold())
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(voice.holding ? Color.ember : Color.ash.opacity(0.25), in: .rect(cornerRadius: 14))
+            .foregroundStyle(voice.holding ? Color.coal : .white)
+            .padding(.bottom, 10)
+            .onLongPressGesture(minimumDuration: 0, maximumDistance: 60, perform: {}, onPressingChanged: { voice.hold($0) })
+            .accessibilityLabel("Hold to talk")
+            .accessibilityAddTraits(.isButton)
+    }
 }

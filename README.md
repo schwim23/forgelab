@@ -217,6 +217,13 @@ open ForgeLab.xcodeproj      # scheme ForgeLab, your iPhone, Run
   and changes nothing. The Workout screen shows what it heard.
 - `ios/ForgeLabTests/Fixtures/phrases.csv` is the grammar's test table (phrase, command). Add your own
   recordings there: what the screen showed it heard, and the command you meant.
+- **Without AirPods** it uses the phone's own mic and speaker, and the Workout screen says which mic
+  it's on. That mic also hears the TV and the treadmill, so by default a command needs "Coach" first
+  ("Coach, ten at fifty", or "Coach", then the command within 8 seconds). Settings > Voice > Without
+  AirPods can instead show a **Hold to talk** button, or listen to everything. Either way the mic is
+  shut while the coach talks and for a moment after, so it doesn't hear itself, and listening
+  restarts on the new mic when AirPods connect or disconnect mid-workout
+  (`ForgeLab/Engine/VoiceGate.swift`). The buttons always work too.
 - The Lock Screen and Dynamic Island show the move and the countdown (a Live Activity).
 
 ### Apple Watch (M4)
