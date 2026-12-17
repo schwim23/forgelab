@@ -25,6 +25,7 @@
 		7430D6CA269BA4DFCD7F7873 /* WorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CC097D6621E762ECFEA2AF1 /* WorkoutView.swift */; };
 		878FC91AAFE4CFD2C279F704 /* EngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 204984B6A8E17F49723FDDAC /* EngineTests.swift */; };
 		8ABBD59959B1B0C3F9520D03 /* SyncQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65A1B96B72B1B63CAD889C1F /* SyncQueue.swift */; };
+		9634A6B23879962FEEFB53BA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F4E95F47EA4B38FD1970A397 /* Assets.xcassets */; };
 		98CEFDEA33894EE58CD366A6 /* Types+Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 671A90182F598966A7A49078 /* Types+Components.swift */; };
 		9DEB9B1EB650CC4C181624A2 /* Client.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FA556B6638BB17C8D51EE0E /* Client.swift */; };
 		A2C61677E67991EADE4E3211 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6876AF64938ABA30E54BA654 /* TodayView.swift */; };
@@ -97,7 +98,8 @@
 		EE2CD1058328937EA430FB66 /* Types+Components+Responses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Types+Components+Responses.swift"; sourceTree = "<group>"; };
 		EF71CAD580B5CD0DDCDF1390 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
 		EFB480019D9604EB1583E2B6 /* Types+Components+Schemas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Types+Components+Schemas.swift"; sourceTree = "<group>"; };
-		"TEMP_13B985C5-2AE4-422C-9D4B-BCF47925A488" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		F4E95F47EA4B38FD1970A397 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		"TEMP_C6093B49-A7B9-40D1-AE86-584F8F00D49B" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -152,6 +154,7 @@
 		2283DE5FC7DA564375E5E49B /* ForgeLab */ = {
 			isa = PBXGroup;
 			children = (
+				F4E95F47EA4B38FD1970A397 /* Assets.xcassets */,
 				9F4DA2EDECBE522CAAE91EDF /* App */,
 				5375F7DC1C7BE6AC775259C3 /* Data */,
 				19CCC26BDFD99CF730F5D588 /* Engine */,
@@ -235,10 +238,10 @@
 			path = ForgeLabUITests;
 			sourceTree = "<group>";
 		};
-		"TEMP_1A3EFFFB-A1BA-422D-9F08-49485461AE76" /* ios */ = {
+		"TEMP_46010EA5-6BB3-4864-91E2-9758037AE569" /* ios */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_13B985C5-2AE4-422C-9D4B-BCF47925A488" /* Signing.xcconfig */,
+				"TEMP_C6093B49-A7B9-40D1-AE86-584F8F00D49B" /* Signing.xcconfig */,
 			);
 			path = ios;
 			sourceTree = "<group>";
@@ -251,6 +254,7 @@
 			buildConfigurationList = 2CCDEE73CAF3BDCF1233C834 /* Build configuration list for PBXNativeTarget "ForgeLab" */;
 			buildPhases = (
 				DB10B2C08012BA972F8279A2 /* Sources */,
+				2B2D7B5C0C79198BC9EC7725 /* Resources */,
 				9391B6F0C25FFCA994EFC395 /* Frameworks */,
 			);
 			buildRules = (
@@ -350,6 +354,14 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		2B2D7B5C0C79198BC9EC7725 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9634A6B23879962FEEFB53BA /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		91BBDAC7EE0B71F305B6B801 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -431,7 +443,7 @@
 /* Begin XCBuildConfiguration section */
 		091B17FE944D6C207F59375F /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_13B985C5-2AE4-422C-9D4B-BCF47925A488" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_C6093B49-A7B9-40D1-AE86-584F8F00D49B" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -566,7 +578,7 @@
 		};
 		9EEE620F59943FDE2E6DE3DA /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_13B985C5-2AE4-422C-9D4B-BCF47925A488" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_C6093B49-A7B9-40D1-AE86-584F8F00D49B" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

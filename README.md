@@ -10,6 +10,7 @@ docs/      PLAN.md, DESIGN.md, api.md (generated)
 shared/    exercises.yaml (the exercise library), openapi.json (generated)
 server/    FastAPI api, planner, Postgres 17, nightly backup (Docker Compose)
 ios/       iPhone app (M2: buttons), the M0 spike app in ios/Spikes
+assets/    logo/: the Kettle Ember logo, app icon sources and colours
 ```
 
 ## Server (Prometheus)

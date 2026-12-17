@@ -26,6 +26,7 @@ targets:
       - package: OpenAPIURLSession
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.schwim23.forgelab.app
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       TARGETED_DEVICE_FAMILY: "1"
     info:
       path: ForgeLab/App/Info.plist
