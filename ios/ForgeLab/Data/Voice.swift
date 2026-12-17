@@ -146,8 +146,10 @@ final class VoiceCoach {
             lines.partial(text, at: Date())
         }
         await listener.start()
+        guard on else { return }  // turned off while it was starting
         gate = VoiceGate()
         readRoute()
+        observers.forEach(NotificationCenter.default.removeObserver)
         watchRoute()
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
@@ -335,18 +337,23 @@ final class VoiceListener {
     private var listening = false
     var running: Bool { engine.isRunning }
 
+    /// Bumped by every start and stop: a start still waiting (permission, the speech model) when a
+    /// stop or another start comes along gives up, instead of attaching to the mic afterwards.
+    private var generation = 0
+
     func start() async {
-        guard !listening else { return }
+        await stop()  // never two taps on the mic: iOS ends the app if a second one is installed
+        generation += 1
+        let mine = generation
+        var current: Bool { mine == generation }
+
         onStatus("Asking for the microphone…")
         guard await AVAudioApplication.requestRecordPermission() else {
             return onStatus("No microphone access: allow it in Settings > Forge Lab")
         }
         // Not needed by every iOS version for on-device transcription; asked once so it can't be what's missing.
-        if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
-            _ = await withCheckedContinuation { (done: CheckedContinuation<SFSpeechRecognizerAuthorizationStatus, Never>) in
-                SFSpeechRecognizer.requestAuthorization { done.resume(returning: $0) }
-            }
-        }
+        if SFSpeechRecognizer.authorizationStatus() == .notDetermined { _ = await Self.askForSpeech() }
+        guard current else { return }
         onStatus("Getting the speech model ready…")
         guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "en-US")) else {
             return onStatus("This iPhone has no on-device English transcriber")
@@ -361,6 +368,7 @@ final class VoiceListener {
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
             return onStatus("No audio format for the transcriber")
         }
+        guard current else { return }
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         let (stream, feed) = AsyncStream.makeStream(of: AnalyzerInput.self)
         self.analyzer = analyzer
@@ -374,32 +382,54 @@ final class VoiceListener {
                 }
             } catch { self?.onStatus("Listening stopped: \(error.localizedDescription)") }
         }
-        do { try await analyzer.start(inputSequence: stream) } catch { return onStatus("Analyzer: \(error.localizedDescription)") }
+        do { try await analyzer.start(inputSequence: stream) } catch {
+            await stop()
+            return onStatus("Analyzer: \(error.localizedDescription)")
+        }
+        guard current else { return }
 
         let mic = engine.inputNode.outputFormat(forBus: 0)
         voiceLog.notice("mic format: \(mic.description, privacy: .public) -> \(format.description, privacy: .public)")
-        guard mic.sampleRate > 0, mic.channelCount > 0 else { return onStatus("The mic isn't available (another app may be using it)") }
-        guard let converter = AVAudioConverter(from: mic, to: format) else { return onStatus("Can't convert the mic's audio") }
+        guard mic.sampleRate > 0, mic.channelCount > 0 else {
+            await stop()
+            return onStatus("The mic isn't available (another app may be using it)")
+        }
         let box = MuteBox(listener: self)
         self.box = box
-        engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: mic,
-                                    block: Self.tap(box, converter, format, feed))
+        // No format given: the tap takes the mic's format as it is right now, and the converter follows
+        // whatever format the buffers arrive in, so a route change can't leave the two mismatched.
+        engine.inputNode.removeTap(onBus: 0)
+        engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: nil, block: Self.tap(box, format, feed))
         do {
             engine.prepare()
             try engine.start()
-        } catch { return onStatus("Mic: \(error.localizedDescription)") }
+        } catch {
+            await stop()
+            return onStatus("Mic: \(error.localizedDescription)")
+        }
         listening = true
         onStatus("Listening")
     }
 
+    /// Takes everything down, whatever state a start got to. Safe to call any time, any number of times.
     func stop() async {
-        guard listening else { return }
+        generation += 1
         engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        if engine.isRunning { engine.stop() }
         feed?.finish()
-        try? await analyzer?.finalizeAndFinishThroughEndOfInput()
+        let analyzer = analyzer
+        (self.analyzer, feed, listening, box) = (nil, nil, false, nil)
         results?.cancel()
-        (analyzer, feed, results, listening, box) = (nil, nil, nil, false, nil)
+        results = nil
+        try? await analyzer?.finalizeAndFinishThroughEndOfInput()
+    }
+
+    /// Off the main actor: Speech calls the handler on a queue of its own, and a handler that
+    /// inherited the main actor would stop the app there.
+    nonisolated private static func askForSpeech() async -> SFSpeechRecognizerAuthorizationStatus {
+        await withCheckedContinuation { done in
+            SFSpeechRecognizer.requestAuthorization { done.resume(returning: $0) }
+        }
     }
 
     /// Lets the audio thread read `muted` without touching the main actor.
@@ -408,14 +438,17 @@ final class VoiceListener {
         init(listener: VoiceListener) { self.listener = listener }
         nonisolated var muted: Bool { listener?.muted ?? true }
         nonisolated(unsafe) var level: Float = 0
+        /// Rebuilt on the audio thread whenever the mic's format changes.
+        nonisolated(unsafe) var converter: AVAudioConverter?
     }
 
     /// Built outside the main actor: the mic calls it on the audio thread.
-    nonisolated private static func tap(_ box: MuteBox, _ converter: AVAudioConverter, _ format: AVAudioFormat,
+    nonisolated private static func tap(_ box: MuteBox, _ format: AVAudioFormat,
                                         _ feed: AsyncStream<AnalyzerInput>.Continuation) -> AVAudioNodeTapBlock {
         { buffer, _ in
             box.level = loudness(buffer)
-            guard let out = convert(buffer, with: converter, to: format) else { return }
+            if box.converter?.inputFormat != buffer.format { box.converter = AVAudioConverter(from: buffer.format, to: format) }
+            guard let converter = box.converter, let out = convert(buffer, with: converter, to: format) else { return }
             if box.muted { silence(out) }  // silence, not nothing, so the line in progress still ends
             feed.yield(AnalyzerInput(buffer: out))
         }

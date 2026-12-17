@@ -86,3 +86,14 @@ struct VoiceGateTests {
         #expect(ListenMode.current == .hold)
     }
 }
+
+@Suite("Listener start and stop")
+@MainActor
+struct ListenerLifecycleTests {
+    @Test func stopIsSafeAnyTimeAndRepeatedly() async {
+        let listener = VoiceListener()
+        await listener.stop()  // never started
+        await listener.stop()
+        #expect(!listener.running)
+    }
+}
