@@ -7,7 +7,7 @@ import Speech
 /// short tone first. Runs only while a workout runs; keeps going with the phone locked (background audio).
 @MainActor @Observable
 final class VoiceCoach {
-    static var enabledByDefault: Bool { UserDefaults.standard.object(forKey: "voiceEnabled") as? Bool ?? true }
+    static var enabledByDefault: Bool { UserDefaults.standard.flag("voiceEnabled") }
 
     private(set) var on = false
     private(set) var status = "Voice off"
@@ -279,4 +279,9 @@ final class VoiceListener {
         }
         return error == nil && out.frameLength > 0 ? out : nil
     }
+}
+
+extension UserDefaults {
+    /// A switch that's on unless set off. `bool(forKey:)` also reads a launch argument's "NO" string.
+    func flag(_ key: String) -> Bool { object(forKey: key) == nil ? true : bool(forKey: key) }
 }

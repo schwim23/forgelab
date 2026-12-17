@@ -20,6 +20,20 @@ extension Color {
     }
 }
 
+extension Color {
+    /// A heart-rate zone's colour (1 to 5).
+    static func heartZone(_ zone: Int?) -> Color {
+        switch zone {
+        case 1: Color(white: 0.7)
+        case 2: .green
+        case 3: .yellow
+        case 4: .orange
+        case 5: .red
+        default: .white
+        }
+    }
+}
+
 /// The big button at the bottom of a screen.
 struct Primary: ButtonStyle {
     var color: Color = .ember

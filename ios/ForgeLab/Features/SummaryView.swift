@@ -27,7 +27,11 @@ struct SummaryView: View {
                         }
                     }
                 }
-                Text("Heart rate, zones and calories come with the Watch app.").font(.footnote).foregroundStyle(Color.ash)
+                if let hr = controller.hr {
+                    HeartSummary(hr: hr)
+                } else {
+                    Text("No heart rate: start the workout with the Watch on to see it here.").font(.footnote).foregroundStyle(Color.ash)
+                }
 
                 if controller.summarySaved {
                     saved
@@ -161,5 +165,42 @@ struct TravelLabel: View {
     let name: String
     var body: some View {
         Label("Travel: \(name)", systemImage: "suitcase.fill").foregroundStyle(Color.ember)
+    }
+}
+
+/// Average and max heart rate, calories, and minutes in each zone, from the Watch.
+struct HeartSummary: View {
+    let hr: Schemas.HrIn
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 24) {
+                if let avg = hr.avgHr { item("Avg heart rate", "\(avg)") }
+                if let max = hr.maxHr { item("Max", "\(max)") }
+                if let kcal = hr.kcalActive { item("Active kcal", "\(Int(kcal.rounded()))") }
+            }
+            if let zones = hr.zoneSeconds, zones.count == 5, zones.contains(where: { $0 > 0 }) {
+                HStack(alignment: .bottom, spacing: 8) {
+                    ForEach(0..<5, id: \.self) { i in
+                        VStack(spacing: 4) {
+                            Text("\(Int((Double(zones[i]) / 60).rounded()))m").font(.caption.monospacedDigit())
+                            RoundedRectangle(cornerRadius: 4).fill(Color.heartZone(i + 1))
+                                .frame(height: max(4, 60 * CGFloat(zones[i]) / CGFloat(max(1, zones.max() ?? 1))))
+                            Text("Z\(i + 1)").font(.caption2).foregroundStyle(Color.ash)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Zone \(i + 1): \(Int((Double(zones[i]) / 60).rounded())) minutes")
+                    }
+                }
+            }
+        }
+    }
+
+    private func item(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading) {
+            Text(label).font(.subheadline).foregroundStyle(Color.ash)
+            Text(value).font(.title.bold()).monospacedDigit()
+        }
     }
 }

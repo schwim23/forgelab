@@ -29,6 +29,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Forge Lab shows the heart rate and calories from your Watch during a workout.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Forge Lab saves each session to Apple Health as one Functional Strength Training workout.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Forge Lab listens through your AirPods for commands like "ten at fifty" during a workout, on this iPhone.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

@@ -2,7 +2,7 @@
 name: ForgeLab
 options:
   bundleIdPrefix: com.schwim23.forgelab
-  deploymentTarget: { iOS: "26.0" }
+  deploymentTarget: { iOS: "26.0", watchOS: "26.0" }
   createIntermediateGroups: true
 configFiles:
   Debug: Signing.xcconfig
@@ -23,12 +23,18 @@ targets:
     sources: [ForgeLab, Shared]
     dependencies:
       - target: ForgeLabWidgets
+      - target: ForgeLabWatch
       - package: OpenAPIRuntime
       - package: OpenAPIURLSession
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.schwim23.forgelab.app
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       TARGETED_DEVICE_FAMILY: "1"
+    entitlements:
+      path: ForgeLab/App/ForgeLab.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
     info:
       path: ForgeLab/App/Info.plist
       properties:
@@ -43,8 +49,36 @@ targets:
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }  # a server on this Mac, for testing
         NSSupportsLiveActivities: true
         UIBackgroundModes: [audio]
+        NSHealthShareUsageDescription: Forge Lab shows the heart rate and calories from your Watch during a workout.
+        NSHealthUpdateUsageDescription: Forge Lab saves each session to Apple Health as one Functional Strength Training workout.
         NSMicrophoneUsageDescription: Forge Lab listens through your AirPods for commands like "ten at fifty" during a workout, on this iPhone.
         NSSpeechRecognitionUsageDescription: Forge Lab turns what you say during a workout into text on this iPhone; nothing is sent anywhere.
+  ForgeLabWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - ForgeLabWatch
+      - Shared/WatchMessages.swift
+      - Shared/HeartZones.swift
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.schwim23.forgelab.app.watchkitapp
+      ASSETCATALOG_COMPILER_APPICON_NAME: ""
+    info:
+      path: ForgeLabWatch/Info.plist
+      properties:
+        CFBundleDisplayName: Forge Lab
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.schwim23.forgelab.app
+        WKBackgroundModes: [workout-processing]
+        NSHealthShareUsageDescription: Forge Lab reads your heart rate and calories during a workout to show them on your iPhone.
+        NSHealthUpdateUsageDescription: Forge Lab saves each session to Apple Health as one Functional Strength Training workout.
+    entitlements:
+      path: ForgeLabWatch/ForgeLabWatch.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
   ForgeLabWidgets:
     type: app-extension
     platform: iOS

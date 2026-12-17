@@ -15,7 +15,7 @@ final class TapThroughTests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchEnvironment["FORGE_SERVER"] = server
-        app.launchArguments += ["-voiceEnabled", "NO"]  // taps only: no microphone prompt
+        app.launchArguments += ["-voiceEnabled", "NO", "-watchEnabled", "NO"]  // taps only: no microphone or Health prompt
         app.launch()
 
         // Settings: the token, once.

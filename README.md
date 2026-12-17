@@ -219,6 +219,22 @@ open ForgeLab.xcodeproj      # scheme ForgeLab, your iPhone, Run
   recordings there: what the screen showed it heard, and the command you meant.
 - The Lock Screen and Dynamic Island show the move and the countdown (a Live Activity).
 
+### Apple Watch (M4)
+
+- Starting a workout on the phone opens Forge Lab on the Watch, which runs a Functional Strength
+  Training workout and mirrors it to the phone: heart rate and calories every few seconds, on the
+  Workout screen and the Lock Screen. The Watch shows heart rate, zone, the timer and a **Done set**
+  button, and taps your wrist 5 seconds before each rest ends. Ending the workout on the phone ends it
+  on the Watch, which saves one workout to Apple Health.
+- Zones are shares of the max heart rate in Settings (`max_hr`); with none set, there are no zone
+  minutes. The summary shows average and max heart rate, calories and minutes per zone, and they go
+  to Prometheus with the finish.
+- **First run on your devices:** open `ios/ForgeLab.xcodeproj` in Xcode and run the ForgeLab scheme on
+  your iPhone once. Xcode, signed in with your Apple ID, registers the Watch app's ID and the HealthKit
+  capability; `xcodebuild` alone can't. Then allow Health access on the phone and on the Watch.
+- `-voiceEnabled NO` and `-watchEnabled NO` as launch arguments turn voice and the Watch off (the
+  tap-through UI test uses both).
+
 ### How a workout runs
 
 - Build asks Prometheus for a plan; Start runs it **on the phone**: the plan is flattened into

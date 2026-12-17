@@ -13,6 +13,8 @@ final class WorkoutController: VoiceTarget {
     var weight: Double?
     /// Set once you've saved the summary.
     var summarySaved = false
+    /// The Watch's heart-rate summary, taken when the workout ends.
+    private(set) var hr: Schemas.HrIn?
     private weak var app: AppModel?
     private var timer: Timer?
     private var shownCard: Int = -1
@@ -60,8 +62,15 @@ final class WorkoutController: VoiceTarget {
         return cut
     }
 
-    /// Heart rate from the Watch, when it's running (M4).
+    /// Heart rate from the Watch, when it's running.
     var heartRate: Int? { app?.heartRate.map { Int($0.rounded()) } }
+    var heartZone: Int? { app?.watch.log.currentZone }
+
+    /// A heart-rate update from the Watch.
+    func pulse() {
+        now = Date()
+        showOnLockScreen()
+    }
 
     func next() { apply { $0.next(at: Date()) } }
     func skip() { apply { $0.skip(at: Date()) } }
@@ -76,12 +85,14 @@ final class WorkoutController: VoiceTarget {
     func end() {
         apply { $0.end(at: Date()) }
         detach()
+        hr = app?.watch.finish(at: workout.finishedAt ?? Date())
+        save()
     }
 
     /// Effort, energy and sore spots from the summary. Queued, then sent if Prometheus answers.
     func finish(effort: Int?, energy: Int?, sore: [String]) async {
         guard let app, !summarySaved else { return }
-        let body = Schemas.FinishIn(endedAt: workout.finishedAt ?? Date(), effortRpe: effort, energy: energy, sore: sore)
+        let body = Schemas.FinishIn(endedAt: workout.finishedAt ?? Date(), effortRpe: effort, energy: energy, sore: sore, hr: hr)
         app.queue.finish(session: sessionId, body)
         summarySaved = true
         save()
@@ -103,7 +114,15 @@ final class WorkoutController: VoiceTarget {
     /// Keeps the Live Activity in step; at the end, takes it down.
     private func showOnLockScreen() {
         guard let app else { return }
-        if workout.isFinished { app.liveActivity.end(workout) } else { app.liveActivity.update(workout) }
+        if workout.isFinished {
+            app.liveActivity.end(workout)
+            app.watch.restEnds(nil)
+            return
+        }
+        app.liveActivity.update(workout, heartRate: heartRate, heartZone: heartZone.map(String.init))
+        // The Watch taps your wrist 5 seconds before a running rest ends.
+        let resting = workout.current?.kind == .rest && !workout.isPaused
+        app.watch.restEnds(resting ? workout.remaining(at: now).map { now.addingTimeInterval($0) } : nil)
     }
 
     private func apply(_ body: (inout Workout) -> [WorkoutEvent]) {
@@ -141,18 +160,20 @@ final class WorkoutController: VoiceTarget {
     private struct Saved: Codable {
         var workout: Workout
         var summarySaved: Bool
+        var hr: Schemas.HrIn?
     }
 
     func save() {
         let url = Self.file
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder.api.encode(Saved(workout: workout, summarySaved: summarySaved)).write(to: url, options: .atomic)
+        try? JSONEncoder.api.encode(Saved(workout: workout, summarySaved: summarySaved, hr: hr)).write(to: url, options: .atomic)
     }
 
     static func restore(app: AppModel) -> WorkoutController? {
         guard let data = try? Data(contentsOf: file), let saved = try? JSONDecoder.api.decode(Saved.self, from: data) else { return nil }
         let controller = WorkoutController(app: app, workout: saved.workout)
         controller.summarySaved = saved.summarySaved
+        controller.hr = saved.hr
         return controller
     }
 

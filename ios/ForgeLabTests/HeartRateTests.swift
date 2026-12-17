@@ -1,0 +1,98 @@
+import Foundation
+import Testing
+@testable import ForgeLab
+
+private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+private func at(_ seconds: Double) -> Date { t0.addingTimeInterval(seconds) }
+
+@Suite struct HeartRate {
+    @Test func zonesAreSharesOfMaxHeartRate() {
+        let z = HeartZones(maxHR: 190)
+        #expect(z.zone(90) == nil)     // under 50 %
+        #expect(z.zone(95) == 1)       // 50 %
+        #expect(z.zone(120) == 2)
+        #expect(z.zone(140) == 3)
+        #expect(z.zone(160) == 4)
+        #expect(z.zone(175) == 5)
+        #expect(HeartZones(maxHR: 0).zone(150) == nil)
+    }
+
+    @Test func eachReadingCountsUntilTheNext() {
+        var log = HeartLog(zones: HeartZones(maxHR: 200))
+        log.add(bpm: 110, kcal: 1, at: at(0))    // zone 1 (55 %)
+        log.add(bpm: 150, kcal: 5, at: at(10))   // zone 3 (75 %)
+        log.add(bpm: 150, kcal: 9, at: at(20))
+        log.close(at: at(25))
+        #expect(log.zoneSeconds == [10, 0, 15, 0, 0])
+        #expect(log.average == 134.0)  // (110 × 10 s + 150 × 15 s) / 25 s
+        #expect(log.max == 150)
+        #expect(log.kcal == 9)
+        #expect(log.current == 150 && log.currentZone == 3)
+    }
+
+    @Test func aGapInReadingsIsntTimeInAZone() {
+        var log = HeartLog(zones: HeartZones(maxHR: 200))
+        log.add(bpm: 150, kcal: nil, at: at(0))
+        log.add(bpm: 150, kcal: nil, at: at(300))  // the Watch was out of reach for five minutes
+        log.close(at: at(300))
+        #expect(log.zoneSeconds[2] == HeartLog.longestGap)
+    }
+
+    @Test func theSummaryGoesToTheServerShape() throws {
+        var log = HeartLog(zones: HeartZones(maxHR: 200))
+        log.add(bpm: 150.4, kcal: 100, at: at(0))
+        log.add(bpm: 150.4, kcal: 120.5, at: at(30))
+        log.close(at: at(60))
+        let s = try #require(log.summary)
+        #expect(s.avg == 150 && s.max == 150 && s.kcal == 120.5)
+        #expect(s.zoneSeconds == [0, 0, 60, 0, 0])
+        // Without a max heart rate there are no zones to send.
+        var plain = HeartLog(zones: nil)
+        plain.add(bpm: 130, kcal: nil, at: at(0))
+        #expect(plain.summary?.zoneSeconds == nil)
+        #expect(HeartLog(zones: nil).summary == nil)
+    }
+
+    @Test func noReadingsNoHeartRate() {
+        var log = HeartLog(zones: nil)
+        log.add(bpm: nil, kcal: nil, at: at(0))
+        log.add(bpm: 0, kcal: nil, at: at(1))
+        #expect(log.current == nil && log.average == nil && log.max == nil)
+    }
+
+    @Test func theLogSurvivesSaving() throws {
+        var log = HeartLog(zones: HeartZones(maxHR: 180))
+        log.add(bpm: 140, kcal: 50, at: at(0))
+        log.add(bpm: 150, kcal: 60, at: at(5))
+        let again = try JSONDecoder().decode(HeartLog.self, from: JSONEncoder().encode(log))
+        #expect(again == log)
+    }
+
+    @Test func messagesBetweenPhoneAndWatchRoundTrip() {
+        let messages: [WatchMessage] = [.pulse(bpm: 141, kcal: 88.5, at: t0), .pulse(bpm: nil, kcal: 3, at: t0),
+                                        .restEnds(at(90)), .restEnds(nil), .doneSet, .end, .zones(maxHR: 188)]
+        for m in messages { #expect(WatchMessage.from(m.data) == m) }
+        #expect(WatchMessage.from(Data("stop".utf8)) == nil)  // the spike's old message is ignored
+    }
+
+    @Test func theFinishSendsTheHeartRateSummary() throws {
+        let body = Schemas.FinishIn(endedAt: t0, effortRpe: 7, energy: 4, sore: [],
+                                    hr: .init(avgHr: 142, maxHr: 171, kcalActive: 310, zoneSeconds: [60, 300, 900, 600, 120]))
+        let json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder.api.encode(body)) as? [String: Any])
+        let hr = try #require(json["hr"] as? [String: Any])
+        #expect(hr["avg_hr"] as? Int == 142)
+        #expect(hr["zone_seconds"] as? [Int] == [60, 300, 900, 600, 120])
+    }
+}
+
+@Suite struct Switches {
+    @Test func aSwitchIsOnUnlessSetOffEvenFromALaunchArgument() throws {
+        let d = try #require(UserDefaults(suiteName: "SwitchTests"))
+        d.removePersistentDomain(forName: "SwitchTests")
+        #expect(d.flag("watchEnabled"))
+        d.set("NO", forKey: "watchEnabled")  // how "-watchEnabled NO" arrives
+        #expect(!d.flag("watchEnabled"))
+        d.set(true, forKey: "watchEnabled")
+        #expect(d.flag("watchEnabled"))
+    }
+}

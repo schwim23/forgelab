@@ -190,7 +190,8 @@ struct WorkoutView: View {
                 Label("\(miles(w.runMiles)) mi", systemImage: "figure.run")
             }
             Spacer()
-            Label("–", systemImage: "heart.fill").foregroundStyle(Color.ash)  // heart rate comes with the Watch (M4)
+            Label(controller.heartRate.map(String.init) ?? "–", systemImage: "heart.fill")
+                .foregroundStyle(controller.heartRate == nil ? Color.ash : Color.heartZone(controller.heartZone))
         }
         .font(.headline).monospacedDigit()
         .padding(.top, 12)

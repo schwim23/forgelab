@@ -36,8 +36,12 @@ final class AppModel {
     let liveActivity = LiveActivityController()
     /// Listening and speaking during a workout.
     let voice = VoiceCoach()
-    /// Live heart rate in beats a minute, from the Watch's mirrored workout (M4); nil without one.
-    var heartRate: Double?
+    /// The Watch workout: heart rate, calories, the wrist tap before rest ends, the save to Health.
+    let watch = WatchLink()
+    /// Live heart rate in beats a minute, from the Watch; nil without one.
+    var heartRate: Double? { watch.log.current }
+    /// Pace zones, max heart rate, equipment: GET /settings, kept for when Prometheus can't be reached.
+    var settings: Schemas.SettingsOut?
     /// The Workout screen is up. Hiding it leaves the workout running; only finishing it ends it.
     var showWorkout = false
     var tab = Tab.today
@@ -57,11 +61,15 @@ final class AppModel {
         profiles = load("profiles") ?? []
         travelSessions = load("travelSessions") ?? [:]
         reviews = load("reviews")
+        settings = load("settings")
         request.profile = ProfilePick.resolve(.load(), available: profiles.map(\.id), now: Date())
         queue = SyncQueue(context: context) { [weak self] in
             guard let self, let client = self.client else { return nil }
             return APIUploader(client: client)
         }
+        watch.listen()
+        watch.onPulse = { [weak self] in self?.workout?.pulse() }
+        watch.onDoneSet = { [weak self] in self?.workout?.done(reps: nil, weight: nil) }
         if let saved = WorkoutController.restore(app: self) {
             (workout, showWorkout) = (saved, true)
             if !saved.workout.isFinished { startVoice() }
@@ -261,6 +269,15 @@ final class AppModel {
         save("reviews", reviews)
     }
 
+    func loadSettings() async throws {
+        switch try await authed().getSettingsSettingsGet() {
+        case .ok(let ok):
+            settings = try ok.body.json
+            save("settings", settings)
+        case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+        }
+    }
+
     func logOutside(_ kind: Schemas.OutsideKind, minutes: Int?) async throws {
         let body = Schemas.OutsideIn(date: Date().day, kind: kind, minutes: minutes)
         switch try await authed().logOutsideOutsidePost(body: .json(body)) {
@@ -287,6 +304,13 @@ final class AppModel {
         workout?.save()
         showWorkout = true
         startVoice()
+        // The Watch workout, unless switched off (`-watchEnabled NO`, for the tap-through UI test).
+        if UserDefaults.standard.flag("watchEnabled") {
+            Task {
+                try? await loadSettings()
+                await watch.start(maxHR: settings?.maxHr.map(Double.init))
+            }
+        }
         Task { await queue.flush() }
     }
 
