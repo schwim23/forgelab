@@ -37,7 +37,8 @@ else:
     command.upgrade(Config(os.path.join(os.path.dirname(__file__), "..", "..", "alembic.ini")), "head")
 
     TABLES = ("set_logs", "run_segments", "hr_summaries", "sessions", "plans", "exercise_prefs",
-              "outside_sessions", "device_tokens", "settings", "exercises")
+              "outside_sessions", "device_tokens", "settings", "exercises", "body_weights",
+              "coach_reviews")
 
     @pytest.fixture(autouse=True)
     def clean_db():

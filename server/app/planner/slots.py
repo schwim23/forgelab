@@ -47,9 +47,11 @@ def choose(
     candidates: list[Exercise], rng: random.Random, history: History, on: date,
     favorites: frozenset[str], prefer_station: str | None = None,
     avoid_patterns: set[str] | frozenset[str] = frozenset(),
+    prefer: frozenset[str] = frozenset(),
 ) -> Exercise | None:
     """Fresh moves first; if none, the least recently used. Within that group, a pattern not
-    already in the session (same muscles, a different move); then favorites get a nudge."""
+    already in the session (same muscles, a different move); then a move the AI coach asked
+    for, if any is still in the group; then favorites get a nudge."""
     if not candidates:
         return None
     fresh = [c for c in candidates if is_fresh(history, on, c.id)]
@@ -61,6 +63,9 @@ def choose(
     if avoid_patterns:
         varied = [c for c in group if c.pattern not in avoid_patterns]
         group = varied or group
+    asked = [c for c in group if c.id in prefer]
+    if asked:
+        return rng.choice(asked)
     if prefer_station:
         preferred = [c for c in group if c.station == prefer_station]
         group = preferred or group
@@ -105,7 +110,7 @@ def pick_strength(
             return held
         others = [c for c in candidates if c.id != held_id]
         candidates = others or candidates
-    return choose(candidates, rng, history, on, lib.favorites)
+    return choose(candidates, rng, history, on, lib.favorites, prefer=lib.prefer)
 
 
 def pick_circuit(
@@ -115,7 +120,8 @@ def pick_circuit(
 ) -> Exercise | None:
     candidates = eligible(lib, slot, exclude, skip)
     fitting = [c for c in candidates if stations_ok(stations, c.station)]
-    return choose(fitting or candidates, rng, history, on, lib.favorites, avoid_patterns=patterns)
+    return choose(fitting or candidates, rng, history, on, lib.favorites, avoid_patterns=patterns,
+                  prefer=lib.prefer)
 
 
 def pick_pair(
@@ -124,7 +130,7 @@ def pick_pair(
 ) -> Exercise | None:
     """Core move done during a strength rest: rotates like a circuit move, floor preferred."""
     return choose(eligible(lib, "core", exclude, skip), rng, history, on, lib.favorites,
-                  prefer_station="floor", avoid_patterns=patterns)
+                  prefer_station="floor", avoid_patterns=patterns, prefer=lib.prefer)
 
 
 def pick_simple(

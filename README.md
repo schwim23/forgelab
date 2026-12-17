@@ -112,6 +112,21 @@ docker compose exec -T db pg_restore -U forgelab -d forgelab --clean --if-exists
 
 Only `.env.example` is committed; `.env` and `backups/` are ignored by git.
 
+### AI coach (optional)
+
+Off by default. To turn it on, set in `server/.env`:
+
+```
+COACH_ENABLED=true
+COACH_MODEL=claude-opus-5-5   # any Claude model id; e.g. claude-haiku-5-5 for a cheaper coach
+ANTHROPIC_API_KEY=...
+```
+
+then `make up`. `GET /coach/status` says whether it's on and why not. With it off, or when a
+call fails, `POST /coach/day` and the reviews use the plain rules; each plan's `built_by`
+and the API log say which path built it. See "The AI coach on the server" in
+docs/DESIGN.md for what the coach may change and what the rules keep.
+
 ### How the planner decides
 
 All rules are pure functions in `server/app/planner/` with no database access:

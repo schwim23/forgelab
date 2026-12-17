@@ -228,9 +228,9 @@ def test_progression_feeds_the_next_plan(client, auth):
     assert same["weight_lb"] > 60
 
 
-def test_recap_is_a_501_stub(client, auth):
+def test_recap_needs_a_finished_session(client, auth):
     _, sess = _start(client, auth)
-    assert client.post(f"/sessions/{sess['id']}/recap", headers=auth).status_code == 501
+    assert client.post(f"/sessions/{sess['id']}/recap", headers=auth).status_code == 409
 
 
 # --------------------------------------------------------------------------- outside, recommendation

@@ -1,3 +1,4 @@
+import logging
 import random
 import uuid
 from datetime import date as Date
@@ -11,10 +12,11 @@ from ..models import PlanRow
 from ..planner import PlanError, PlanOptions, build_plan, recommend, swap_options_for
 from ..planner.builder import find_step, move_step
 from ..planner.progression import next_target
-from ..planner.types import Plan
+from ..planner.types import Library, Plan
 from ..schemas import PlanOut, PlanRequest, RecommendationOut, SwapOut, SwapRequest
 from ..services import get_settings_row, load_history, load_library, load_zones
 
+log = logging.getLogger("forgelab.plans")
 router = APIRouter(tags=["plans"])
 
 
@@ -30,32 +32,50 @@ def recommendation(on: Date | None = Query(None, alias="date"),
 def _plan_out(row: PlanRow, warnings: list[str] | None = None) -> PlanOut:
     return PlanOut(id=row.id, plan_date=row.plan_date, seed=row.seed, created_at=row.created_at,
                    warnings=warnings if warnings is not None else row.options.get("warnings", []),
+                   built_by=row.built_by, coach=row.coach,
                    plan=Plan.model_validate(row.plan_json))
 
 
-@router.post("/plans", response_model=PlanOut, status_code=201,
-             summary="Build a full session plan")
-def create_plan(body: PlanRequest, db: Session = Depends(get_db)) -> PlanOut:
+def save_plan(db: Session, body: PlanRequest, lib: Library | None = None,
+              built_by: str = "rules", coach: dict | None = None) -> PlanOut:
+    """Build with the planner rules and store it. The coach comes through here too, with its
+    picks in `lib.prefer`, so every plan obeys the same rules whoever asked for it."""
     on = body.date or today()
-    lib = load_library(db)
+    lib = lib or load_library(db)
     unknown = sorted(set(body.skip) - set(lib.exercises))
     if unknown:
         raise HTTPException(422, f"Unknown exercise ids in skip: {', '.join(unknown)}")
+    intensity, pre_warnings = body.intensity, []
+    easy_until = get_settings_row(db).easy_until
+    if easy_until and on <= easy_until and intensity == "standard":
+        intensity = "easier"
+        pre_warnings.append(f"Easier week until {easy_until:%a %b %-d} (a coach suggestion you accepted).")
     opts = PlanOptions(focus=body.focus, minutes=body.minutes, run=body.run,
-                       run_distance_mi=body.run_distance_mi, intensity=body.intensity,
+                       run_distance_mi=body.run_distance_mi, intensity=intensity,
                        skip=frozenset(body.skip))
     try:
         result = build_plan(opts, lib, load_history(db, on), load_zones(db), on, body.seed)
     except PlanError as exc:
         raise HTTPException(422, str(exc)) from exc
+    warnings = pre_warnings + result.warnings
     options = body.model_dump(mode="json", exclude={"date", "seed"})
-    options["warnings"] = result.warnings
+    options["intensity"] = intensity
+    options["warnings"] = warnings
     row = PlanRow(plan_date=on, focus=body.focus, minutes=body.minutes, options=options,
-                  plan_json=result.plan.model_dump(mode="json"), seed=result.seed)
+                  plan_json=result.plan.model_dump(mode="json"), seed=result.seed,
+                  built_by=built_by, coach=coach)
     db.add(row)
     db.commit()
     db.refresh(row)
-    return _plan_out(row, result.warnings)
+    log.info("plan %s built_by=%s focus=%s minutes=%s%s", row.id, built_by, body.focus, body.minutes,
+             f" fallback={coach.get('fallback_reason')}" if coach and coach.get("fallback_reason") else "")
+    return _plan_out(row, warnings)
+
+
+@router.post("/plans", response_model=PlanOut, status_code=201,
+             summary="Build a full session plan")
+def create_plan(body: PlanRequest, db: Session = Depends(get_db)) -> PlanOut:
+    return save_plan(db, body)
 
 
 @router.get("/plans/{plan_id}", response_model=PlanOut, summary="A plan built earlier")

@@ -124,6 +124,8 @@ class Library:
     favorites: frozenset[str] = frozenset()
     banned: frozenset[str] = frozenset()
     powerblock: PowerBlockLimits = PowerBlockLimits()
+    # moves the AI coach asked for: chosen when the rules would allow them anyway
+    prefer: frozenset[str] = frozenset()
 
     def get(self, exercise_id: str | None) -> Exercise | None:
         return self.exercises.get(exercise_id) if exercise_id else None

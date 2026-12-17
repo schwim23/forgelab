@@ -1,22 +1,27 @@
+import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from ..config import local_date
-from ..db import get_db
-from ..models import Exercise, HrSummary, PlanRow, RunSegment, SessionRow, SetLog
+from ..coach.client import Coach, get_coach, off_reason
+from ..coach.review import write_review
+from ..db import get_db, new_session
+from ..models import CoachReview, Exercise, HrSummary, PlanRow, RunSegment, SessionRow, SetLog
 from ..planner.progression import next_target
 from ..planner.types import SetRecord
 from ..schemas import (
     Best, EventsIn, EventsOut, FinishIn, FinishOut, NextWeight, RunEvent, SessionCreate,
-    SessionOut, SetEvent,
+    ReviewOut, SessionOut, SetEvent,
 )
 from ..services import load_library
+from .coach import review_out
 
+log = logging.getLogger("forgelab.sessions")
 router = APIRouter(tags=["sessions"])
 
 
@@ -102,7 +107,8 @@ def post_events(session_id: uuid.UUID, body: EventsIn, db: Session = Depends(get
 
 @router.post("/sessions/{session_id}/finish", response_model=FinishOut,
              summary="Heart-rate summary, effort, energy, sore spots; returns bests and next weights")
-def finish(session_id: uuid.UUID, body: FinishIn, db: Session = Depends(get_db)) -> FinishOut:
+def finish(session_id: uuid.UUID, body: FinishIn, tasks: BackgroundTasks,
+           db: Session = Depends(get_db), coach: Coach | None = Depends(get_coach)) -> FinishOut:
     s = _session(db, session_id, lock=True)
     s.status = "finished"
     s.ended_at = body.ended_at or s.ended_at or _now()
@@ -150,11 +156,35 @@ def finish(session_id: uuid.UUID, body: FinishIn, db: Session = Depends(get_db))
                                     reps_low=t.reps_low, reps_high=t.reps_high,
                                     progressed=t.progressed, at_max=t.at_max))
     db.commit()
+    tasks.add_task(write_session_review, s.id, coach)
     return FinishOut(session_id=s.id, new_bests=bests, next_weights=nexts)
 
 
-@router.post("/sessions/{session_id}/recap", status_code=501,
-             summary="Optional two-line recap through the Claude API (not built yet)")
-def recap(session_id: uuid.UUID, db: Session = Depends(get_db)) -> dict:
-    _session(db, session_id)
-    raise HTTPException(501, "Recap is not built yet; it arrives in M6 and stays off by default")
+def write_session_review(session_id: uuid.UUID, coach: Coach | None) -> None:
+    """After a workout: the session's progress review, whose headline is the recap. Runs after
+    the finish response is sent, in its own db session; a failure never touches the session."""
+    try:
+        with new_session() as db:
+            if db.scalar(select(CoachReview.id).where(CoachReview.session_id == session_id)):
+                return
+            s = db.get(SessionRow, session_id)
+            day = local_date(s.started_at)
+            write_review(db, "session", day - timedelta(days=27), day, coach, session_id,
+                         off_reason="" if coach else off_reason())
+    except Exception:  # noqa: BLE001 - a review must never break finishing a workout
+        log.exception("session review failed for %s", session_id)
+
+
+@router.post("/sessions/{session_id}/recap", response_model=ReviewOut,
+             summary="The session's progress review; its headline is the two-line recap")
+def recap(session_id: uuid.UUID, db: Session = Depends(get_db),
+          coach: Coach | None = Depends(get_coach)) -> ReviewOut:
+    s = _session(db, session_id)
+    if s.status != "finished":
+        raise HTTPException(409, "Finish the session first")
+    row = db.scalar(select(CoachReview).where(CoachReview.session_id == session_id))
+    if row is None:
+        day = local_date(s.started_at)
+        row = write_review(db, "session", day - timedelta(days=27), day, coach, session_id,
+                           off_reason="" if coach else off_reason())
+    return review_out(row)

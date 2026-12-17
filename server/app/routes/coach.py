@@ -1,0 +1,139 @@
+"""AI coach (M6): shaping the day, progress reviews and checked plan suggestions."""
+
+from __future__ import annotations
+
+import logging
+from datetime import date as Date
+from datetime import timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from ..coach.client import Coach, get_coach, off_reason
+from ..coach.review import apply_suggestion, write_review
+from ..coach.shape import DayInput, settle, shape_day
+from ..config import get_settings, today
+from ..db import get_db
+from ..models import BodyWeight, CoachReview, PlanRow
+from ..planner import recommend
+from ..schemas import (
+    BodyWeightIn, BodyWeightOut, CoachStatus, DayRequest, PlanOut, PlanRequest, ReviewOut,
+)
+from ..services import get_settings_row, load_history, load_library
+from .plans import save_plan
+
+log = logging.getLogger("forgelab.coach")
+router = APIRouter(tags=["coach"])
+
+
+def review_out(r: CoachReview) -> ReviewOut:
+    b = r.body or {}
+    return ReviewOut(id=r.id, kind=r.kind, session_id=r.session_id, period_start=r.period_start,
+                     period_end=r.period_end, created_at=r.created_at, built_by=r.built_by,
+                     model=r.model, fallback_reason=r.fallback_reason,
+                     headline=b.get("headline", ""), improving=b.get("improving", []),
+                     stalled=b.get("stalled", []), change=b.get("change", []),
+                     suggestions=r.suggestions or [])
+
+
+@router.get("/coach/status", response_model=CoachStatus, summary="Is the AI coach on?")
+def status() -> CoachStatus:
+    s = get_settings()
+    return CoachStatus(enabled=s.coach_ready, model=s.coach_model_id if s.coach_ready else None,
+                       reason=None if s.coach_ready else off_reason())
+
+
+@router.post("/coach/day", response_model=PlanOut, status_code=201,
+             summary="Shape today from how the day looks; the rules check and build the plan")
+def coach_day(body: DayRequest, db: Session = Depends(get_db),
+              coach: Coach | None = Depends(get_coach)) -> PlanOut:
+    on = body.date or today()
+    lib = load_library(db)
+    history = load_history(db, on)
+    rec = recommend(history, on, get_settings_row(db).rest_weekday)
+    decision = shape_day(
+        DayInput(minutes=body.minutes, focus=body.focus, energy=body.energy,
+                 soreness=tuple(body.soreness), notes=body.notes),
+        lib, history, on, rec, coach, "" if coach else off_reason())
+    req = PlanRequest(focus=decision.focus, minutes=body.minutes, run=body.run,
+                      intensity=decision.intensity, date=on)
+    out = save_plan(db, req, decision.lib, decision.built_by, decision.coach)
+    moves = {s.exercise_id for p in out.plan.parts for s in p.steps if s.exercise_id}
+    meta = settle(decision, moves)
+    if meta != decision.coach:
+        row = db.get(PlanRow, out.id)
+        row.coach = meta
+        db.commit()
+        out.coach = meta
+    return out
+
+
+@router.get("/coach/reviews", response_model=list[ReviewOut], summary="Stored progress reviews, newest first")
+def reviews(kind: str | None = Query(None, pattern="^(session|weekly)$"),
+            limit: int = Query(20, ge=1, le=200), db: Session = Depends(get_db)) -> list[ReviewOut]:
+    q = select(CoachReview).order_by(CoachReview.period_end.desc(), CoachReview.id.desc()).limit(limit)
+    if kind:
+        q = q.where(CoachReview.kind == kind)
+    return [review_out(r) for r in db.scalars(q)]
+
+
+@router.post("/coach/reviews/weekly", response_model=ReviewOut, status_code=201,
+             summary="Write a weekly review now, for the 7 days ending on `date` (default today)")
+def weekly(on: Date | None = Query(None, alias="date"), db: Session = Depends(get_db),
+           coach: Coach | None = Depends(get_coach)) -> ReviewOut:
+    end = on or today()
+    start = end - timedelta(days=6)
+    return review_out(write_review(db, "weekly", start, end, coach,
+                                   off_reason="" if coach else off_reason()))
+
+
+def _suggestion(db: Session, review_id: int, index: int, accept: bool) -> ReviewOut:
+    r = db.get(CoachReview, review_id)
+    if not r:
+        raise HTTPException(404, "No such review")
+    if accept:
+        try:
+            apply_suggestion(db, r, index)
+        except LookupError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(409, f"The rules said no: {exc}") from exc
+    else:
+        items = list(r.suggestions or [])
+        if not 0 <= index < len(items):
+            raise HTTPException(404, "no such suggestion")
+        items[index] = {**items[index], "status": "dismissed"}
+        r.suggestions = items
+        db.commit()
+    db.refresh(r)
+    return review_out(r)
+
+
+@router.post("/coach/reviews/{review_id}/suggestions/{index}/accept", response_model=ReviewOut,
+             summary="Accept a suggestion; the rules re-check it first (409 if they now say no)")
+def accept(review_id: int, index: int, db: Session = Depends(get_db)) -> ReviewOut:
+    return _suggestion(db, review_id, index, True)
+
+
+@router.post("/coach/reviews/{review_id}/suggestions/{index}/dismiss", response_model=ReviewOut,
+             summary="Dismiss a suggestion")
+def dismiss(review_id: int, index: int, db: Session = Depends(get_db)) -> ReviewOut:
+    return _suggestion(db, review_id, index, False)
+
+
+@router.post("/body-weight", response_model=BodyWeightOut, status_code=201,
+             summary="Log body weight (idempotent by client_id)")
+def add_body_weight(body: BodyWeightIn, db: Session = Depends(get_db)) -> BodyWeightOut:
+    db.execute(insert(BodyWeight).values(client_id=body.client_id, date=body.date, lb=body.lb)
+               .on_conflict_do_nothing(index_elements=["client_id"]))
+    db.commit()
+    return BodyWeightOut(date=body.date, lb=body.lb)
+
+
+@router.get("/body-weight", response_model=list[BodyWeightOut], summary="Body weight log, oldest first")
+def body_weight(days: int = Query(180, ge=1, le=3650), db: Session = Depends(get_db)) -> list[BodyWeightOut]:
+    since = today() - timedelta(days=days)
+    return [BodyWeightOut(date=b.date, lb=b.lb) for b in db.scalars(
+        select(BodyWeight).where(BodyWeight.date >= since).order_by(BodyWeight.date, BodyWeight.id))]

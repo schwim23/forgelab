@@ -36,6 +36,14 @@ API_NOTES = """
 - **Offline start.** `POST /sessions` accepts a client-made `id`; posting it again returns the
   same session.
 - **Dates.** "Today" is Prometheus's local date (`TZ`, default America/New_York).
+- **Coach.** `POST /coach/day` returns a normal plan; `built_by` says whether the coach's
+  picks shaped it (`ai`) or the rules built it alone (`rules`), and `coach` holds the reason,
+  the picks used and dropped (with the rule that dropped each) or `fallback_reason`. Every
+  plan has `built_by`. Reviews (`GET /coach/reviews`, `POST /sessions/{id}/recap`) carry
+  `headline` (the two-line recap), `improving`, `stalled`, `change` and `suggestions`; show
+  Accept only on `status: valid`. Accept re-checks with the rules and answers `409` with the
+  reason if they now say no. The session review is written in the background after
+  `finish`, so call `recap` a moment later (it writes one if missing).
 """
 
 

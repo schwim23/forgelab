@@ -96,6 +96,10 @@ class PlanOut(BaseModel):
     seed: int
     created_at: datetime
     warnings: list[str] = Field(default_factory=list)
+    built_by: Literal["rules", "ai"] = Field(
+        "rules", description='"ai" when the coach picked the focus and moves, "rules" otherwise')
+    coach: dict | None = Field(None, description="Coach-built plans: reason, picks used and "
+                               "dropped, or why it fell back to the rules")
     plan: Plan
 
 
@@ -270,3 +274,65 @@ class HistoryOut(BaseModel):
     sessions: list[HistorySession]
     outside: list[OutsideOut]
     moves: list[MoveHistory]
+
+
+# --------------------------------------------------------------------------- coach (M6)
+
+SoreArea = Literal["legs", "glutes", "lower_back", "upper_back", "chest", "shoulders", "arms", "core"]
+
+
+class CoachStatus(BaseModel):
+    enabled: bool = Field(description="COACH_ENABLED and a key are both set")
+    model: str | None = Field(None, description="COACH_MODEL (or the default) when enabled")
+    reason: str | None = Field(None, description="Why the coach is off, when it is")
+
+
+class DayRequest(BaseModel):
+    """How the day looks. The coach picks focus and moves from the catalog; the rules check
+    and build. Without the coach, the same request gets a plain rules plan."""
+
+    minutes: Literal[30, 45, 60]
+    focus: Focus | Literal["any"] = "any"
+    energy: int | None = Field(None, ge=1, le=5)
+    soreness: list[SoreArea] = Field(default_factory=list)
+    notes: str = Field("", max_length=300, description="Anything else, in your words")
+    run: bool = True
+    date: Date | None = None
+
+
+class SuggestionOut(BaseModel):
+    kind: Literal["add_weight", "swap_move", "easier_week"]
+    exercise_id: str = ""
+    replacement_id: str = ""
+    why: str = ""
+    status: Literal["valid", "rejected", "accepted", "dismissed"]
+    rule: str = Field(description="What the planner rules said about it")
+    weight_lb: float | None = None
+
+
+class ReviewOut(BaseModel):
+    id: int
+    kind: Literal["session", "weekly"]
+    session_id: uuid.UUID | None
+    period_start: Date
+    period_end: Date
+    created_at: datetime
+    built_by: Literal["ai", "rules"]
+    model: str | None
+    fallback_reason: str | None
+    headline: str = Field(description="Two short lines; the session recap")
+    improving: list[str]
+    stalled: list[str]
+    change: list[str]
+    suggestions: list[SuggestionOut]
+
+
+class BodyWeightIn(BaseModel):
+    client_id: ClientId
+    date: Date
+    lb: float = Field(ge=50, le=700)
+
+
+class BodyWeightOut(BaseModel):
+    date: Date
+    lb: float

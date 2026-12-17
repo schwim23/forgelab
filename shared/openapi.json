@@ -473,7 +473,7 @@
         "tags": [
           "sessions"
         ],
-        "summary": "Optional two-line recap through the Claude API (not built yet)",
+        "summary": "The session's progress review; its headline is the two-line recap",
         "operationId": "recap_sessions__session_id__recap_post",
         "security": [
           {
@@ -493,14 +493,12 @@
           }
         ],
         "responses": {
-          "501": {
+          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Recap Sessions  Session Id  Recap Post"
+                  "$ref": "#/components/schemas/ReviewOut"
                 }
               }
             }
@@ -660,6 +658,414 @@
           }
         }
       }
+    },
+    "/coach/status": {
+      "get": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Is the AI coach on?",
+        "operationId": "status_coach_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/coach/day": {
+      "post": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Shape today from how the day looks; the rules check and build the plan",
+        "operationId": "coach_day_coach_day_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/coach/reviews": {
+      "get": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Stored progress reviews, newest first",
+        "operationId": "reviews_coach_reviews_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(session|weekly)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewOut"
+                  },
+                  "title": "Response Reviews Coach Reviews Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/coach/reviews/weekly": {
+      "post": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Write a weekly review now, for the 7 days ending on `date` (default today)",
+        "operationId": "weekly_coach_reviews_weekly_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/coach/reviews/{review_id}/suggestions/{index}/accept": {
+      "post": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Accept a suggestion; the rules re-check it first (409 if they now say no)",
+        "operationId": "accept_coach_reviews__review_id__suggestions__index__accept_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "review_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Review Id"
+            }
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Index"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/coach/reviews/{review_id}/suggestions/{index}/dismiss": {
+      "post": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Dismiss a suggestion",
+        "operationId": "dismiss_coach_reviews__review_id__suggestions__index__dismiss_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "review_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Review Id"
+            }
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Index"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/body-weight": {
+      "post": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Log body weight (idempotent by client_id)",
+        "operationId": "add_body_weight_body_weight_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyWeightIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodyWeightOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Body weight log, oldest first",
+        "operationId": "body_weight_body_weight_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 3650,
+              "minimum": 1,
+              "default": 180,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BodyWeightOut"
+                  },
+                  "title": "Response Body Weight Body Weight Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -696,6 +1102,183 @@
           "previous_best_lb"
         ],
         "title": "Best"
+      },
+      "BodyWeightIn": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Client Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "lb": {
+            "type": "number",
+            "maximum": 700.0,
+            "minimum": 50.0,
+            "title": "Lb"
+          }
+        },
+        "type": "object",
+        "required": [
+          "client_id",
+          "date",
+          "lb"
+        ],
+        "title": "BodyWeightIn"
+      },
+      "BodyWeightOut": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "lb": {
+            "type": "number",
+            "title": "Lb"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "lb"
+        ],
+        "title": "BodyWeightOut"
+      },
+      "CoachStatus": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "COACH_ENABLED and a key are both set"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model",
+            "description": "COACH_MODEL (or the default) when enabled"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why the coach is off, when it is"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "CoachStatus"
+      },
+      "DayRequest": {
+        "properties": {
+          "minutes": {
+            "type": "integer",
+            "enum": [
+              30,
+              45,
+              60
+            ],
+            "title": "Minutes"
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "upper",
+                  "lower",
+                  "full",
+                  "core"
+                ]
+              },
+              {
+                "type": "string",
+                "const": "any"
+              }
+            ],
+            "title": "Focus",
+            "default": "any"
+          },
+          "energy": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy"
+          },
+          "soreness": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "legs",
+                "glutes",
+                "lower_back",
+                "upper_back",
+                "chest",
+                "shoulders",
+                "arms",
+                "core"
+              ]
+            },
+            "type": "array",
+            "title": "Soreness"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Notes",
+            "description": "Anything else, in your words",
+            "default": ""
+          },
+          "run": {
+            "type": "boolean",
+            "title": "Run",
+            "default": true
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "minutes"
+        ],
+        "title": "DayRequest",
+        "description": "How the day looks. The coach picks focus and moves from the catalog; the rules check\nand build. Without the coach, the same request gets a plain rules plan."
       },
       "EventsIn": {
         "properties": {
@@ -1445,6 +2028,29 @@
             "type": "array",
             "title": "Warnings"
           },
+          "built_by": {
+            "type": "string",
+            "enum": [
+              "rules",
+              "ai"
+            ],
+            "title": "Built By",
+            "description": "\"ai\" when the coach picked the focus and moves, \"rules\" otherwise",
+            "default": "rules"
+          },
+          "coach": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coach",
+            "description": "Coach-built plans: reason, picks used and dropped, or why it fell back to the rules"
+          },
           "plan": {
             "$ref": "#/components/schemas/Plan"
           }
@@ -1630,6 +2236,130 @@
           "legs_ready"
         ],
         "title": "RecommendationOut"
+      },
+      "ReviewOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "session",
+              "weekly"
+            ],
+            "title": "Kind"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Period Start"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "built_by": {
+            "type": "string",
+            "enum": [
+              "ai",
+              "rules"
+            ],
+            "title": "Built By"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "headline": {
+            "type": "string",
+            "title": "Headline",
+            "description": "Two short lines; the session recap"
+          },
+          "improving": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Improving"
+          },
+          "stalled": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Stalled"
+          },
+          "change": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Change"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionOut"
+            },
+            "type": "array",
+            "title": "Suggestions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "session_id",
+          "period_start",
+          "period_end",
+          "created_at",
+          "built_by",
+          "model",
+          "fallback_reason",
+          "headline",
+          "improving",
+          "stalled",
+          "change",
+          "suggestions"
+        ],
+        "title": "ReviewOut"
       },
       "RunEvent": {
         "properties": {
@@ -2275,6 +3005,67 @@
           "name"
         ],
         "title": "Step"
+      },
+      "SuggestionOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "add_weight",
+              "swap_move",
+              "easier_week"
+            ],
+            "title": "Kind"
+          },
+          "exercise_id": {
+            "type": "string",
+            "title": "Exercise Id",
+            "default": ""
+          },
+          "replacement_id": {
+            "type": "string",
+            "title": "Replacement Id",
+            "default": ""
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "default": ""
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "rejected",
+              "accepted",
+              "dismissed"
+            ],
+            "title": "Status"
+          },
+          "rule": {
+            "type": "string",
+            "title": "Rule",
+            "description": "What the planner rules said about it"
+          },
+          "weight_lb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Lb"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "status",
+          "rule"
+        ],
+        "title": "SuggestionOut"
       },
       "SwapEvent": {
         "properties": {

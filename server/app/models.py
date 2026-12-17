@@ -1,4 +1,4 @@
-"""The ten tables of the first build (docs/PLAN.md, "Data model")."""
+"""Tables: the first build's ten (docs/PLAN.md, "Data model"), plus body weight and coach reviews."""
 
 from __future__ import annotations
 
@@ -51,6 +51,10 @@ class Setting(Base):
     max_hr: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rest_weekday: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 0 = Monday
     units: Mapped[str] = mapped_column(String(16), default="imperial")
+    # set by accepted coach suggestions, checked by the planner rules
+    easy_until: Mapped[date | None] = mapped_column(Date, nullable=True)
+    resting: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")  # id -> until
+    coach_prefer: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")  # id -> until
 
 
 class PlanRow(Base):
@@ -64,6 +68,9 @@ class PlanRow(Base):
     options: Mapped[dict] = mapped_column(JSONB)
     plan_json: Mapped[dict] = mapped_column(JSONB)
     seed: Mapped[int] = mapped_column(BigInteger)
+    # which path built it: "rules" (POST /plans, or a coach fallback) or "ai" (coach picks)
+    built_by: Mapped[str] = mapped_column(String(8), default="rules", server_default="rules")
+    coach: Mapped[dict | None] = mapped_column(JSONB, nullable=True)  # reason, dropped picks, fallback
 
 
 class SessionRow(Base):
@@ -140,3 +147,32 @@ class DeviceToken(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class BodyWeight(Base):
+    __tablename__ = "body_weights"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    client_id: Mapped[str] = mapped_column(String(64), unique=True)
+    date: Mapped[date] = mapped_column(Date, index=True)
+    lb: Mapped[float] = mapped_column(Float)
+
+
+class CoachReview(Base):
+    """A progress review: after a session (its headline is the M6 two-line recap) or weekly."""
+
+    __tablename__ = "coach_reviews"
+    __table_args__ = (CheckConstraint("kind in ('session', 'weekly')", name="coach_reviews_kind"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    kind: Mapped[str] = mapped_column(String(8))
+    session_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("sessions.id"), nullable=True,
+                                                         unique=True)
+    period_start: Mapped[date] = mapped_column(Date)
+    period_end: Mapped[date] = mapped_column(Date, index=True)
+    built_by: Mapped[str] = mapped_column(String(8))          # "ai" or "rules"
+    model: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    fallback_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    body: Mapped[dict] = mapped_column(JSONB)                 # headline, improving, stalled, change
+    suggestions: Mapped[list] = mapped_column(JSONB, default=list)  # checked by the rules

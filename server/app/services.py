@@ -9,7 +9,7 @@ from functools import lru_cache
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .config import local_date, local_tz
+from .config import local_date, local_tz, today
 from .exercise_library import load_powerblock, to_exercise
 from .models import Exercise as ExerciseRow
 from .models import (
@@ -34,6 +34,20 @@ def get_settings_row(db: Session) -> Setting:
     return row
 
 
+def _until(entries: dict | None, on: date) -> frozenset[str]:
+    return frozenset(k for k, until in (entries or {}).items() if date.fromisoformat(until) >= on)
+
+
+def resting_moves(db: Session, on: date | None = None) -> frozenset[str]:
+    """Moves a coach suggestion rested ("swap a stuck move"), until their date passes."""
+    return _until(get_settings_row(db).resting, on or today())
+
+
+def coach_preferred(db: Session, on: date | None = None) -> frozenset[str]:
+    """Replacements from accepted swap suggestions: preferred, under the same rules, for 2 weeks."""
+    return _until(get_settings_row(db).coach_prefer, on or today())
+
+
 def load_library(db: Session) -> Library:
     rows = db.scalars(select(ExerciseRow)).all()
     exercises = {
@@ -49,8 +63,9 @@ def load_library(db: Session) -> Library:
     return Library(
         exercises=exercises,
         favorites=frozenset(p.exercise_id for p in prefs if p.state == "favorite"),
-        banned=frozenset(p.exercise_id for p in prefs if p.state == "banned"),
+        banned=frozenset(p.exercise_id for p in prefs if p.state == "banned") | resting_moves(db),
         powerblock=powerblock_limits(),
+        prefer=coach_preferred(db),
     )
 
 

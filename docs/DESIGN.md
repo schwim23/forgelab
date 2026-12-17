@@ -283,11 +283,27 @@ Siri can also start, pause, resume and end the workout from the Lock Screen thro
 The Coach tab is a message thread with the same coach, backed by Prometheus:
 
 - Ask anything ("Why lunges today?", "Plan my week, class is Saturday").
-- After each session it sends a two-line recap; on Sunday evening, a weekly review with next week's plan.
+- After each session it sends a two-line recap (the headline of that session's progress review); on Sunday evening, a weekly review.
 - Voice notes you speak mid-workout show up here as text.
 - It can post to this fitness channel's workout feed so the log here stays current.
 
 Push notifications go through Apple's push service, which needs a server key from your developer account; until then the app shows new messages when opened.
+
+### The AI coach on the server
+
+The coach is a layer on top of the planner, never a replacement for it. It is the only code that calls the Claude API, it is off unless `COACH_ENABLED=true` and a key are set in `server/.env`, and the model is a setting (`COACH_MODEL`, default Claude Opus 5.5). The planned M6 recap is part of it: the recap is the headline of the after-workout review, not a separate feature.
+
+| Job | What the coach does | What the rules still decide |
+| --- | --- | --- |
+| Shaping the day | You give time, soreness, energy, focus (or "any") and a short note; the coach picks a focus, an intensity and moves from the catalog, by id, with a one-line reason | Every id must be in the catalog, active, not banned or resting, on a slot that focus trains, and compound if it's a main lift. Your named focus wins; no leg-heavy day inside 48 hours; no "harder" on low energy or before Alpha Fit. Picks go to the planner as preferences, so the 14-day hold, the 7-day rule, the two-station limit, pattern variety and the time budget still apply, and sets, reps, weights and progression are the rules' |
+| Progress review | After each workout and every Sunday evening, it reads the logged numbers (weights, reps, reserve, effort, energy, heart rate, soreness, your notes, body weight, Alpha Fit and Peloton) and writes a headline, what's improving, what's stalled and what to change. Reviews are stored for the app to show | Nothing; it only writes text, and its suggestions are checked separately |
+| Plan suggestions | Up to three per review: add weight, swap a stuck move, or an easier week | Add weight is valid only if double progression already says so, and shows the rules' weight (snapped and capped for the PowerBlocks); accepting it changes nothing. A swap needs the rules to see the move stalled (3 sessions at one weight without topping out) and a replacement from the same slot; accepting rests the move 14 days and prefers the replacement. An easier week is refused within 21 days of the last one; accepting makes standard plans easier for 7 days. Each is checked again when you accept it |
+
+**Fallbacks.** With no key, the coach off, a timeout (`COACH_TIMEOUT_S`, default 25 s), a network or API error, a refusal, or an answer that fails the schema or names mostly unknown moves, the same request gets the plain rules plan or a rules review. Every plan records which path built it (`built_by`: `ai` or `rules`) and why it fell back, and the server log says the same. A failed review never blocks finishing a workout.
+
+**What is sent.** Workout numbers, exercise ids and names, your own short notes and body weight; no name, email or device data. Answers come back as JSON against a fixed schema and are validated again on the server.
+
+**Endpoints.** `POST /coach/day` (returns a normal plan), `GET /coach/status`, `GET /coach/reviews`, `POST /coach/reviews/weekly`, `POST /coach/reviews/{id}/suggestions/{n}/accept` or `/dismiss`, `POST /sessions/{id}/recap` (the session review), `POST` and `GET /body-weight`.
 
 ## Heart rate, effort and calories
 
@@ -333,7 +349,7 @@ The iPhone talks to the api service, the Watch reaches Prometheus only through t
 | planner | Builds sessions from focus, time and history; fills each slot from its exercise pool; applies progression, pace zones and recovery rules | Plain Python, unit tested; no model |
 | session hub | WebSocket that keeps iPhone, Watch data and Apple TV on the same live state | Part of api |
 | db | Postgres: exercises, sessions, sets, heart-rate summaries, chat | Nightly backup |
-| coach | Writes recaps, weekly reviews and chat answers | No GPU on Prometheus, so chat and weekly reviews call the Claude API; short recaps can run on a small local model through Ollama |
+| coach | Shapes the day, writes session and weekly progress reviews (the session review's headline is the recap), suggests plan changes the rules check; later, chat answers | Part of api for now (`app/coach/`); calls the Claude API only when turned on, else the rules answer. A small local model through Ollama stays an option to try for recaps |
 | speech | faster-whisper fallback and optional Piper voice | Optional |
 | media | Jellyfin for your own library | Optional, later; shares the home media hub |
 | tv | pyatv: pause and resume Netflix or any app on the Apple TV | Phase 3 |
@@ -366,10 +382,11 @@ Prometheus is your GMKtec M7 Ultra mini PC (you confirmed it on Dec 16): an AMD 
 
 | Job | Engine |
 | --- | --- |
-| Building the session, weights, run speeds | Planner rules, no model |
+| Building the session, weights, sets, progression, run speeds | Planner rules, no model |
+| Shaping the day (focus and moves), progress reviews, plan suggestions | Claude API through the coach, checked by the planner rules; rules alone when it's off or fails |
 | Spoken cues and counts | Templates, no model |
 | Parsing loose speech into a command | Apple on-device model, typed output |
-| Chat, recaps, weekly review | Prometheus coach service |
+| Chat | Prometheus coach service (later) |
 
 ### How it connects to what you have
 
@@ -387,7 +404,7 @@ Start with three quick tests of the riskiest assumptions, then build in five pha
 | 1. iPhone and planner | Docker stack (api, planner, db), exercise library for your equipment, Build screen, in-workout screen, button logging, template voice cues | You finish a 30-minute Upper session guided only by the phone |
 | 2. Voice and Watch | Voice grammar, on-device model for loose commands, Watch app with heart rate, zones and calories, Live Activity, summary card | You finish a session without touching the phone |
 | 3. Apple TV | tvOS Coach mode on the session hub for sessions without a show, plus pyatv pause and resume of Netflix on cue | You watch a Netflix episode through a 45-minute session |
-| 4. Coach | Chat tab, recaps, weekly review, readiness check from Open Wearables data, automatic progression, feed to this channel | The Sunday review plans your next week around Alpha Fit |
+| 4. Coach | Server side built early (see "The AI coach on the server"): day shaping, session and weekly reviews with checked suggestions, body weight log. Still to do: Chat tab, readiness check from Open Wearables data, feed to this channel | The Sunday review plans your next week around Alpha Fit |
 | 5. Extras | Jellyfin for your own library, push notifications, the floating panel experiment | As wanted |
 
 Install on your own devices from Xcode with your developer account, or through TestFlight as you did for the Shadowlawn Cup app. No App Store review is needed for personal use.

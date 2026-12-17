@@ -30,3 +30,8 @@ def get_db() -> Iterator[Session]:
         yield db
     finally:
         db.close()
+
+
+def new_session() -> Session:
+    """A session for work outside a request (background tasks, the weekly review loop)."""
+    return _sessionmaker()()

@@ -16,10 +16,18 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
 | POST /sessions | Start a session from a plan; returns the session id |
 | POST /sessions/{session_id}/events | Batched set logs, run segments, skips, swaps and notes |
 | POST /sessions/{session_id}/finish | Heart-rate summary, effort, energy, sore spots; returns bests and next weights |
-| POST /sessions/{session_id}/recap | Optional two-line recap through the Claude API (not built yet) |
+| POST /sessions/{session_id}/recap | The session's progress review; its headline is the two-line recap |
 | POST /outside | Log Alpha Fit or a Peloton class so the rotation counts it |
 | GET /history | Recent sessions and per-move weight history |
 | GET /export/workouts.csv | One row per session, the workout log's columns |
+| GET /coach/status | Is the AI coach on? |
+| POST /coach/day | Shape today from how the day looks; the rules check and build the plan |
+| GET /coach/reviews | Stored progress reviews, newest first |
+| POST /coach/reviews/weekly | Write a weekly review now, for the 7 days ending on `date` (default today) |
+| POST /coach/reviews/{review_id}/suggestions/{index}/accept | Accept a suggestion; the rules re-check it first (409 if they now say no) |
+| POST /coach/reviews/{review_id}/suggestions/{index}/dismiss | Dismiss a suggestion |
+| POST /body-weight | Log body weight (idempotent by client_id) |
+| GET /body-weight | Body weight log, oldest first |
 
 ## Conventions
 
@@ -48,3 +56,11 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
 - **Offline start.** `POST /sessions` accepts a client-made `id`; posting it again returns the
   same session.
 - **Dates.** "Today" is Prometheus's local date (`TZ`, default America/New_York).
+- **Coach.** `POST /coach/day` returns a normal plan; `built_by` says whether the coach's
+  picks shaped it (`ai`) or the rules built it alone (`rules`), and `coach` holds the reason,
+  the picks used and dropped (with the rule that dropped each) or `fallback_reason`. Every
+  plan has `built_by`. Reviews (`GET /coach/reviews`, `POST /sessions/{id}/recap`) carry
+  `headline` (the two-line recap), `improving`, `stalled`, `change` and `suggestions`; show
+  Accept only on `status: valid`. Accept re-checks with the rules and answers `409` with the
+  reason if they now say no. The session review is written in the background after
+  `finish`, so call `recap` a moment later (it writes one if missing).
