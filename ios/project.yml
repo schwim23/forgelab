@@ -62,7 +62,7 @@ targets:
       - Shared/HeartZones.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.schwim23.forgelab.app.watchkitapp
-      ASSETCATALOG_COMPILER_APPICON_NAME: ""
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: ForgeLabWatch/Info.plist
       properties:

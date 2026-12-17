@@ -40,6 +40,7 @@
 		7EE1988B43DC1128C5995806 /* WatchWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69BD44988965AB2C69DAE025 /* WatchWorkout.swift */; };
 		878FC91AAFE4CFD2C279F704 /* EngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 204984B6A8E17F49723FDDAC /* EngineTests.swift */; };
 		8ABBD59959B1B0C3F9520D03 /* SyncQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65A1B96B72B1B63CAD889C1F /* SyncQueue.swift */; };
+		8FEFB998561D0A91C675A5BE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A9BA67ABA365A8BBB5D34C43 /* Assets.xcassets */; };
 		9634A6B23879962FEEFB53BA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F4E95F47EA4B38FD1970A397 /* Assets.xcassets */; };
 		98CEFDEA33894EE58CD366A6 /* Types+Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 671A90182F598966A7A49078 /* Types+Components.swift */; };
 		9A73DEC358B17FCAA8F3726F /* VoiceGrammar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AE4230121046B4D65C1E2FF /* VoiceGrammar.swift */; };
@@ -176,6 +177,7 @@
 		9176F4838C3B4B3FF719134B /* HeartRateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartRateTests.swift; sourceTree = "<group>"; };
 		A32E141077A1D4DA4CA4728D /* ForgeLab.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ForgeLab.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A8671BC9EBFB8138D4F169A8 /* Types+Operations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Types+Operations.swift"; sourceTree = "<group>"; };
+		A9BA67ABA365A8BBB5D34C43 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B2CCE6B7E1F5B55E3FE054E6 /* WatchLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLink.swift; sourceTree = "<group>"; };
 		B97515BAC3C4601DDD276F86 /* Types.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Types.swift; sourceTree = "<group>"; };
 		BD154CF70191908EEA07FFFA /* lower45.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = lower45.json; sourceTree = "<group>"; };
@@ -191,7 +193,7 @@
 		EF71CAD580B5CD0DDCDF1390 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
 		EFB480019D9604EB1583E2B6 /* Types+Components+Schemas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Types+Components+Schemas.swift"; sourceTree = "<group>"; };
 		F4E95F47EA4B38FD1970A397 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		"TEMP_8EBE4973-27F2-4D43-8B31-5CF14C67CF00" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		"TEMP_5DF4D30F-4150-4268-8DFA-139FF8182B4D" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -210,6 +212,7 @@
 		04258F65F2D8AB682B02B4E2 /* ForgeLabWatch */ = {
 			isa = PBXGroup;
 			children = (
+				A9BA67ABA365A8BBB5D34C43 /* Assets.xcassets */,
 				05CDE325A0190268F1E1CE69 /* ForgeLabWatch.entitlements */,
 				D4384215AA18C7FB5548B984 /* Info.plist */,
 				D431B01EFB4A6A8F92DBC533 /* WatchApp.swift */,
@@ -380,10 +383,10 @@
 			path = ForgeLabUITests;
 			sourceTree = "<group>";
 		};
-		"TEMP_34B35125-67F4-48CE-B9B4-DC6318FF14BA" /* ios */ = {
+		"TEMP_CC276345-7D70-4E43-9997-5C4A5FDAE8E5" /* ios */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_8EBE4973-27F2-4D43-8B31-5CF14C67CF00" /* Signing.xcconfig */,
+				"TEMP_5DF4D30F-4150-4268-8DFA-139FF8182B4D" /* Signing.xcconfig */,
 			);
 			path = ios;
 			sourceTree = "<group>";
@@ -458,6 +461,7 @@
 			buildConfigurationList = 6D2A8875D0288200F29CCEFB /* Build configuration list for PBXNativeTarget "ForgeLabWatch" */;
 			buildPhases = (
 				47D0B541F1C77A929BA01B55 /* Sources */,
+				D6297716831EA724625F3210 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -558,6 +562,14 @@
 				0DDA10B6F662DD767A4A53D7 /* lower45.json in Resources */,
 				EC9E65347F09753257092CA6 /* phrases.csv in Resources */,
 				DD9DADF7ED339AAB9EE7E9DC /* upper30.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D6297716831EA724625F3210 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8FEFB998561D0A91C675A5BE /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -680,7 +692,7 @@
 /* Begin XCBuildConfiguration section */
 		091B17FE944D6C207F59375F /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_8EBE4973-27F2-4D43-8B31-5CF14C67CF00" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_5DF4D30F-4150-4268-8DFA-139FF8182B4D" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -846,7 +858,7 @@
 		};
 		9EEE620F59943FDE2E6DE3DA /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_8EBE4973-27F2-4D43-8B31-5CF14C67CF00" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_5DF4D30F-4150-4268-8DFA-139FF8182B4D" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -942,7 +954,7 @@
 		DE5ED09A34A9DF84D1EFFA3F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = ForgeLabWatch/ForgeLabWatch.entitlements;
 				INFOPLIST_FILE = ForgeLabWatch/Info.plist;
 				PRODUCT_BUNDLE_IDENTIFIER = com.schwim23.forgelab.app.watchkitapp;
@@ -955,7 +967,7 @@
 		EEF6CD5F58CC7195BF72C582 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = ForgeLabWatch/ForgeLabWatch.entitlements;
 				INFOPLIST_FILE = ForgeLabWatch/Info.plist;
 				PRODUCT_BUNDLE_IDENTIFIER = com.schwim23.forgelab.app.watchkitapp;
