@@ -32,6 +32,9 @@ struct SummaryView: View {
                 } else {
                     Text("No heart rate: start the workout with the Watch on to see it here.").font(.footnote).foregroundStyle(Color.ash)
                 }
+                if let line = app.watch.healthLine {
+                    Label(line, systemImage: "heart.text.square").font(.footnote).foregroundStyle(Color.ash)
+                }
 
                 if controller.summarySaved {
                     saved

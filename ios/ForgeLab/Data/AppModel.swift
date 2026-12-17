@@ -303,10 +303,14 @@ final class AppModel {
                                                                 travel: travel))
         workout?.save()
         showWorkout = true
-        startVoice()
-        // The Watch workout, unless switched off (`-watchEnabled NO`, for the tap-through UI test).
-        if UserDefaults.standard.flag("watchEnabled") {
-            Task {
+        // One question at a time: the Health sheet first, then the microphone, then the Watch.
+        // Both at once on the first workout could leave the microphone question unanswered.
+        // The Watch is skipped with `-watchEnabled NO`, for the tap-through UI test.
+        Task {
+            let watchOn = UserDefaults.standard.flag("watchEnabled")
+            if watchOn { await watch.authorize() }
+            startVoice()
+            if watchOn {
                 try? await loadSettings()
                 await watch.start(maxHR: settings?.maxHr.map(Double.init))
             }

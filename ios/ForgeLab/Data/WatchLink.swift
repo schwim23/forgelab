@@ -31,19 +31,28 @@ final class WatchLink: NSObject {
     func start(maxHR: Double?) async {
         log = HeartLog(zones: maxHR.map(HeartZones.init(maxHR:)))
         lastRestEnd = nil
+        healthLine = nil
         guard HKHealthStore.isHealthDataAvailable() else { return }
         do {
-            try await store.requestAuthorization(toShare: [HKObjectType.workoutType()],
-                                                 read: [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)])
-            let config = HKWorkoutConfiguration()
-            config.activityType = .functionalStrengthTraining
-            config.locationType = .indoor
-            try await store.startWatchApp(toHandle: config)
+            await authorize()
+            try await store.startWatchApp(toHandle: Self.configuration)
             problem = nil
         } catch {
             problem = "Watch: \(error.localizedDescription)"
         }
     }
+
+    /// Asks for Health access (only the first time shows a sheet).
+    func authorize() async {
+        guard HKHealthStore.isHealthDataAvailable() else { return }
+        do {
+            try await store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: Self.reads)
+        } catch {
+            problem = "Health: \(error.localizedDescription)"
+        }
+    }
+
+    private static let reads: Set<HKObjectType> = [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)]
 
     /// The current rest ends then (nil: no rest), so the Watch taps 5 s before. Sent only when it changes.
     func restEnds(_ end: Date?) {
@@ -56,12 +65,48 @@ final class WatchLink: NSObject {
         send(.restEnds(end))
     }
 
-    /// Ends the Watch workout (it saves it to Health) and returns the heart-rate summary for the server.
-    func finish(at end: Date) -> Schemas.HrIn? {
+    /// Where this workout went in Apple Health, for the summary.
+    private(set) var healthLine: String?
+
+    /// Ends the workout and returns the heart-rate summary for the server. A running Watch workout
+    /// saves itself to Apple Health; with none (no Watch, it never started, it dropped out), the
+    /// phone saves one Functional Strength Training workout for the same time.
+    func finish(start: Date, end: Date) -> Schemas.HrIn? {
         log.close(at: end)
-        send(.end)
+        if session != nil {
+            send(.end)
+            healthLine = "Saved to Apple Health by your Watch"
+        } else if UserDefaults.standard.flag("watchEnabled") {  // off only in the UI test: no Health sheet
+            Task { await saveOnPhone(start: start, end: end) }
+        }
         guard let s = log.summary else { return nil }
         return Schemas.HrIn(avgHr: s.avg, maxHr: s.max, kcalActive: s.kcal, zoneSeconds: s.zoneSeconds)
+    }
+
+    private func saveOnPhone(start: Date, end: Date) async {
+        guard HKHealthStore.isHealthDataAvailable(), end.timeIntervalSince(start) >= 60 else { return }
+        do {
+            await authorize()
+            guard store.authorizationStatus(for: .workoutType()) == .sharingAuthorized else {
+                healthLine = "Not saved to Apple Health: allow Workouts in Settings > Health > Data Access"
+                return
+            }
+            let builder = HKWorkoutBuilder(healthStore: store, configuration: Self.configuration, device: .local())
+            try await builder.beginCollection(at: start)
+            try await builder.endCollection(at: end)
+            try await builder.addMetadata([HKMetadataKeyIndoorWorkout: true])
+            _ = try await builder.finishWorkout()
+            healthLine = "Saved to Apple Health"
+        } catch {
+            healthLine = "Not saved to Apple Health: \(error.localizedDescription)"
+        }
+    }
+
+    static var configuration: HKWorkoutConfiguration {
+        let config = HKWorkoutConfiguration()
+        config.activityType = .functionalStrengthTraining
+        config.locationType = .indoor
+        return config
     }
 
     private func attach(_ session: HKWorkoutSession) {

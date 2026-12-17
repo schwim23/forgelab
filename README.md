@@ -224,6 +224,10 @@ open ForgeLab.xcodeproj      # scheme ForgeLab, your iPhone, Run
   shut while the coach talks and for a moment after, so it doesn't hear itself, and listening
   restarts on the new mic when AirPods connect or disconnect mid-workout
   (`ForgeLab/Engine/VoiceGate.swift`). The buttons always work too.
+- **When voice does nothing:** the line under the top bar shows which mic it's on, five bars for how
+  loud the mic hears you, the words as they're heard, and in orange whatever is stopping it (no
+  microphone access, the speech model still downloading, the mic in use elsewhere). With the phone
+  on a cable, `log stream --predicate 'subsystem == "com.schwim23.forgelab"'` on the Mac shows each step.
 - The Lock Screen and Dynamic Island show the move and the countdown (a Live Activity).
 
 ### Apple Watch (M4)
@@ -233,6 +237,9 @@ open ForgeLab.xcodeproj      # scheme ForgeLab, your iPhone, Run
   Workout screen and the Lock Screen. The Watch shows heart rate, zone, the timer and a **Done set**
   button, and taps your wrist 5 seconds before each rest ends. Ending the workout on the phone ends it
   on the Watch, which saves one workout to Apple Health.
+- **Apple Health without the Watch:** when no Watch workout is running at the end (no Watch, the app
+  never opened on it, or it dropped out), the phone saves the Functional Strength Training workout
+  itself, without heart rate. The summary says which one saved it, or why it couldn't.
 - Zones are shares of the max heart rate in Settings (`max_hr`); with none set, there are no zone
   minutes. The summary shows average and max heart rate, calories and minutes per zone, and they go
   to Prometheus with the finish.

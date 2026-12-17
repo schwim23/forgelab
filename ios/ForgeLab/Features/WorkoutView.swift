@@ -74,10 +74,20 @@ struct WorkoutView: View {
         let v = app.voice
         if v.on {
             VStack(spacing: 2) {
-                Label(v.routeLine, systemImage: v.route.isPhone ? "iphone.radiowaves.left.and.right" : "airpods")
-                    .font(.footnote).foregroundStyle(Color.ash)
-                if let heard = v.heard { Text("“\(heard)”").font(.callout) }
-                Text(v.said ?? v.status).font(.callout).foregroundStyle(Color.ash)
+                HStack(spacing: 6) {
+                    Label(v.routeLine, systemImage: v.route.isPhone ? "iphone.radiowaves.left.and.right" : "airpods")
+                    MicLevel(level: v.level)
+                }
+                .font(.footnote).foregroundStyle(Color.ash)
+                if !v.listening {
+                    Text(v.status).font(.callout.bold()).foregroundStyle(Color.ember)  // what's stopping it, kept in view
+                }
+                if let partial = v.partial {
+                    Text(partial).font(.callout).foregroundStyle(Color.ash)
+                } else if let heard = v.heard {
+                    Text("“\(heard)”").font(.callout)
+                }
+                if let said = v.said { Text(said).font(.callout).foregroundStyle(Color.ash) }
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity)
@@ -249,5 +259,20 @@ private struct HoldToTalk: View {
             .onLongPressGesture(minimumDuration: 0, maximumDistance: 60, perform: {}, onPressingChanged: { voice.hold($0) })
             .accessibilityLabel("Hold to talk")
             .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// Five little bars: does the mic hear anything?
+private struct MicLevel: View {
+    let level: Float
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(0..<5) { i in
+                Capsule().frame(width: 3, height: 5 + CGFloat(i) * 2)
+                    .foregroundStyle(level > Float(i) * 0.18 + 0.05 ? Color.ember : Color.ash.opacity(0.4))
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

@@ -1,6 +1,10 @@
 import AVFoundation
 import Observation
+import os
 import Speech
+
+/// `log stream --predicate 'subsystem == "com.schwim23.forgelab"'` on a Mac with the phone attached.
+let voiceLog = Logger(subsystem: "com.schwim23.forgelab", category: "voice")
 
 /// The voice coach for a running workout: listens through the AirPods, or the phone's own mic when
 /// there are none (on-device SpeechAnalyzer; see VoiceGate for how it keeps out the TV and itself),
@@ -16,6 +20,12 @@ final class VoiceCoach {
     private(set) var heard: String?
     private(set) var said: String?
     private(set) var input: String?
+    /// What it's hearing right now, before the line is finished.
+    private(set) var partial: String?
+    /// The mic's loudness, 0...1, so you can see it hears anything at all.
+    private(set) var level: Float = 0
+    /// True while listening works; false with `status` saying what went wrong.
+    var listening: Bool { status == "Listening" }
     /// AirPods (or another headset), or the phone's own mic on its stand.
     private(set) var route: VoiceRoute = .phone
     /// Held down: the mic button on the Workout screen, for "Hold the mic to talk".
@@ -68,6 +78,7 @@ final class VoiceCoach {
         let ports = AVAudioSession.sharedInstance().currentRoute.inputs.map { (type: $0.portType.rawValue, name: $0.portName) }
         route = VoiceRoute.from(inputPorts: ports)
         input = AudioRoute.input
+        voiceLog.notice("route: \(String(describing: self.route), privacy: .public), out: \(AudioRoute.output, privacy: .public)")
         updateMute()
     }
 
@@ -111,12 +122,17 @@ final class VoiceCoach {
             try AudioRoute.activate()
         } catch {
             status = "Audio: \(error.localizedDescription)"
+            voiceLog.error("audio session: \(error.localizedDescription, privacy: .public)")
             return
         }
         on = true
         status = "Starting…"
         listener.onFinal = { [weak self] text in self?.heard(text) }
-        listener.onStatus = { [weak self] text in self?.status = text }
+        listener.onStatus = { [weak self] text in
+            voiceLog.notice("status: \(text, privacy: .public)")
+            self?.status = text
+        }
+        listener.onPartial = { [weak self] text in self?.partial = text }
         await listener.start()
         gate = VoiceGate()
         readRoute()
@@ -137,12 +153,13 @@ final class VoiceCoach {
         await listener.stop()
         speaker.stop()
         AudioRoute.deactivate()
-        (on, status, heard, said) = (false, "Voice off", nil, nil)
+        (on, status, heard, said, partial, level) = (false, "Voice off", nil, nil, nil, 0)
     }
 
     private func tick() {
         guard let controller else { return }
         controller.tick()  // the clocks move on with the screen hidden or the phone locked
+        level = listener.level
         let w = controller.workout
         if w.isFinished {
             Task { await stop() }
@@ -154,6 +171,8 @@ final class VoiceCoach {
 
     private func heard(_ text: String) {
         guard let controller else { return }
+        partial = nil
+        voiceLog.notice("heard: \(text, privacy: .public) [\(String(describing: self.route), privacy: .public)]")
         let words: String
         switch gate.judge(text, route: route, mode: mode, at: Date()) {
         case .ignored: return  // the TV, someone else, or no "coach" in front
@@ -191,6 +210,10 @@ enum AudioRoute {
     /// Ducks other audio while the coach talks, then lets it back up.
     static func duck(_ on: Bool) {
         try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default, options: on ? base.union(.duckOthers) : base)
+    }
+
+    static var output: String {
+        AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portName).joined(separator: ", ")
     }
 
     static var input: String {
@@ -278,6 +301,10 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
 final class VoiceListener {
     var onFinal: (String) -> Void = { _ in }
     var onStatus: (String) -> Void = { _ in }
+    var onPartial: (String) -> Void = { _ in }
+    /// The mic's loudness, written on the audio thread.
+    var level: Float { box?.level ?? 0 }
+    private var box: MuteBox?
     /// Set while the coach speaks, so it doesn't hear itself. Read on the audio thread.
     nonisolated(unsafe) var muted = false
 
@@ -290,7 +317,17 @@ final class VoiceListener {
 
     func start() async {
         guard !listening else { return }
-        guard await AVAudioApplication.requestRecordPermission() else { return onStatus("No microphone access: allow it in Settings") }
+        onStatus("Asking for the microphone…")
+        guard await AVAudioApplication.requestRecordPermission() else {
+            return onStatus("No microphone access: allow it in Settings > Forge Lab")
+        }
+        // Not needed by every iOS version for on-device transcription; asked once so it can't be what's missing.
+        if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
+            _ = await withCheckedContinuation { (done: CheckedContinuation<SFSpeechRecognizerAuthorizationStatus, Never>) in
+                SFSpeechRecognizer.requestAuthorization { done.resume(returning: $0) }
+            }
+        }
+        onStatus("Getting the speech model ready…")
         guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "en-US")) else {
             return onStatus("This iPhone has no on-device English transcriber")
         }
@@ -310,18 +347,23 @@ final class VoiceListener {
         self.feed = feed
         results = Task { @MainActor [weak self] in
             do {
-                for try await result in transcriber.results where result.isFinal {
+                for try await result in transcriber.results {
                     let text = String(result.text.characters).trimmingCharacters(in: .whitespaces)
-                    if !text.isEmpty { self?.onFinal(text) }
+                    if text.isEmpty { continue }
+                    if result.isFinal { self?.onFinal(text) } else { self?.onPartial(text) }
                 }
             } catch { self?.onStatus("Listening stopped: \(error.localizedDescription)") }
         }
         do { try await analyzer.start(inputSequence: stream) } catch { return onStatus("Analyzer: \(error.localizedDescription)") }
 
         let mic = engine.inputNode.outputFormat(forBus: 0)
+        voiceLog.notice("mic format: \(mic.description, privacy: .public) -> \(format.description, privacy: .public)")
+        guard mic.sampleRate > 0, mic.channelCount > 0 else { return onStatus("The mic isn't available (another app may be using it)") }
         guard let converter = AVAudioConverter(from: mic, to: format) else { return onStatus("Can't convert the mic's audio") }
+        let box = MuteBox(listener: self)
+        self.box = box
         engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: mic,
-                                    block: Self.tap(MuteBox(listener: self), converter, format, feed))
+                                    block: Self.tap(box, converter, format, feed))
         do {
             engine.prepare()
             try engine.start()
@@ -337,7 +379,7 @@ final class VoiceListener {
         feed?.finish()
         try? await analyzer?.finalizeAndFinishThroughEndOfInput()
         results?.cancel()
-        (analyzer, feed, results, listening) = (nil, nil, nil, false)
+        (analyzer, feed, results, listening, box) = (nil, nil, nil, false, nil)
     }
 
     /// Lets the audio thread read `muted` without touching the main actor.
@@ -345,16 +387,26 @@ final class VoiceListener {
         nonisolated(unsafe) weak var listener: VoiceListener?
         init(listener: VoiceListener) { self.listener = listener }
         nonisolated var muted: Bool { listener?.muted ?? true }
+        nonisolated(unsafe) var level: Float = 0
     }
 
     /// Built outside the main actor: the mic calls it on the audio thread.
     nonisolated private static func tap(_ box: MuteBox, _ converter: AVAudioConverter, _ format: AVAudioFormat,
                                         _ feed: AsyncStream<AnalyzerInput>.Continuation) -> AVAudioNodeTapBlock {
         { buffer, _ in
+            box.level = loudness(buffer)
             guard let out = convert(buffer, with: converter, to: format) else { return }
             if box.muted { silence(out) }  // silence, not nothing, so the line in progress still ends
             feed.yield(AnalyzerInput(buffer: out))
         }
+    }
+
+    /// Peak of the buffer, on a rough 0...1 scale that moves for a voice across the room.
+    nonisolated private static func loudness(_ buffer: AVAudioPCMBuffer) -> Float {
+        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return 0 }
+        var peak: Float = 0
+        for i in stride(from: 0, to: Int(buffer.frameLength), by: 8) { peak = max(peak, abs(samples[i])) }
+        return min(1, sqrt(peak) * 1.4)
     }
 
     nonisolated private static func silence(_ buffer: AVAudioPCMBuffer) {

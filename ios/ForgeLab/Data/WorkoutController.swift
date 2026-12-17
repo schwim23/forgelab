@@ -15,6 +15,8 @@ final class WorkoutController: VoiceTarget {
     var summarySaved = false
     /// The Watch's heart-rate summary, taken when the workout ends.
     private(set) var hr: Schemas.HrIn?
+    /// Set once the end has been handed on: heart rate taken, the workout saved to Apple Health.
+    private(set) var wrappedUp = false
     private weak var app: AppModel?
     private var timer: Timer?
     private var shownCard: Int = -1
@@ -85,7 +87,15 @@ final class WorkoutController: VoiceTarget {
     func end() {
         apply { $0.end(at: Date()) }
         detach()
-        hr = app?.watch.finish(at: workout.finishedAt ?? Date())
+        wrapUp()
+    }
+
+    /// Once per workout, however it ended (End, or the last move done): the Watch saves it to Apple
+    /// Health, or the phone does when no Watch workout is running.
+    private func wrapUp() {
+        guard let app, !wrappedUp, workout.isFinished else { return }
+        wrappedUp = true
+        hr = app.watch.finish(start: workout.startedAt, end: workout.finishedAt ?? Date())
         save()
     }
 
@@ -117,6 +127,7 @@ final class WorkoutController: VoiceTarget {
         if workout.isFinished {
             app.liveActivity.end(workout)
             app.watch.restEnds(nil)
+            wrapUp()
             return
         }
         app.liveActivity.update(workout, heartRate: heartRate, heartZone: heartZone.map(String.init))
@@ -161,12 +172,13 @@ final class WorkoutController: VoiceTarget {
         var workout: Workout
         var summarySaved: Bool
         var hr: Schemas.HrIn?
+        var wrappedUp: Bool?
     }
 
     func save() {
         let url = Self.file
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder.api.encode(Saved(workout: workout, summarySaved: summarySaved, hr: hr)).write(to: url, options: .atomic)
+        try? JSONEncoder.api.encode(Saved(workout: workout, summarySaved: summarySaved, hr: hr, wrappedUp: wrappedUp)).write(to: url, options: .atomic)
     }
 
     static func restore(app: AppModel) -> WorkoutController? {
@@ -174,6 +186,8 @@ final class WorkoutController: VoiceTarget {
         let controller = WorkoutController(app: app, workout: saved.workout)
         controller.summarySaved = saved.summarySaved
         controller.hr = saved.hr
+        // A copy saved before this flag existed: a finished one was already handed on.
+        controller.wrappedUp = saved.wrappedUp ?? saved.workout.isFinished
         return controller
     }
 
