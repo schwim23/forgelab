@@ -121,3 +121,7 @@ schemes:
   ForgeLab:
     build: { targets: { ForgeLab: all } }
     test: { targets: [ForgeLabTests, ForgeLabUITests] }
+  # Run straight onto the Watch: picking the Watch as the destination also registers it for signing.
+  ForgeLabWatch:
+    build: { targets: { ForgeLabWatch: all } }
+    run: { config: Debug }

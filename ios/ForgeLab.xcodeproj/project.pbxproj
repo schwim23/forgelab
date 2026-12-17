@@ -204,7 +204,7 @@
 		EF71CAD580B5CD0DDCDF1390 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
 		EFB480019D9604EB1583E2B6 /* Types+Components+Schemas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Types+Components+Schemas.swift"; sourceTree = "<group>"; };
 		F4E95F47EA4B38FD1970A397 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		"TEMP_32DE01B5-3FD2-4577-B934-41B8E0EF2C12" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		"TEMP_C4DF694D-F47C-42C0-8912-4D3487872C57" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -400,10 +400,10 @@
 			path = ForgeLabUITests;
 			sourceTree = "<group>";
 		};
-		"TEMP_41EF7713-5C71-4E0C-BD0F-DC0D183F9DC3" /* ios */ = {
+		"TEMP_32F9067F-CEA4-43B1-B81B-A2E5D8AB70BF" /* ios */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_32DE01B5-3FD2-4577-B934-41B8E0EF2C12" /* Signing.xcconfig */,
+				"TEMP_C4DF694D-F47C-42C0-8912-4D3487872C57" /* Signing.xcconfig */,
 			);
 			path = ios;
 			sourceTree = "<group>";
@@ -716,7 +716,7 @@
 /* Begin XCBuildConfiguration section */
 		091B17FE944D6C207F59375F /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_32DE01B5-3FD2-4577-B934-41B8E0EF2C12" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_C4DF694D-F47C-42C0-8912-4D3487872C57" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -882,7 +882,7 @@
 		};
 		9EEE620F59943FDE2E6DE3DA /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_32DE01B5-3FD2-4577-B934-41B8E0EF2C12" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_C4DF694D-F47C-42C0-8912-4D3487872C57" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

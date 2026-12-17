@@ -264,6 +264,12 @@ Live Activity carry on. `ForgeLab/Data/TV.swift` has both.
 - **Apple Health without the Watch:** when no Watch workout is running at the end (no Watch, the app
   never opened on it, or it dropped out), the phone saves the Functional Strength Training workout
   itself, without heart rate. The summary says which one saved it, or why it couldn't.
+- **Getting the app onto the Watch:** the Watch must be registered for development once, or the
+  install from the iPhone's Watch app starts and then falls back to "Install". With the iPhone on a
+  cable and the Watch unlocked on your wrist, open Xcode > Window > Devices and Simulators until the
+  Watch shows under the iPhone (accept "Trust" on the Watch), turn on Settings > Privacy & Security >
+  Developer Mode on the Watch (it restarts), then pick the **ForgeLabWatch** scheme with the Watch as
+  the destination and run once. After that the ForgeLab scheme installs both.
 - Zones are shares of the max heart rate in Settings (`max_hr`); with none set, there are no zone
   minutes. The summary shows average and max heart rate, calories and minutes per zone, and they go
   to Prometheus with the finish.
