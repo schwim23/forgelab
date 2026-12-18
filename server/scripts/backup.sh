@@ -2,6 +2,7 @@
 # Nightly pg_dump of the Forge Lab database into ./backups, keeping BACKUP_KEEP_DAYS days.
 # Runs as the `backup` service; `make backup-now` runs one dump immediately.
 set -euo pipefail
+umask 077  # dumps readable only by the owner
 
 BACKUP_DIR=/backups
 BACKUP_AT=${BACKUP_AT:-03:15}
