@@ -108,7 +108,7 @@ struct ProfileEditor: View {
             }
             toggle("Cable machine or functional trainer", \.cable)
             toggle("Smith machine", \.smith)
-            Picker("Bench", selection: Binding(get: { items.bench ?? .none }, set: { items.bench = $0 })) {
+            Picker("Bench", selection: Binding(get: { items.bench ?? Schemas.ProfileItems.BenchPayload.none }, set: { items.bench = $0 })) {
                 Text("None").tag(Schemas.ProfileItems.BenchPayload.none)
                 Text("Flat").tag(Schemas.ProfileItems.BenchPayload.flat)
                 Text("Adjustable").tag(Schemas.ProfileItems.BenchPayload.adjustable)
