@@ -105,48 +105,64 @@ Safer: restore into a scratch database first and compare row counts before touch
 the live one (`createdb -U forgelab forgelab_restore_test`, restore with
 `-d forgelab_restore_test --no-owner`, then `dropdb` it when done).
 
-#### Off-site copies (Google Drive, encrypted)
+#### Off-site copies (S3, encrypted)
 
-The `offsite` container (rclone) copies the dumps to Google Drive every day at 03:45
+The `offsite` container (rclone) copies the dumps to an S3 bucket every day at 03:45
 (`OFFSITE_AT`), after the 03:15 dump. Files go through an rclone **crypt** remote, so
-Drive only ever sees encrypted names and contents, in a folder called
-`forgelab-backups`. Copies older than 60 days (`OFFSITE_KEEP_DAYS`) are deleted from
-Drive. Only `forgelab_*.dump` files are sent; `.env` is never mounted into the container.
+S3 only ever holds encrypted names and contents, under `forgelab/` in the bucket.
+Copies older than 60 days (`OFFSITE_KEEP_DAYS`) are deleted. Only `forgelab_*.dump`
+files are sent; `.env` is never mounted into the container.
 
-The rclone config (Drive token and the obscured crypt passwords) lives in
-`server/rclone/rclone.conf`, which is gitignored. Until it exists, the container just
-logs "not configured" each night.
+The rclone config (the bucket's access key and the obscured encryption passwords) lives
+in `server/rclone/rclone.conf`, which is gitignored and readable only by its owner.
+Until it exists, the container just logs "not configured" each night.
 
-One-time setup, run in `server/`:
+One-time setup:
 
-1. `make rclone-config`, then `n` for a new remote:
-   - name `gdrive`, storage `drive`, leave client id/secret blank, scope `drive.file`
-     (rclone can only see files it created), no service account, no advanced config.
-   - "Use web browser to automatically authenticate?" → `n`. rclone prints an
-     `rclone authorize "drive" "..."` command. Run that on a computer with a browser
-     and rclone installed (on a Mac: `brew install rclone`), sign in to Google, and
-     paste the token it prints back into the prompt. Shared drive: `n`.
-2. Still in the config menu, `n` again:
-   - name `forgelab-crypt`, storage `crypt`, remote `gdrive:forgelab-backups`,
-     filename encryption `standard`, directory name encryption `true`.
-   - Password: choose your own (`y`), then a second password (the salt) too.
-     **Save both in a password manager.** Without them the copies cannot be
-     decrypted.
-   - `q` to quit.
-3. `make offsite-now` to send the current dumps; it should end with "N dumps in Drive".
+1. **Bucket** (AWS console, S3, Create bucket): a unique name such as
+   `forgelab-backups-<something>`, region `us-east-1`, Block *all* public access on
+   (the default), Bucket Versioning **Enable**. Then Management, Create lifecycle rule,
+   name `expire-old-versions`, apply to all objects, actions "Permanently delete
+   noncurrent versions of objects" (30 days) and "Delete expired object delete markers". Versioning means a stolen key can't
+   destroy the backups; the rule cleans up after the nightly prune.
+2. **User** (IAM, Users, Create user): name `forgelab-backup`, no console access, no
+   groups. Then Add permissions, Create inline policy, JSON, with your bucket name:
 
-To restore from Drive, in `server/`:
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       { "Effect": "Allow", "Action": "s3:ListBucket",
+         "Resource": "arn:aws:s3:::BUCKET" },
+       { "Effect": "Allow",
+         "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject",
+                    "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"],
+         "Resource": "arn:aws:s3:::BUCKET/*" }
+     ]
+   }
+   ```
+
+   Name it `forgelab-backup-bucket`. Then Security credentials, Create access key,
+   "Application running outside AWS". Keep the tab open for the next step.
+3. In `server/`: `make offsite-setup`. It asks for the bucket name, region, access key
+   ID and secret (hidden), then two encryption passwords (hidden, each typed twice).
+   **Save both encryption passwords in a password manager.** Without them the copies
+   can never be decrypted. It finishes by checking that the key can list the bucket.
+   To redo it: `make offsite-setup FORCE=1`.
+4. `make offsite-now` sends the current dumps; it should end with "N dumps off-site".
+
+To restore from S3, in `server/`:
 
 ```sh
-docker compose run --rm --entrypoint rclone offsite lsl forgelab-crypt:   # decrypted names
+make offsite-list                       # what's there, with decrypted names
 mkdir -p restore
 docker compose run --rm --entrypoint rclone -v "$PWD/restore:/restore" offsite \
   copy forgelab-crypt:forgelab_YYYY-MM-DD_HHMM.dump /restore/
 ```
 
 then `pg_restore` the file from `restore/` as above. If this machine is gone, install
-rclone anywhere, recreate both remotes with `rclone config` using the same two
-passwords (the Drive sign-in can be redone), and run the same `copy`.
+rclone anywhere, run `scripts/offsite-setup.sh` (or `rclone config`) with an access key
+for the bucket and the same two encryption passwords, and run the same `copy`.
 
 ### Configuration (`server/.env`)
 
@@ -156,7 +172,7 @@ passwords (the Drive sign-in can be redone), and run the same `copy`.
 | `API_PORT` | 8081 | Host port on 127.0.0.1 |
 | `TZ` | America/New_York | "Today" for plans and recommendations |
 | `BACKUP_AT`, `BACKUP_KEEP_DAYS` | 03:15, 14 | Nightly dump time and retention |
-| `OFFSITE_AT`, `OFFSITE_KEEP_DAYS` | 03:45, 60 | Daily encrypted copy to Google Drive and how long Drive keeps it |
+| `OFFSITE_AT`, `OFFSITE_KEEP_DAYS` | 03:45, 60 | Daily encrypted copy to S3 and how long it is kept there |
 | `RECAP_ENABLED`, `RECAP_MODEL`, `ANTHROPIC_API_KEY` | off | Optional Claude API recap, built in M6; `POST /sessions/{id}/recap` is a 501 stub until then |
 
 Only `.env.example` is committed; `.env`, `backups/`, `rclone/` and `restore/` are ignored by git.

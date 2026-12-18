@@ -70,6 +70,7 @@ services:
       - ./backups:/backups:ro
       - ./rclone:/config
       - ./scripts/offsite.sh:/offsite.sh:ro
+      - ./scripts/offsite-setup.sh:/offsite-setup.sh:ro
 
 volumes:
   pgdata:

@@ -1,7 +1,7 @@
 # Run from server/. Everything runs in Docker; nothing is installed on the host.
 COMPOSE := docker compose
 
-.PHONY: up down restart logs ps build test test-unit openapi token tokens migrate revision backup-now offsite-now rclone-config psql
+.PHONY: up down restart logs ps build test test-unit openapi token tokens migrate revision backup-now offsite-now offsite-setup offsite-list psql
 
 up:            ## build and start the stack
 	$(COMPOSE) up -d --build
@@ -47,11 +47,14 @@ revision:      ## make revision MSG="add something"
 backup-now:
 	$(COMPOSE) exec backup /bin/bash /backup.sh --once
 
-offsite-now:   ## copy the dumps to Google Drive, encrypted, now
+offsite-now:   ## copy the dumps to S3, encrypted, now
 	$(COMPOSE) run --rm offsite --once
 
-rclone-config: ## set up the Drive and encryption remotes (interactive)
-	$(COMPOSE) run --rm --entrypoint rclone offsite config
+offsite-setup: ## one-time: S3 key, bucket and encryption passwords (hidden prompts)
+	$(COMPOSE) run --rm --entrypoint /bin/sh offsite /offsite-setup.sh $(if $(FORCE),--force)
+
+offsite-list:  ## list the encrypted copies in S3, with decrypted names
+	$(COMPOSE) run --rm --entrypoint rclone offsite lsl forgelab-crypt:
 
 psql:
 	$(COMPOSE) exec db psql -U forgelab forgelab
