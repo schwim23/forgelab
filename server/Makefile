@@ -1,7 +1,7 @@
 # Run from server/. Everything runs in Docker; nothing is installed on the host.
 COMPOSE := docker compose
 
-.PHONY: up down restart logs ps build test test-unit openapi token tokens migrate revision backup-now psql
+.PHONY: up down restart logs ps build test test-unit openapi token tokens migrate revision backup-now offsite-now rclone-config psql
 
 up:            ## build and start the stack
 	$(COMPOSE) up -d --build
@@ -46,6 +46,12 @@ revision:      ## make revision MSG="add something"
 
 backup-now:
 	$(COMPOSE) exec backup /bin/bash /backup.sh --once
+
+offsite-now:   ## copy the dumps to Google Drive, encrypted, now
+	$(COMPOSE) run --rm offsite --once
+
+rclone-config: ## set up the Drive and encryption remotes (interactive)
+	$(COMPOSE) run --rm --entrypoint rclone offsite config
 
 psql:
 	$(COMPOSE) exec db psql -U forgelab forgelab

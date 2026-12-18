@@ -55,5 +55,21 @@ services:
       db:
         condition: service_healthy
 
+  offsite:
+    image: rclone/rclone:latest
+    restart: unless-stopped
+    user: "${BACKUP_UID:-1000}:${BACKUP_GID:-1000}"
+    entrypoint: ["/bin/sh", "/offsite.sh"]
+    environment:
+      TZ: ${TZ:-America/New_York}
+      HOME: /tmp
+      RCLONE_CONFIG: /config/rclone.conf
+      OFFSITE_AT: ${OFFSITE_AT:-03:45}
+      OFFSITE_KEEP_DAYS: ${OFFSITE_KEEP_DAYS:-60}
+    volumes:
+      - ./backups:/backups:ro
+      - ./rclone:/config
+      - ./scripts/offsite.sh:/offsite.sh:ro
+
 volumes:
   pgdata:

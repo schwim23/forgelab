@@ -101,6 +101,53 @@ immediately. To restore a dump into the running database:
 docker compose exec -T db pg_restore -U forgelab -d forgelab --clean --if-exists < backups/forgelab_YYYY-MM-DD_HHMM.dump
 ```
 
+Safer: restore into a scratch database first and compare row counts before touching
+the live one (`createdb -U forgelab forgelab_restore_test`, restore with
+`-d forgelab_restore_test --no-owner`, then `dropdb` it when done).
+
+#### Off-site copies (Google Drive, encrypted)
+
+The `offsite` container (rclone) copies the dumps to Google Drive every day at 03:45
+(`OFFSITE_AT`), after the 03:15 dump. Files go through an rclone **crypt** remote, so
+Drive only ever sees encrypted names and contents, in a folder called
+`forgelab-backups`. Copies older than 60 days (`OFFSITE_KEEP_DAYS`) are deleted from
+Drive. Only `forgelab_*.dump` files are sent; `.env` is never mounted into the container.
+
+The rclone config (Drive token and the obscured crypt passwords) lives in
+`server/rclone/rclone.conf`, which is gitignored. Until it exists, the container just
+logs "not configured" each night.
+
+One-time setup, run in `server/`:
+
+1. `make rclone-config`, then `n` for a new remote:
+   - name `gdrive`, storage `drive`, leave client id/secret blank, scope `drive.file`
+     (rclone can only see files it created), no service account, no advanced config.
+   - "Use web browser to automatically authenticate?" → `n`. rclone prints an
+     `rclone authorize "drive" "..."` command. Run that on a computer with a browser
+     and rclone installed (on a Mac: `brew install rclone`), sign in to Google, and
+     paste the token it prints back into the prompt. Shared drive: `n`.
+2. Still in the config menu, `n` again:
+   - name `forgelab-crypt`, storage `crypt`, remote `gdrive:forgelab-backups`,
+     filename encryption `standard`, directory name encryption `true`.
+   - Password: choose your own (`y`), then a second password (the salt) too.
+     **Save both in a password manager.** Without them the copies cannot be
+     decrypted.
+   - `q` to quit.
+3. `make offsite-now` to send the current dumps; it should end with "N dumps in Drive".
+
+To restore from Drive, in `server/`:
+
+```sh
+docker compose run --rm --entrypoint rclone offsite lsl forgelab-crypt:   # decrypted names
+mkdir -p restore
+docker compose run --rm --entrypoint rclone -v "$PWD/restore:/restore" offsite \
+  copy forgelab-crypt:forgelab_YYYY-MM-DD_HHMM.dump /restore/
+```
+
+then `pg_restore` the file from `restore/` as above. If this machine is gone, install
+rclone anywhere, recreate both remotes with `rclone config` using the same two
+passwords (the Drive sign-in can be redone), and run the same `copy`.
+
 ### Configuration (`server/.env`)
 
 | Variable | Default | What it does |
@@ -109,9 +156,10 @@ docker compose exec -T db pg_restore -U forgelab -d forgelab --clean --if-exists
 | `API_PORT` | 8081 | Host port on 127.0.0.1 |
 | `TZ` | America/New_York | "Today" for plans and recommendations |
 | `BACKUP_AT`, `BACKUP_KEEP_DAYS` | 03:15, 14 | Nightly dump time and retention |
+| `OFFSITE_AT`, `OFFSITE_KEEP_DAYS` | 03:45, 60 | Daily encrypted copy to Google Drive and how long Drive keeps it |
 | `RECAP_ENABLED`, `RECAP_MODEL`, `ANTHROPIC_API_KEY` | off | Optional Claude API recap, built in M6; `POST /sessions/{id}/recap` is a 501 stub until then |
 
-Only `.env.example` is committed; `.env` and `backups/` are ignored by git.
+Only `.env.example` is committed; `.env`, `backups/`, `rclone/` and `restore/` are ignored by git.
 
 ### AI coach (optional)
 
