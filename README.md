@@ -148,7 +148,9 @@ One-time setup:
    ID and secret (hidden), then two encryption passwords (hidden, each typed twice).
    **Save both encryption passwords in a password manager.** Without them the copies
    can never be decrypted. It finishes by checking that the key can list the bucket.
-   To redo it: `make offsite-setup FORCE=1`.
+   If `rclone.conf` already holds the `forgelab-s3` remote (as on Prometheus, where it
+   was written straight from `aws iam create-access-key`), it asks only for the two
+   passwords. To start over: `make offsite-setup FORCE=1`.
 4. `make offsite-now` sends the current dumps; it should end with "N dumps off-site".
 
 To restore from S3, in `server/`:
