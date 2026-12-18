@@ -128,6 +128,10 @@ enum VoiceGrammar {
         if let i = w.firstIndex(where: { $0 == "one" }), i > 0, ["that", "this"].contains(w[i - 1]) { w.removeSubrange((i - 1)...i) }
         // "eight to failure"
         if let i = w.firstIndex(of: "failure"), i > 0, w[i - 1] == "to" { w.remove(at: i - 1) }
+        // "left side done", "ten on the right": the card knows which side it is.
+        w.removeAll { ["left", "right", "side", "sides"].contains($0) }
+        if w.last == "the" { w.removeLast() }
+        if w.last == "on" { w.removeLast() }
         w = w.filter { !fillers.contains($0) }
         w.removeAll { doneWords.contains($0) || feelWords.contains($0) || $0 == "felt" || $0 == "feels" || $0 == "was" || $0 == "too" || $0 == "pretty" || $0 == "very" || $0 == "really" }
         // reps [reps] [at|with weight [pounds]]

@@ -1,9 +1,10 @@
 """Coach endpoints with the Claude API mocked (a fake coach in place of get_coach)."""
 
+import uuid
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.coach.client import CoachUnavailable, get_coach
 from app.config import today
@@ -104,6 +105,42 @@ def test_finishing_writes_a_session_review_and_recap_returns_it(client, auth, db
     facts = fake.calls[0]
     assert facts["this_session"]["effort_rpe"] == 7
     assert facts["lifts"][0]["id"] == "goblet_squat"
+
+
+def test_recap_asked_for_while_the_review_is_being_written(client, auth, db, use_coach, monkeypatch):
+    """The app asks as soon as the finish is saved, while the background task is still writing."""
+    import threading
+    import time
+
+    from app.db import new_session
+    from app.models import SessionRow
+    from app.routes import sessions as route
+
+    sess, _ = _session_with_sets(client, auth, today(), 50)
+    db.execute(delete(CoachReview))
+    db.commit()
+    real, calls = route.write_review, []
+
+    def slow(*args, **kwargs):
+        calls.append(1)
+        time.sleep(0.3)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(route, "write_review", slow)
+    ids, errors = [], []
+
+    def ask():
+        try:
+            with new_session() as own:
+                row = route._session_review(own, own.get(SessionRow, uuid.UUID(sess["id"])), None)
+                ids.append(row.id)
+        except Exception as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    threads = [threading.Thread(target=ask) for _ in range(3)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert not errors and len(calls) == 1 and len(ids) == 3 and len(set(ids)) == 1
 
 
 def test_review_failure_never_breaks_finishing(client, auth, db, use_coach):

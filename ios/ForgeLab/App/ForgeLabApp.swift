@@ -25,13 +25,14 @@ struct ForgeLabApp: App {
 struct Root: View {
     @Bindable var app: AppModel
     @Environment(\.scenePhase) private var phase
+    @State private var wasAway = false
 
     var body: some View {
         TabView(selection: $app.tab) {
-            Tab("Today", systemImage: "sun.max", value: AppModel.Tab.today) { TodayView() }
-            Tab("Build", systemImage: "square.stack.3d.up", value: AppModel.Tab.build) { BuildView() }
-            Tab("Coach", systemImage: "sparkles", value: AppModel.Tab.coach) { CoachView() }
-            Tab("History", systemImage: "clock.arrow.circlepath", value: AppModel.Tab.history) { HistoryView() }
+            Tab("Today", systemImage: "sun.max", value: AppModel.Tab.today) { TodayView().safeAreaInset(edge: .bottom) { WorkoutBar() } }
+            Tab("Build", systemImage: "square.stack.3d.up", value: AppModel.Tab.build) { BuildView().safeAreaInset(edge: .bottom) { WorkoutBar() } }
+            Tab("Coach", systemImage: "sparkles", value: AppModel.Tab.coach) { CoachView().safeAreaInset(edge: .bottom) { WorkoutBar() } }
+            Tab("History", systemImage: "clock.arrow.circlepath", value: AppModel.Tab.history) { HistoryView().safeAreaInset(edge: .bottom) { WorkoutBar() } }
         }
         .environment(app)
         .fullScreenCover(isPresented: $app.showWorkout) {
@@ -41,8 +42,13 @@ struct Root: View {
             await app.checkHealth()
             await app.queue.flush()
         }
+        // A tap on the Live Activity, or coming back to the app, goes to the running workout.
+        .onOpenURL { if $0 == WorkoutActivityAttributes.openURL { app.openWorkout() } }
         .onChange(of: phase) { _, now in
+            if now == .background { wasAway = true }
             guard now == .active else { return }
+            if wasAway { app.openWorkout() }
+            wasAway = false
             Task {
                 await app.checkHealth()
                 await app.queue.flush()

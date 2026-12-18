@@ -5,19 +5,14 @@ import Foundation
 enum Cue {
     /// Said when a card comes up: "Smith bench press, set two of three. Eight to ten at ninety-five."
     static func intro(_ card: Card) -> String {
+        if card.side == .right {  // straight after the left: the move and the set were just said
+            return (["Now the right side"] + [amount(card)].compactMap { $0 }).joined(separator: ". ") + "."
+        }
         switch card.kind {
         case .lift:
             var line = card.name
             if card.sets > 1 { line += ", \(card.partKind == "strength" ? "set" : "round") \(word(card.setNo)) of \(word(card.sets))" }
-            var target: [String] = []
-            switch (card.repsLow, card.repsHigh) {
-            case let (l?, h?) where l != h: target.append("\(word(l)) to \(word(h))")
-            case let (l?, _): target.append(word(l))
-            case let (nil, h?): target.append(word(h))
-            default: if let s = card.seconds { target.append(duration(Double(s))) }
-            }
-            if let w = card.weight { target.append("at \(VoiceNumbers.spoken(w))") }
-            return line + (target.isEmpty ? "." : ". " + target.joined(separator: " ").capitalizedFirst + ".")
+            return ([line, sides(card), amount(card)].compactMap { $0 }).joined(separator: ". ") + "."
         case .run:
             if card.onTreadmill, let d = card.distanceMi, let mph = card.targetMph {
                 return "Run: \(distance(d)) at \(VoiceNumbers.speed(mph))."
@@ -26,10 +21,30 @@ enum Cue {
             let what = card.mode == "bike" ? "Bike, \(effort) effort" : "\(card.name), \(effort) effort"
             return "\(what), \(duration(card.plannedSeconds))."
         case .hold, .stretch:
+            if let sides = sides(card) { return [card.name, sides, amount(card)].compactMap { $0 }.joined(separator: ". ") + "." }
             return card.plannedSeconds > 0 ? "\(card.name), \(duration(card.plannedSeconds))." : "\(card.name)."
         case .rest:
             return "Rest, \(duration(card.plannedSeconds))."
         }
+    }
+
+    private static func sides(_ card: Card) -> String? { card.side == .left ? "Left side first" : card.sideLine }
+
+    /// "Eight to ten at fifty", or "Thirty seconds" for a hold.
+    private static func amount(_ card: Card) -> String? {
+        var target: [String] = []
+        if card.kind == .lift {
+            switch (card.repsLow, card.repsHigh) {
+            case let (l?, h?) where l != h: target.append("\(word(l)) to \(word(h))")
+            case let (l?, _): target.append(word(l))
+            case let (nil, h?): target.append(word(h))
+            default: if let s = card.seconds { target.append(duration(Double(s))) }
+            }
+            if let w = card.weight { target.append("at \(VoiceNumbers.spoken(w))") }
+        } else if card.plannedSeconds > 0 {
+            target.append(duration(card.plannedSeconds))
+        }
+        return target.isEmpty ? nil : target.joined(separator: " ").capitalizedFirst
     }
 
     /// Said as a clock passes a mark: the last 30 and 10 seconds of a run, the last 10 of a rest or hold.
@@ -47,7 +62,7 @@ enum Cue {
     /// "How am I doing?"
     static func status(_ w: Workout, at now: Date, heartRate: Int?) -> String {
         // Sets done, plus the counted lifts still ahead (this one included).
-        let planned = w.sets.count + w.cards.suffix(w.cardsLeft).filter { $0.kind == .lift && $0.exerciseId != nil && !$0.isTimed }.count
+        let planned = w.sets.count + w.cards.suffix(w.cardsLeft).filter { $0.kind == .lift && $0.exerciseId != nil && !$0.isTimed && $0.side != .left }.count
         var parts = ["\(minutes(w.timeLeft(at: now))) left", "\(word(w.sets.count)) of \(word(max(planned, w.sets.count))) sets done"]
         if let hr = heartRate { parts.insert("Heart rate \(word(hr))", at: 0) }
         if w.runMiles > 0 { parts.append("\(VoiceNumbers.spoken((w.runMiles * 100).rounded() / 100)) miles run") }
@@ -57,7 +72,7 @@ enum Cue {
     /// "What's next?"
     static func whatsNext(_ w: Workout) -> String {
         guard let next = w.upNext else { return "That's the last one." }
-        return "Next: " + intro(next)
+        return next.side == .right ? "Next: the right side." : "Next: " + intro(next)
     }
 
     /// "How many left?"
@@ -66,7 +81,7 @@ enum Cue {
         var parts: [String] = []
         let later = w.cards.dropFirst(w.cards.count - w.cardsLeft)
         if card.partKind == "strength", card.kind == .lift {
-            let sets = later.filter { $0.itemId == card.itemId && $0.kind == .lift }.count
+            let sets = later.filter { $0.itemId == card.itemId && $0.kind == .lift && $0.side != .left }.count
             parts.append(sets == 1 ? "This is the last set" : "\(word(sets)) sets of this one left, this one included")
         } else if card.rounds > 1 {
             let rounds = card.rounds - card.round + 1
@@ -118,7 +133,7 @@ struct CueTracker {
             return []
         }
         // A new card, or the same card changed by a swap: say it.
-        let key = "\(w.cardsLeft)|\(card.itemId)|\(card.setNo)|\(card.name)"
+        let key = "\(w.cardsLeft)|\(card.itemId)|\(card.setNo)|\(card.name)|\(card.side?.rawValue ?? "")"
         if key != lastKey {
             (lastKey, lastLeft) = (key, w.remaining(at: now))
             return [Cue.intro(card)]
@@ -162,6 +177,7 @@ final class CommandRunner {
             let r = reps ?? t.reps
             let wt = weight ?? t.weight
             t.done(reps: r, weight: wt, rir: rir)
+            if card.side == .left { return "Left side done." }
             return Cue.logged(reps: r, weight: wt)
         case .next:
             t.next()
@@ -183,6 +199,7 @@ final class CommandRunner {
         case .rest:
             if card.kind == .lift && !card.isTimed {
                 t.done(reps: t.reps, weight: t.weight, rir: nil)
+                if card.side == .left { return "Left side done." }
                 return Cue.logged(reps: t.reps, weight: t.weight)
             }
             return card.kind == .rest ? "Resting." : "Not a rest yet."

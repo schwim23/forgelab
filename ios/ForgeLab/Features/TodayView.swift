@@ -12,13 +12,6 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     if let health = app.health { Problem(text: health) }
-                    if let workout = app.workout {
-                        Button(workout.workout.isFinished ? "Finish the summary" : "Back to the workout") {
-                            _ = workout
-                            app.showWorkout = true
-                        }
-                        .buttonStyle(Primary())
-                    }
                     recommendation
                     Week(history: app.history)
                     outside

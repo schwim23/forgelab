@@ -18,6 +18,10 @@ final class WatchWorkout: NSObject {
     private(set) var heartRate: Double?
     private(set) var calories: Double?
     private(set) var zone: Int?
+    /// The phone's current move, its side and set, and what the button does.
+    private(set) var move: String?
+    private(set) var detail: String?
+    private(set) var button = "Done set"
     private(set) var startedAt: Date?
     private var collectingSince: Date?
     private(set) var state = "Start a workout on your iPhone"
@@ -89,6 +93,7 @@ final class WatchWorkout: NSObject {
 
     private func begin(at start: Date) {
         (heartRate, calories, zone) = (nil, nil, nil)
+        (move, detail, button) = (nil, nil, "Done set")
         (running, startedAt, state) = (true, start, "Running")
         collectingSince = Date()
         (mirrored, lostSince) = (false, Date())
@@ -229,6 +234,8 @@ final class WatchWorkout: NSObject {
         case .zones(let max):
             zones = HeartZones(maxHR: max)
             if let heartRate { zone = zones?.zone(heartRate) }
+        case let .now(move, detail, button):
+            (self.move, self.detail, self.button) = (move, detail, button)
         case .pulse, .doneSet:
             break
         }

@@ -16,6 +16,16 @@ extension Card {
         }
     }
 
+    /// The button that finishes this card, on the phone.
+    var doneLabel: String { side.map { "\($0.label) done" } ?? "Done" }
+
+    /// The same on the Watch, where one button does whatever comes next.
+    func watchButton(running: Bool) -> String {
+        if kind == .rest || kind == .stretch { return "Next" }
+        if isTimed { return running ? "Done" : "Start" }
+        return side == nil ? "Done set" : doneLabel
+    }
+
     /// "Circuit, round 2 of 3".
     var partLine: String { partKind.partName + (rounds > 1 ? ", round \(round) of \(rounds)" : "") }
 
@@ -36,11 +46,11 @@ extension Workout {
         return .init(
             part: card?.partLine ?? "Done",
             move: card?.name ?? "Workout done",
-            detail: card.map { [$0.setLine, $0.target].compactMap { $0 }.joined(separator: " · ") }?.nilIfEmpty,
+            detail: card.map { [$0.sideLine, $0.setLine, $0.target].compactMap { $0 }.joined(separator: " · ") }?.nilIfEmpty,
             clockEnd: running ? now.addingTimeInterval(left ?? 0) : nil,
             clockSeconds: running ? nil : card.flatMap { $0.isTimed ? (left ?? $0.plannedSeconds) : nil },
             paused: isPaused,
-            next: upNext?.name,
+            next: upNext?.fullName,
             heartRate: heartRate,
             zone: card?.kind == .run ? card?.zone : heartZone,
             sessionEnd: isPaused ? nil : now.addingTimeInterval(timeLeft(at: now)),

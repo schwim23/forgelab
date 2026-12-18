@@ -298,7 +298,8 @@ open ForgeLab.xcodeproj      # scheme ForgeLab, your iPhone, Run
   loud the mic hears you, the words as they're heard, and in orange whatever is stopping it (no
   microphone access, the speech model still downloading, the mic in use elsewhere). With the phone
   on a cable, `log stream --predicate 'subsystem == "com.schwim23.forgelab"'` on the Mac shows each step.
-- The Lock Screen and Dynamic Island show the move and the countdown (a Live Activity).
+- The Lock Screen and Dynamic Island show the move, its side and the countdown (a Live Activity). Tap
+  it to open the Workout screen.
 
 ### TV: AirPlay and Google Cast
 
@@ -328,8 +329,9 @@ Live Activity carry on. `ForgeLab/Data/TV.swift` has both.
 
 - Starting a workout on the phone opens Forge Lab on the Watch, which runs a Functional Strength
   Training workout and mirrors it to the phone: heart rate and calories every few seconds, on the
-  Workout screen and the Lock Screen. The Watch shows heart rate, zone, the timer and a **Done set**
-  button, and taps your wrist 5 seconds before each rest ends. Ending the workout on the phone ends it
+  Workout screen and the Lock Screen. The Watch shows the move, its side and set, heart
+  rate, zone, the timer and a button that does what the phone's does (**Done set**, **Left side done**,
+  **Start**), and taps your wrist 5 seconds before each rest ends. Ending the workout on the phone ends it
   on the Watch, which saves one workout to Apple Health.
 - **Apple Health without the Watch:** when no Watch workout is running at the end (no Watch, the app
   never opened on it, or it dropped out), the phone saves the Functional Strength Training workout
@@ -371,18 +373,25 @@ Live Activity carry on. `ForgeLab/Data/TV.swift` has both.
   notes, the workout log's columns.
 - After you save a workout, the summary shows the coach's review of that session (`POST
   /sessions/{id}/recap`): the AI coach's when it's on, the rules' otherwise.
+  It can take a minute; the summary waits for it, and it's always in the Coach tab too.
 
 ### How a workout runs
 
 - Build asks Prometheus for a plan; Start runs it **on the phone**: the plan is flattened into
   one card per set, run, hold, rest or stretch (`ForgeLab/Engine`), so Wi-Fi or a server restart
   never stops a workout.
+- **Left and right:** a one-sided set is two cards, left side then right, with no rest between. The
+  right side's reps and weight start from the left's, and the pair logs as one set (the lower of the
+  two). Moves that alternate (dead bug, renegade row, walking lunge) stay one card that says so, and
+  so do loaded carries. The list is `Sides` in `ForgeLab/Engine/Card.swift`.
 - Rests and stretches start by themselves. Runs and holds wait for **Start**, except a run straight after
   a run. A run counts down distance / speed; **+** and **−** change the speed and recount the time left.
 - Every set, run, skip, swap and note goes into a SwiftData queue with its own client id and is sent
   to `POST /sessions/{id}/events` whenever Prometheus answers (every 20 seconds, and on each change).
   Resending never logs twice. Today shows how many are waiting.
 - The workout is saved on the phone after every change, so closing the app picks it up where it was.
+- The top-left arrow hides the Workout screen; the workout carries on. A bar at the bottom of every
+  tab shows the current move and goes back, as do tapping the Live Activity and reopening the app.
 - Every button calls `WorkoutCommands` (`ForgeLab/Engine/WorkoutCommands.swift`), the protocol
   voice will drive in M3.
 

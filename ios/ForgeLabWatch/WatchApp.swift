@@ -47,25 +47,37 @@ struct WatchView: View {
     private func content(at now: Date) -> some View {
         VStack(spacing: 4) {
             let note = workout.note(at: now)
+            // With a move at the top there's less room: the numbers shrink and share lines.
+            let compact = workout.running && workout.move != nil
+            if compact, let move = workout.move {
+                VStack(spacing: 0) {
+                    Text(move).font(.footnote.bold())
+                    if let detail = workout.detail { Text(detail).font(.caption2).foregroundStyle(zoneColor(nil)) }
+                }
+                .lineLimit(1).minimumScaleFactor(0.7)
+            }
             if let note {
                 Text(note).font(.caption2).multilineTextAlignment(.center).minimumScaleFactor(0.7)
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Image(systemName: "heart.fill").foregroundStyle(zoneColor(workout.zone))
                     Text(workout.heartRate.map { String(format: "%.0f", $0) } ?? "–")
-                        .font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
+                        .font(.system(size: compact ? 30 : 44, weight: .bold, design: .rounded)).monospacedDigit()
+                    if compact { zone }
                 }
-                Text(workout.zone.map { "Zone \($0)" } ?? "bpm").font(.footnote).foregroundStyle(zoneColor(workout.zone))
+                if !compact { zone }
             }
-            if let start = workout.startedAt {
-                Text(Duration.seconds(now.timeIntervalSince(start)).formatted(.time(pattern: .minuteSecond)))
-                    .font(.title3).monospacedDigit()
-            }
-            if note == nil || workout.calories != nil {
-                Text(workout.calories.map { String(format: "%.0f kcal", $0) } ?? "– kcal").font(.footnote)
+            (compact ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 4))) {
+                if let start = workout.startedAt {
+                    Text(Duration.seconds(now.timeIntervalSince(start)).formatted(.time(pattern: .minuteSecond)))
+                        .font(compact ? .footnote : .title3).monospacedDigit()
+                }
+                if note == nil || workout.calories != nil {
+                    Text(workout.calories.map { String(format: "%.0f kcal", $0) } ?? "– kcal").font(.footnote)
+                }
             }
             if workout.running {
-                Button("Done set") { workout.doneSet() }
+                Button(workout.button) { workout.doneSet() }
                     .tint(Color(red: 1.0, green: 0.42, blue: 0.17))
                 Button("End") { ending = true }.font(.footnote).buttonStyle(.plain).foregroundStyle(.secondary).padding(.top, 2)
             } else {
@@ -74,6 +86,10 @@ struct WatchView: View {
                 Button("Start") { Task { await workout.start() } }
             }
         }
+    }
+
+    private var zone: some View {
+        Text(workout.zone.map { "Zone \($0)" } ?? "bpm").font(.footnote).foregroundStyle(zoneColor(workout.zone))
     }
 
     private func zoneColor(_ zone: Int?) -> Color {

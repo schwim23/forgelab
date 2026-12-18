@@ -1,10 +1,12 @@
 import logging
+import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..config import local_date
@@ -168,17 +170,34 @@ def finish(session_id: uuid.UUID, body: FinishIn, tasks: BackgroundTasks,
     return FinishOut(session_id=s.id, new_bests=bests, next_weights=nexts)
 
 
+# The app may ask for the recap while the background task is still writing it. One at a time, so the
+# second finds the first's review instead of paying for another and hitting the one-per-session rule.
+_review_lock = threading.Lock()
+
+
+def _session_review(db: Session, s: SessionRow, coach: Coach | None) -> CoachReview:
+    find = select(CoachReview).where(CoachReview.session_id == s.id)
+    session_id, day = s.id, local_date(s.started_at)
+    with _review_lock:
+        row = db.scalar(find)
+        if row is None:
+            try:
+                row = write_review(db, "session", day - timedelta(days=27), day, coach, session_id,
+                                   off_reason="" if coach else off_reason())
+            except IntegrityError:  # written by another process meanwhile
+                db.rollback()
+                row = db.scalar(select(CoachReview).where(CoachReview.session_id == session_id))
+                if row is None:
+                    raise
+    return row
+
+
 def write_session_review(session_id: uuid.UUID, coach: Coach | None) -> None:
     """After a workout: the session's progress review, whose headline is the recap. Runs after
     the finish response is sent, in its own db session; a failure never touches the session."""
     try:
         with new_session() as db:
-            if db.scalar(select(CoachReview.id).where(CoachReview.session_id == session_id)):
-                return
-            s = db.get(SessionRow, session_id)
-            day = local_date(s.started_at)
-            write_review(db, "session", day - timedelta(days=27), day, coach, session_id,
-                         off_reason="" if coach else off_reason())
+            _session_review(db, db.get(SessionRow, session_id), coach)
     except Exception:  # noqa: BLE001 - a review must never break finishing a workout
         log.exception("session review failed for %s", session_id)
 
@@ -190,9 +209,4 @@ def recap(session_id: uuid.UUID, db: Session = Depends(get_db),
     s = _session(db, session_id)
     if s.status != "finished":
         raise HTTPException(409, "Finish the session first")
-    row = db.scalar(select(CoachReview).where(CoachReview.session_id == session_id))
-    if row is None:
-        day = local_date(s.started_at)
-        row = write_review(db, "session", day - timedelta(days=27), day, coach, session_id,
-                           off_reason="" if coach else off_reason())
-    return review_out(row)
+    return review_out(_session_review(db, s, coach))

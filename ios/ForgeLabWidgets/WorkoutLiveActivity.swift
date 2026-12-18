@@ -28,6 +28,7 @@ struct WorkoutLiveActivity: Widget {
             LockScreen(state: context.state, travel: context.attributes.travel)
                 .activityBackgroundTint(Color.black.opacity(0.85))
                 .activitySystemActionForegroundColor(ember)
+                .widgetURL(WorkoutActivityAttributes.openURL)
         } dynamicIsland: { context in
             let s = context.state
             return DynamicIsland {
@@ -43,7 +44,7 @@ struct WorkoutLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.move).font(.headline).lineLimit(1)
-                        if let detail = s.detail { Text(detail).font(.subheadline).foregroundStyle(ash).lineLimit(1) }
+                        if let detail = s.detail { Text(detail).font(.subheadline).foregroundStyle(ash).lineLimit(1).minimumScaleFactor(0.7) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -55,6 +56,7 @@ struct WorkoutLiveActivity: Widget {
                 Clock(state: s).foregroundStyle(ember)
             }
             .keylineTint(ember)
+            .widgetURL(WorkoutActivityAttributes.openURL)
         }
     }
 }
@@ -79,7 +81,7 @@ struct LockScreen: View {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.move).font(.title2.bold()).lineLimit(2).minimumScaleFactor(0.7)
-                    if let detail = state.detail { Text(detail).font(.subheadline).lineLimit(1) }
+                    if let detail = state.detail { Text(detail).font(.subheadline).lineLimit(1).minimumScaleFactor(0.7) }
                     if let next = state.next { Text("Next: \(next)").font(.caption).foregroundStyle(ash).lineLimit(1) }
                 }
                 Spacer(minLength: 8)

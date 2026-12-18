@@ -234,6 +234,7 @@ struct StepLine: View {
         case let (nil, h?): parts.append("\(h)")
         default: if let s = step.seconds { parts.append(clock(Double(s))) }
         }
+        if let id = step.exerciseId, Sides.split.contains(id) || Sides.alternating.contains(id) { parts.append("each side") }
         if let w = step.weightLb { parts.append("@ \(number(w)) lb") }
         return parts.joined(separator: " ")
     }

@@ -24,6 +24,9 @@ struct WorkoutActivityAttributes: ActivityAttributes {
         var sessionSecondsLeft: Double
     }
 
+    /// What a tap on it opens: the running workout's screen.
+    static let openURL = URL(string: "forgelab://workout")!
+
     /// "upper", "lower" …
     var focus: String
     /// The travel profile's name, if any.

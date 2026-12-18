@@ -1,5 +1,34 @@
 import Foundation
 
+/// Moves done one side at a time. The library marks them `unilateral` (shared/exercises.yaml) and gives
+/// their reps or seconds per side; the plan doesn't carry that, so the app keeps the list (a test checks
+/// it against the library).
+enum Sides {
+    enum Side: String, Codable, Sendable {
+        case left, right
+        var label: String { self == .left ? "Left side" : "Right side" }
+    }
+
+    /// All of one side, then all of the other: two cards, left then right.
+    static let split: Set<String> = [
+        "single_arm_cable_press", "single_arm_cable_pulldown", "single_arm_powerblock_row", "single_arm_cable_row",
+        "half_kneeling_single_arm_press", "single_arm_cable_overhead_press", "cable_lateral_raise", "smith_split_squat",
+        "single_leg_powerblock_rdl", "powerblock_staggered_rdl", "reverse_lunge", "bulgarian_split_squat", "step_up",
+        "lateral_lunge", "powerblock_split_squat", "smith_lunge", "cable_kickback", "cable_hip_abduction", "pallof_press",
+        "side_plank", "cable_woodchop", "half_kneeling_cable_lift", "powerblock_side_bend", "leg_swing",
+        "worlds_greatest_stretch", "chest_stretch", "lat_stretch", "cross_body_shoulder", "hip_flexor_stretch",
+        "hamstring_stretch", "figure_four_glute", "quad_stretch", "thread_the_needle", "overhead_triceps_stretch",
+        "single_leg_rdl_bodyweight", "bodyweight_reverse_lunge", "bodyweight_split_squat", "single_leg_glute_bridge",
+        "band_pallof_press"
+    ]
+    /// The sides take turns, rep by rep: one card.
+    static let alternating: Set<String> = ["dead_bug", "renegade_row", "walking_lunge"]
+    /// One walk, changing hands halfway: one card.
+    static let carries: Set<String> = ["suitcase_carry", "overhead_carry"]
+
+    static func splits(_ exercise: String?) -> Bool { exercise.map(split.contains) ?? false }
+}
+
 /// One thing to do in the workout: a set of a lift, a run, a hold, a rest or a stretch.
 /// The engine flattens the plan into cards, in the order you do them (docs/api.md, "Conventions").
 struct Card: Codable, Hashable, Sendable {
@@ -28,6 +57,27 @@ struct Card: Codable, Hashable, Sendable {
     var group: Int? = nil
     /// A run away from a treadmill: "bike" or "bodyweight" intervals, timed, with an effort but no speed.
     var mode: String? = nil
+    /// Which side this card is for, when the move is done one side at a time; its other side is the next card.
+    var side: Sides.Side? = nil
+
+    /// "Left side", "Each side, taking turns", or nil for a move with no sides.
+    var sideLine: String? {
+        if let side { return side.label }
+        guard let exerciseId else { return nil }
+        if Sides.alternating.contains(exerciseId) { return "Each side, taking turns" }
+        return Sides.carries.contains(exerciseId) ? "Switch hands halfway" : nil
+    }
+
+    /// The name with its side, for "Next:".
+    var fullName: String { side.map { "\(name), \($0.label.lowercased())" } ?? name }
+
+    /// The card, or its left and right halves.
+    var bySide: [Card] {
+        var one = self
+        one.side = nil
+        guard kind != .run, kind != .rest, Sides.splits(exerciseId) else { return [one] }
+        return [Sides.Side.left, .right].map { var c = one; c.side = $0; return c }
+    }
 
     /// How the server names this step: "<part>.<step>".
     var itemId: String { "\(part).\(step)" }
@@ -163,6 +213,6 @@ extension Card {
                 }
             }
         }
-        return cards
+        return cards.flatMap(\.bySide)
     }
 }

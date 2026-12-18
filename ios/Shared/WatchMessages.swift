@@ -13,6 +13,8 @@ enum WatchMessage: Codable, Equatable, Sendable {
     case end
     /// Phone → Watch: the workout's over and the phone already saved it (the Watch was out of reach): end, save nothing.
     case discard
+    /// Phone → Watch: the move on the phone's screen ("Side plank", "Left side · Set 1 of 3") and what its button does.
+    case now(move: String, detail: String?, button: String)
     /// Phone → Watch, at the start: max heart rate from Settings, for the zone on the wrist.
     case zones(maxHR: Double)
 

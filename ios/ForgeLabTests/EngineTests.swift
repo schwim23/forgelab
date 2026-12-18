@@ -27,19 +27,21 @@ private func workout(_ parts: [PlanShape.Part], minutes: Int = 30) -> Workout {
 @Suite struct Flattening {
     @Test func aCircuitRepeatsItsMovesEachRound() throws {
         let cards = Card.cards(from: try fixture("upper30"))
-        #expect(cards.count == 5 + 3 * 4 + 5)  // warm-up, 3 rounds of 4, cool-down
+        // Warm-up, 3 rounds of 4, cool-down; one warm-up move and three stretches are a card per side.
+        #expect(cards.count == 6 + 3 * 4 + 8)
         let bench = cards.filter { $0.name == "Smith bench press" }
         #expect(bench.map(\.setNo) == [1, 2, 3])
         #expect(bench.allSatisfy { $0.sets == 3 && $0.itemId == "1.0" && $0.partKind == "circuit" })
-        #expect(cards[5...8].map(\.name) == ["Smith bench press", "Neutral-grip pulldown", "Hollow hold", "Run 0.5 mi"])
+        #expect(cards[6...9].map(\.name) == ["Smith bench press", "Neutral-grip pulldown", "Hollow hold", "Run 0.5 mi"])
     }
 
     @Test func strengthDoesEachGroupSetBySetWithItsPairAndRest() throws {
         let cards = Card.cards(from: try fixture("lower45")).filter { $0.partKind == "strength" }
-        #expect(cards.prefix(4).map(\.name) == ["Smith squat", "Side plank", "Rest", "Smith squat"])
+        #expect(cards.prefix(4).map(\.name) == ["Smith squat", "Side plank", "Side plank", "Rest"])
+        #expect(cards.prefix(4).map(\.side) == [nil, .left, .right, nil])
         #expect(cards.filter { $0.name == "Smith squat" }.map(\.setNo) == [1, 2, 3])
-        // 3 × (squat, plank, rest) + 3 × (deadlift, cable lift, rest), less the part's last rest.
-        #expect(cards.count == 9 + 8)
+        // 3 × (squat, plank left and right, rest) + 3 × (deadlift, cable lift left and right, rest), less the part's last rest.
+        #expect(cards.count == 12 + 11)
         #expect(cards.last?.name == "Half-kneeling cable lift")
     }
 
@@ -138,6 +140,105 @@ private func workout(_ parts: [PlanShape.Part], minutes: Int = 30) -> Workout {
         #expect(copy.current == w.current)
         #expect(copy.remaining(at: at(60)) == 60)
         #expect(copy.sets == w.sets)
+    }
+}
+
+@Suite struct LeftAndRight {
+    let part = PlanShape.Part(kind: "strength", minutes: 10, rounds: 1, steps: [
+        step(.lift, "Split squat", id: "bulgarian_split_squat", sets: 2, reps: 10, weight: 30,
+             swaps: [SwapChoice(exerciseId: "goblet_squat", name: "Goblet squat")]),
+        step(.rest, "Rest", seconds: 60),
+        step(.hold, "Side plank", id: "side_plank", seconds: 35),
+    ])
+
+    @Test func theListMatchesTheExerciseLibrary() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../shared/exercises.yaml")
+        let text = try String(contentsOf: file, encoding: .utf8)
+        let library = text.components(separatedBy: "\n  - id: ").dropFirst().filter { $0.contains("\n    unilateral: true") }
+            .compactMap { $0.split(separator: "\n").first.map { $0.trimmingCharacters(in: .whitespaces) } }
+        #expect(library.count > 30)
+        #expect(Set(library) == Sides.split.union(Sides.alternating).union(Sides.carries))
+        #expect(Sides.split.isDisjoint(with: Sides.alternating.union(Sides.carries)))
+    }
+
+    @Test func eachSideIsItsOwnStepAndTheSetIsLoggedOnce() {
+        var w = workout([part])
+        #expect(w.current?.side == .left && w.current?.setNo == 1)
+        #expect(w.upNext?.fullName == "Split squat, right side")
+        #expect(w.done(reps: 10, weight: 30, rir: 3, at: at(30)).isEmpty)
+        #expect(w.current?.side == .right && w.current?.setNo == 1)
+        // The weaker side counts.
+        let events = w.done(reps: 8, weight: 30, rir: 1, at: at(60))
+        #expect(events == [.set(exerciseId: "bulgarian_split_squat", setNo: 1, reps: 8, weight: 30, rir: 1, at: at(60))])
+        #expect(w.sets.count == 1)
+        #expect(w.current?.kind == .rest)
+        _ = w.tick(at: at(120))
+        #expect(w.current?.side == .left && w.current?.setNo == 2)
+    }
+
+    @Test func aHoldRunsOncePerSide() {
+        var w = workout([.init(kind: "circuit", minutes: 5, rounds: 1, steps: [step(.hold, "Side plank", id: "side_plank", seconds: 35), step(.hold, "Plank", seconds: 30)])])
+        w.startClock(at: at(0))
+        _ = w.tick(at: at(35))
+        #expect(w.current?.side == .right && !w.isRunning)  // time to turn over
+        w.startClock(at: at(40))
+        _ = w.tick(at: at(75))
+        #expect(w.current?.name == "Plank")
+    }
+
+    @Test func aLeftSideAloneStillCounts() {
+        let left = WorkoutEvent.set(exerciseId: "bulgarian_split_squat", setNo: 1, reps: 10, weight: 30, at: at(30))
+        func halfway() -> Workout { var w = workout([part]); _ = w.done(reps: 10, weight: 30, at: at(5)); return w }
+        var skipped = halfway()
+        #expect(skipped.skip(at: at(30)).first == left)
+        #expect(skipped.current?.kind == .rest)
+        var ended = halfway()
+        #expect(ended.end(at: at(30)) == [left])
+        var moved = halfway()
+        #expect(moved.next(at: at(30)) == [left])
+    }
+
+    @Test func swappingToAMoveWithNoSidesMakesOneStepASet() {
+        var w = workout([part])
+        _ = w.swap(to: SwapChoice(exerciseId: "goblet_squat", name: "Goblet squat"), at: at(5))
+        let squats = w.cards.filter { $0.name == "Goblet squat" }
+        #expect(squats.map(\.setNo) == [1, 2] && squats.allSatisfy { $0.side == nil })
+        // And back again.
+        _ = w.swap(to: SwapChoice(exerciseId: "bulgarian_split_squat", name: "Split squat"), at: at(6))
+        #expect(w.cards.filter { $0.name == "Split squat" }.map(\.side) == [.left, .right, .left, .right])
+        #expect(w.current?.side == .left)
+    }
+
+    @Test func movesThatTakeTurnsStayOneStep() {
+        let w = workout([.init(kind: "circuit", minutes: 5, rounds: 1, steps: [step(.lift, "Dead bug", id: "dead_bug", reps: 10)])])
+        #expect(w.cards.count == 1 && w.current?.sideLine == "Each side, taking turns")
+    }
+
+    @Test func theCoachAndTheLockScreenSayTheSide() {
+        var w = workout([part])
+        #expect(Cue.intro(w.current!) == "Split squat, set one of two. Left side first. Ten at thirty.")
+        #expect(w.activityState(at: at(1)).detail == "Left side · Set 1 of 2 · 10 reps · 30 lb")
+        #expect(w.current?.watchButton(running: false) == "Left side done")
+        #expect(Cue.left(w, at: at(0)).hasPrefix("Two sets"))
+        _ = w.done(reps: 10, weight: 30, at: at(30))
+        #expect(Cue.intro(w.current!) == "Now the right side. Ten at thirty.")
+        #expect(Cue.status(w, at: at(30), heartRate: nil).contains("of two sets done"))
+        #expect(VoiceGrammar.parse("left side done") == .done(reps: nil, weight: nil, rir: nil))
+        #expect(VoiceGrammar.parse("ten on the left side") == .done(reps: 10, weight: nil, rir: nil))
+        #expect(VoiceGrammar.parse("right side done") == .done(reps: nil, weight: nil, rir: nil))
+    }
+}
+
+@MainActor @Suite struct WaitingForTheReview {
+    @Test func itLooksUntilTheReviewIsThereAndOnlyThenAsks() async {
+        var looks = 0, asks = 0
+        let late = await AppModel.firstReview(every: .milliseconds(1), looks: 5, look: { looks += 1; return looks == 3 ? "review" : nil }, ask: { asks += 1; return nil })
+        #expect(late == "review" && asks == 0)
+        looks = 10
+        let asked = await AppModel.firstReview(every: .milliseconds(1), looks: 2, look: { nil as String? }, ask: { "written now" })
+        #expect(asked == "written now")
+        let none = await AppModel.firstReview(every: .milliseconds(1), looks: 2, look: { nil as String? }, ask: { nil })
+        #expect(none == nil)
     }
 }
 

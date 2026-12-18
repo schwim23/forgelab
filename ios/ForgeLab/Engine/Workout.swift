@@ -37,6 +37,15 @@ struct Workout: Codable, Sendable {
     /// Bike and bodyweight intervals done, in seconds (optional so a workout saved before travel mode still loads).
     private(set) var intervalSeconds: Double?
 
+    /// What the left side did, until the right side is done and the set is logged (optional for older saved workouts).
+    struct HalfSet: Codable, Hashable, Sendable {
+        var card: Card
+        var reps: Int
+        var weight: Double?
+        var rir: Int?
+    }
+    private(set) var leftHalf: HalfSet?
+
     // The current card's clock, in active seconds; nil until it starts.
     private(set) var clockStart: Double?
     private(set) var extraSeconds: Double = 0  // "thirty more seconds"
@@ -101,11 +110,35 @@ struct Workout: Codable, Sendable {
     mutating func done(reps: Int, weight: Double?, rir: Int? = nil, at now: Date) -> [WorkoutEvent] {
         guard let card = current, !isFinished else { return [] }
         guard card.kind == .lift, let exercise = card.exerciseId else { return next(at: now) }
-        sets.append(LoggedSet(exerciseId: exercise, name: card.name, reps: reps, weight: weight))
         // Later sets of this move start from what you just did.
         for i in cards.indices where i > index && cards[i].itemId == card.itemId { cards[i].weight = weight }
+        if card.side == .left {
+            leftHalf = HalfSet(card: card, reps: reps, weight: weight, rir: rir)
+            advance(at: now)
+            return []
+        }
+        // Both sides are one set, at the weaker side's reps and weight: what the next weights are worked out from.
+        var (reps, weight, rir) = (reps, weight, rir)
+        if card.side == .right, let left = leftHalf {
+            reps = min(reps, left.reps)
+            if let a = weight, let b = left.weight { weight = min(a, b) } else { weight = weight ?? left.weight }
+            if let a = rir, let b = left.rir { rir = min(a, b) } else { rir = rir ?? left.rir }
+        }
+        leftHalf = nil
         advance(at: now)
-        return [.set(exerciseId: exercise, setNo: card.setNo, reps: reps, weight: weight, rir: rir, at: now)]
+        return [log(exercise, card, reps: reps, weight: weight, rir: rir, at: now)]
+    }
+
+    private mutating func log(_ exercise: String, _ card: Card, reps: Int, weight: Double?, rir: Int?, at now: Date) -> WorkoutEvent {
+        sets.append(LoggedSet(exerciseId: exercise, name: card.name, reps: reps, weight: weight))
+        return .set(exerciseId: exercise, setNo: card.setNo, reps: reps, weight: weight, rir: rir, at: now)
+    }
+
+    /// The left side is done and the right won't be (skipped, swapped, ended): it still counts as the set.
+    private mutating func logLeftHalf(at now: Date) -> [WorkoutEvent] {
+        guard let left = leftHalf, let exercise = left.card.exerciseId else { return [] }
+        leftHalf = nil
+        return [log(exercise, left.card, reps: left.reps, weight: left.weight, rir: left.rir, at: now)]
     }
 
     /// Ends the current card: a run logs what was covered, a lift moves on without a set.
@@ -140,23 +173,31 @@ struct Workout: Codable, Sendable {
     mutating func skip(at now: Date) -> [WorkoutEvent] {
         guard let card = current, !isFinished else { return [] }
         let item = card.itemId
+        let half = logLeftHalf(at: now)
         cards = cards.enumerated().filter { $0.offset < index || $0.element.itemId != item }.map(\.element)
         enter(at: index, now: now)
-        return [.skip(itemId: item, exerciseId: card.exerciseId, at: now)]
+        return half + [.skip(itemId: item, exerciseId: card.exerciseId, at: now)]
     }
 
     /// Changes the current move, and its later sets, to another from the same slot.
     mutating func swap(to choice: SwapChoice, at now: Date) -> [WorkoutEvent] {
         guard let card = current, let from = card.exerciseId, !isFinished else { return [] }
         let others = card.swapOptions.filter { $0 != choice } + [SwapChoice(exerciseId: from, name: card.name)]
-        for i in cards.indices where i >= index && cards[i].itemId == card.itemId {
-            cards[i].exerciseId = choice.exerciseId
-            cards[i].name = choice.name
-            cards[i].cue = nil
-            cards[i].weight = nil  // no suggestion for a move the planner didn't pick
-            cards[i].swapOptions = others
+        let half = logLeftHalf(at: now)
+        // One card per set again, then split (or not) as the new move needs.
+        var seen = Set<[Int]>()
+        cards = Array(cards[..<index]) + cards[index...].flatMap { old -> [Card] in
+            guard old.itemId == card.itemId else { return [old] }
+            guard seen.insert([old.round, old.setNo]).inserted else { return [] }
+            var new = old
+            new.exerciseId = choice.exerciseId
+            new.name = choice.name
+            new.cue = nil
+            new.weight = nil  // no suggestion for a move the planner didn't pick
+            new.swapOptions = others
+            return new.bySide
         }
-        return [.swap(itemId: card.itemId, from: from, to: choice.exerciseId, at: now)]
+        return half + [.swap(itemId: card.itemId, from: from, to: choice.exerciseId, at: now)]
     }
 
     /// "Make today shorter": one cut in the planner's order (docs/PLAN.md): the finisher, then the
@@ -241,6 +282,7 @@ struct Workout: Codable, Sendable {
         resume(at: now)
         var events: [WorkoutEvent] = []
         if current?.kind == .run, clockStart != nil { events = runEvent(at: now, early: true) }
+        events += logLeftHalf(at: now)
         finishedAt = now
         return events
     }
@@ -250,6 +292,7 @@ struct Workout: Codable, Sendable {
     private mutating func complete(at now: Date, early: Bool) -> [WorkoutEvent] {
         var events: [WorkoutEvent] = []
         if current?.kind == .run, clockStart != nil { events = runEvent(at: now, early: early) }
+        events += logLeftHalf(at: now)
         advance(at: now)
         return events
     }

@@ -47,6 +47,8 @@ final class AppModel {
     var settings: Schemas.SettingsOut?
     /// The Workout screen is up. Hiding it leaves the workout running; only finishing it ends it.
     var showWorkout = false
+    /// The Workout screen really is on the phone's screen.
+    var workoutOnScreen = false
     var tab = Tab.today
     /// Build's picker, which Today's Start fills in.
     var request = Schemas.PlanRequest(focus: .upper, minutes: ._30, profile: ProfilePick.home, run: true, runDistanceMi: 0.5,
@@ -77,10 +79,13 @@ final class AppModel {
         watch.listen()
         watch.phoneRunning = { [weak self] in self?.workout.map { !$0.workout.isFinished } ?? false }
         watch.onPulse = { [weak self] in self?.workout?.pulse() }
-        watch.onDoneSet = { [weak self] in self?.workout?.done(reps: nil, weight: nil) }
+        watch.onDoneSet = { [weak self] in self?.workout?.wristDone() }
         if let saved = WorkoutController.restore(app: self) {
             (workout, showWorkout) = (saved, true)
-            if !saved.workout.isFinished { startVoice() }
+            if !saved.workout.isFinished {
+                saved.attach()
+                startVoice()
+            }
         }
     }
 
@@ -248,6 +253,24 @@ final class AppModel {
         }
     }
 
+    /// Waits for the review the server writes when a session is saved. Asking for it straight away would
+    /// have it written twice, and the second copy refused; so look for it first, and only ask if it doesn't come.
+    func waitForReview(session id: String) async -> Schemas.ReviewOut? {
+        await Self.firstReview(every: .seconds(4), looks: 15,
+                               look: { try? await self.loadReviews(); return self.reviews?.first { $0.sessionId == id } },
+                               ask: { try? await self.recap(session: id) })
+    }
+
+    static func firstReview<R>(every gap: Duration, looks: Int, look: () async -> R?, ask: () async -> R?) async -> R? {
+        for _ in 0..<looks {
+            if let found = await look() { return found }
+            try? await Task.sleep(for: gap)
+            if Task.isCancelled { return nil }
+        }
+        if let asked = await ask() { return asked }
+        return await look()  // written meanwhile
+    }
+
     /// Every session and class as the workout log's CSV, saved to a file to share.
     func exportCSV() async throws -> URL {
         switch try await authed().exportCsvExportWorkoutsCsvGet(query: .init(days: 3650)) {
@@ -334,6 +357,7 @@ final class AppModel {
         workout = WorkoutController(app: self, workout: Workout(sessionId: id, planId: plan.id, plan: plan.plan.shape, startedAt: now,
                                                                 travel: travel))
         workout?.save()
+        workout?.attach()
         showWorkout = true
         // One question at a time: the Health sheet first, then the microphone, then the Watch.
         // Both at once on the first workout could leave the microphone question unanswered.
@@ -350,6 +374,16 @@ final class AppModel {
         Task { await queue.flush() }
     }
 
+    /// Brings the running workout (or its unsaved summary) back on screen, from anywhere.
+    func openWorkout() {
+        guard workout != nil else { return }
+        guard showWorkout else { showWorkout = true; return }
+        // Already meant to be up. If a sheet kept it from showing, ask again.
+        guard !workoutOnScreen else { return }
+        showWorkout = false
+        Task { showWorkout = workout != nil }
+    }
+
     /// Voice comes on with the workout unless you turned it off last time.
     func startVoice() {
         guard VoiceCoach.enabledByDefault, let workout else { return }
@@ -361,6 +395,7 @@ final class AppModel {
         liveActivity.end(nil)
         Task { await voice.stop() }
         showWorkout = false
+        workout?.detach()
         workout = nil
         plan = nil
         save("plan", Optional<Schemas.PlanOut>.none)

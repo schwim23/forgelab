@@ -74,6 +74,18 @@ final class WatchLink: NSObject {
         send(.restEnds(end))
     }
 
+    private var lastNow: WatchMessage?
+
+    /// The move you're on, for the wrist. Sent only when it changes.
+    func now(_ card: Card?, running: Bool) {
+        guard let card else { return }
+        let message = WatchMessage.now(move: card.name, detail: [card.sideLine, card.setLine].compactMap { $0 }.joined(separator: " · ").nilIfEmpty,
+                                       button: card.watchButton(running: running))
+        guard message != lastNow else { return }
+        lastNow = message
+        send(message)
+    }
+
     /// Where this workout went in Apple Health, for the summary.
     private(set) var healthLine: String?
 
@@ -160,6 +172,7 @@ final class WatchLink: NSObject {
         watchSaved = false
         if let max = log.zones?.maxHR { send(.zones(maxHR: max)) }
         if let end = lastRestEnd { send(.restEnds(end)) }
+        if let lastNow { send(lastNow) }
         waiting?.cancel()
         waiting = Task { [weak self] in
             try? await Task.sleep(for: .seconds(NoHeartRate.patience))
@@ -182,7 +195,7 @@ final class WatchLink: NSObject {
             onPulse()
         case .doneSet:
             onDoneSet()
-        case .restEnds, .end, .discard, .zones:
+        case .restEnds, .end, .discard, .zones, .now:
             break
         }
     }

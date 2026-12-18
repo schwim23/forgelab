@@ -36,8 +36,14 @@ struct WorkoutView: View {
             }
         }
         .background(Color.coal.ignoresSafeArea())
-        .onAppear { if !w.isFinished { controller.attach() } }
-        .onDisappear { controller.detach() }
+        .onAppear {
+            app.workoutOnScreen = true
+            if !w.isFinished { controller.attach() }
+        }
+        .onDisappear {
+            app.workoutOnScreen = false
+            controller.hide()
+        }
         .confirmationDialog("End the workout?", isPresented: $ending, titleVisibility: .visible) {
             Button("End it and go to the summary", role: .destructive) { controller.end() }
         }
@@ -119,6 +125,13 @@ struct WorkoutView: View {
                 .font(.system(size: 52, weight: .heavy))
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.5).lineLimit(3)
+            if let side = card.sideLine {
+                Text(side)
+                    .font(.system(size: 34, weight: .heavy)).foregroundStyle(Color.coal)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .padding(.horizontal, 18).padding(.vertical, 6)
+                    .background(Color.ember, in: .capsule)
+            }
             if card.kind != .rest && card.sets > 1 {
                 Text("\(card.partKind == "strength" ? "Set" : "Round") \(card.setNo) of \(card.sets)")
                     .font(.system(size: 30, weight: .bold)).foregroundStyle(Color.ash)
@@ -129,7 +142,7 @@ struct WorkoutView: View {
             if card.isTimed { Ring(workout: w, card: card, now: now) }
             if let cue = card.cue, card.kind != .rest { Text(cue).font(.title3).foregroundStyle(Color.ash).multilineTextAlignment(.center) }
             if let next = w.upNext {
-                Text("Next: \(next.name)").font(.title3.bold()).foregroundStyle(Color.ash).padding(.top, 6)
+                Text("Next: \(next.fullName)").font(.title3.bold()).foregroundStyle(Color.ash).padding(.top, 6)
             }
         }
         .frame(maxWidth: .infinity)
@@ -158,7 +171,7 @@ struct WorkoutView: View {
                     }
                     .accessibilityLabel("Weight")
                 }
-                Button("Done") { controller.done(reps: nil, weight: nil) }.buttonStyle(Primary())
+                Button(card.doneLabel) { controller.done(reps: nil, weight: nil) }.buttonStyle(Primary())
             } else if card.isTimed && !controller.workout.isRunning {
                 Button(card.kind != .run ? "Start" : card.onTreadmill ? "Start the run" : "Start the interval") { controller.startClock() }
                     .buttonStyle(Primary())
@@ -224,6 +237,37 @@ struct WorkoutView: View {
         .font(.headline).monospacedDigit()
         .padding(.top, 12)
         .foregroundStyle(.white.opacity(0.85))
+    }
+}
+
+/// The running workout at the bottom of every tab: what you're on and its clock. Tap to go back to it.
+struct WorkoutBar: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        if let c = app.workout {
+            Button { app.openWorkout() } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: c.workout.isFinished ? "checkmark.circle.fill" : "dumbbell.fill")
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(c.workout.isFinished ? "Finish the summary" : "Back to the workout").font(.headline)
+                        if !c.workout.isFinished, let card = c.workout.current {
+                            Text(card.fullName).font(.subheadline).lineLimit(1)
+                        }
+                    }
+                    Spacer()
+                    if let left = c.workout.remaining(at: c.now) { Text(clock(left)).font(.title3.bold()).monospacedDigit() }
+                    Image(systemName: "chevron.up").font(.headline)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .frame(maxWidth: .infinity)
+                .foregroundStyle(Color.coal)
+                .background(Color.ember, in: .rect(cornerRadius: 16))
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 12).padding(.bottom, 6)
+            .accessibilityIdentifier("workoutBar")
+        }
     }
 }
 

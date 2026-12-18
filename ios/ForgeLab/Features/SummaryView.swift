@@ -100,6 +100,8 @@ struct SummaryView: View {
                 }
             }
             SessionRecap(sessionId: controller.sessionId)
+        } else if app.queue.waiting == 0 {
+            SessionRecap(sessionId: controller.sessionId)  // sent before the app was last closed
         } else {
             Text("Saved on this phone. It reaches Prometheus by itself when it answers.").foregroundStyle(Color.ash)
             SyncLine()
@@ -210,12 +212,14 @@ struct HeartSummary: View {
 }
 
 /// The coach's review of this session, once Prometheus has the finish: the two-line recap as its
-/// headline, then what's improving, stalled and worth changing. Quietly absent when it can't be had.
+/// headline, then what's improving, stalled and worth changing. The server starts writing it when the
+/// session is saved, which takes up to a minute, so this waits for it and says so if it doesn't come.
 struct SessionRecap: View {
     @Environment(AppModel.self) private var app
     let sessionId: String
     @State private var review: Schemas.ReviewOut?
     @State private var loading = true
+    @State private var attempt = 0
 
     var body: some View {
         Group {
@@ -225,12 +229,17 @@ struct SessionRecap: View {
                     ReviewCard(review: review)
                 }
             } else if loading {
-                Label("The coach is looking at this session…", systemImage: "sparkles").font(.footnote).foregroundStyle(Color.ash)
+                Label("The coach is looking at this session. It can take a minute…", systemImage: "sparkles").font(.footnote).foregroundStyle(Color.ash)
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("The coach's review isn't here yet. It'll be in the Coach tab.").font(.footnote).foregroundStyle(Color.ash)
+                    Button("Try again") { attempt += 1 }.buttonStyle(.bordered)
+                }
             }
         }
-        .task(id: sessionId) {
-            review = app.reviews?.first { $0.sessionId == sessionId }
-            if review == nil { review = try? await app.recap(session: sessionId) }
+        .task(id: "\(sessionId) \(attempt)") {
+            loading = true
+            review = await app.waitForReview(session: sessionId)
             loading = false
         }
     }

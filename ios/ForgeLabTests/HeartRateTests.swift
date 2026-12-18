@@ -95,7 +95,8 @@ private func at(_ seconds: Double) -> Date { t0.addingTimeInterval(seconds) }
 
     @Test func messagesBetweenPhoneAndWatchRoundTrip() {
         let messages: [WatchMessage] = [.pulse(bpm: 141, kcal: 88.5, at: t0), .pulse(bpm: nil, kcal: 3, at: t0),
-                                        .restEnds(at(90)), .restEnds(nil), .doneSet, .end, .discard, .zones(maxHR: 188)]
+                                        .restEnds(at(90)), .restEnds(nil), .doneSet, .end, .discard, .zones(maxHR: 188),
+                                        .now(move: "Side plank", detail: "Left side", button: "Start")]
         for m in messages { #expect(WatchMessage.from(m.data) == m) }
         #expect(WatchMessage.from(Data("stop".utf8)) == nil)  // the spike's old message is ignored
     }

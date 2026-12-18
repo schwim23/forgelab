@@ -31,10 +31,18 @@ final class WorkoutController: VoiceTarget {
     func attach() {
         UIApplication.shared.isIdleTimerDisabled = true
         app?.liveActivity.start(workout)
+        app?.watch.now(workout.current, running: workout.isRunning)
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
+    }
+
+    /// The Workout screen went away but the workout goes on: its clocks keep running, for the bar at the
+    /// bottom of the other screens, the Live Activity and the Watch. The screen may sleep again.
+    func hide() {
+        UIApplication.shared.isIdleTimerDisabled = false
+        if workout.isFinished { detach() }
     }
 
     func detach() {
@@ -62,6 +70,11 @@ final class WorkoutController: VoiceTarget {
         var cut: String?
         change { cut = $0.shorten(at: Date()) }
         return cut
+    }
+
+    /// Done on the wrist: starts a waiting clock, or finishes what's on the screen.
+    func wristDone() {
+        if let card = workout.current, card.isTimed, !workout.isRunning { startClock() } else { done(reps: nil, weight: nil) }
     }
 
     /// Heart rate from the Watch, when it's running.
@@ -95,6 +108,8 @@ final class WorkoutController: VoiceTarget {
     private func wrapUp() {
         guard let app, !wrappedUp, workout.isFinished else { return }
         wrappedUp = true
+        detach()
+        app.openWorkout()  // the summary, even if the last move was finished from the wrist
         hr = app.watch.finish(start: workout.startedAt, end: workout.finishedAt ?? Date())
         save()
     }
@@ -133,6 +148,7 @@ final class WorkoutController: VoiceTarget {
         }
         app.liveActivity.update(workout, heartRate: heartRate, heartZone: heartZone.map(String.init))
         app.cast.update(workout.activityState(at: now, heartRate: heartRate, heartZone: heartZone.map(String.init)), focus: workout.focus)
+        app.watch.now(workout.current, running: workout.isRunning)
         // The Watch taps your wrist 5 seconds before a running rest ends.
         let resting = workout.current?.kind == .rest && !workout.isPaused
         app.watch.restEnds(resting ? workout.remaining(at: now).map { now.addingTimeInterval($0) } : nil)
@@ -156,6 +172,7 @@ final class WorkoutController: VoiceTarget {
         guard let card = workout.current, card.kind == .lift else { return }
         reps = card.repsHigh ?? card.repsLow ?? 10
         weight = card.weight ?? lastWeight(card.exerciseId)
+        if card.side == .right, let left = workout.leftHalf { (reps, weight) = (left.reps, left.weight) }  // match the left
     }
 
     /// What you used last time, from History, for a move the planner has no weight for.

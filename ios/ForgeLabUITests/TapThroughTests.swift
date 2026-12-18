@@ -41,13 +41,24 @@ final class TapThroughTests: XCTestCase {
         shot("4-preview")
         start.tap()
 
+        // Hiding the workout leaves a way back on every tab.
+        XCTAssertTrue(app.buttons["Hide"].waitForExistence(timeout: 10))
+        app.buttons["Hide"].tap()
+        app.buttons["History"].tap()
+        let bar = app.buttons["workoutBar"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        shot("4b-bar")
+        bar.tap()
+        XCTAssertTrue(app.buttons["Hide"].waitForExistence(timeout: 5))
+
         // The workout: whatever the screen offers, tap the button that moves it on.
-        var shots = 0
-        for _ in 0..<150 {
+        var shots = 0, sided: Set<String> = []
+        for _ in 0..<250 {
             if app.buttons["Save"].exists { break }
-            for name in ["Done", "Start the run", "Start the interval", "Start", "Run done", "Interval done", "Next"] {
+            for name in ["Done", "Left side done", "Right side done", "Start the run", "Start the interval", "Start", "Run done", "Interval done", "Next"] {
                 let button = app.buttons[name]
                 if button.exists && button.isHittable {
+                    if name.contains("side done"), !sided.contains(name) { sided.insert(name); shot("5-\(name)") }
                     if shots < 3 && ["Done", "Run done", "Interval done"].contains(name) { shot("5-workout-\(shots)"); shots += 1 }
                     button.tap()
                     break
