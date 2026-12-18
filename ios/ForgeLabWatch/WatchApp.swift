@@ -30,17 +30,24 @@ struct WatchView: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             VStack(spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Image(systemName: "heart.fill").foregroundStyle(zoneColor(workout.zone))
-                    Text(workout.heartRate.map { String(format: "%.0f", $0) } ?? "–")
-                        .font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
+                let note = workout.note(at: context.date)
+                if let note {
+                    Text(note).font(.caption2).multilineTextAlignment(.center).minimumScaleFactor(0.7)
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Image(systemName: "heart.fill").foregroundStyle(zoneColor(workout.zone))
+                        Text(workout.heartRate.map { String(format: "%.0f", $0) } ?? "–")
+                            .font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
+                    }
+                    Text(workout.zone.map { "Zone \($0)" } ?? "bpm").font(.footnote).foregroundStyle(zoneColor(workout.zone))
                 }
-                Text(workout.zone.map { "Zone \($0)" } ?? "bpm").font(.footnote).foregroundStyle(zoneColor(workout.zone))
                 if let start = workout.startedAt {
                     Text(Duration.seconds(context.date.timeIntervalSince(start)).formatted(.time(pattern: .minuteSecond)))
                         .font(.title3).monospacedDigit()
                 }
-                Text(workout.calories.map { String(format: "%.0f kcal", $0) } ?? "– kcal").font(.footnote)
+                if note == nil || workout.calories != nil {
+                    Text(workout.calories.map { String(format: "%.0f kcal", $0) } ?? "– kcal").font(.footnote)
+                }
                 if workout.running {
                     Button("Done set") { workout.doneSet() }
                         .tint(Color(red: 1.0, green: 0.42, blue: 0.17))

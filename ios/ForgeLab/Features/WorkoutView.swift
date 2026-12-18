@@ -20,6 +20,10 @@ struct WorkoutView: View {
                 VStack(spacing: 0) {
                     top(w, card, now)
                     voiceLine
+                    if let problem = app.watch.problem {
+                        Text(problem).font(.footnote).foregroundStyle(Color.ash).lineLimit(3)
+                            .multilineTextAlignment(.center).padding(.top, 4)
+                    }
                     Spacer(minLength: 8)
                     center(w, card, now)
                     Spacer(minLength: 8)

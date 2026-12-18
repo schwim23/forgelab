@@ -17,3 +17,16 @@ enum WatchMessage: Codable, Equatable, Sendable {
     var data: Data { (try? JSONEncoder().encode(self)) ?? Data() }
     static func from(_ data: Data) -> WatchMessage? { try? JSONDecoder().decode(WatchMessage.self, from: data) }
 }
+
+/// Health never tells an app that reading was refused: the numbers just don't come. So a running workout
+/// with no heart rate after a while says where to look, on the Watch and on the phone.
+enum NoHeartRate {
+    /// The sensor usually gives its first reading within 15 seconds.
+    static let patience: TimeInterval = 30
+
+    static let note = "No heart rate. On iPhone: Health app > your picture > Apps > Forge Lab, turn on Heart Rate and Active Energy."
+
+    static func note(waited: TimeInterval, bpm: Double?) -> String? {
+        bpm == nil && waited >= patience ? note : nil
+    }
+}

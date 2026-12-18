@@ -268,6 +268,12 @@ Live Activity carry on. `ForgeLab/Data/TV.swift` has both.
 - **Apple Health without the Watch:** when no Watch workout is running at the end (no Watch, the app
   never opened on it, or it dropped out), the phone saves the Functional Strength Training workout
   itself, without heart rate. The summary says which one saved it, or why it couldn't.
+- **No heart rate or calories on the Watch:** the Health sheet has a Write page and then a Read page,
+  each with its own switches, all off to begin with. With Read left off the workout and its timer
+  still run but no numbers come, and Health doesn't tell the app why. After 30 seconds without a
+  heart rate the Watch and the phone say where to look: on the iPhone, Health > your picture > Apps >
+  Forge Lab, turn on reading Heart Rate and Active Energy. Also check the iPhone's Watch app >
+  Privacy > Heart Rate.
 - **Getting the app onto the Watch:** the Watch must be registered for development once, or the
   install from the iPhone's Watch app starts and then falls back to "Install". With the iPhone on a
   cable and the Watch unlocked on your wrist, open Xcode > Window > Devices and Simulators until the

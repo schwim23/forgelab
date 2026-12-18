@@ -60,6 +60,13 @@ private func at(_ seconds: Double) -> Date { t0.addingTimeInterval(seconds) }
         #expect(log.current == nil && log.average == nil && log.max == nil)
     }
 
+    @Test func aWorkoutWithNoHeartRateSaysWhereToLook() throws {
+        #expect(NoHeartRate.note(waited: 10, bpm: nil) == nil)  // the sensor is still settling
+        let note = try #require(NoHeartRate.note(waited: 30, bpm: nil))
+        #expect(note.contains("Health app") && note.contains("Heart Rate") && note.contains("Active Energy"))
+        #expect(NoHeartRate.note(waited: 300, bpm: 92) == nil)
+    }
+
     @Test func theLogSurvivesSaving() throws {
         var log = HeartLog(zones: HeartZones(maxHR: 180))
         log.add(bpm: 140, kcal: 50, at: at(0))

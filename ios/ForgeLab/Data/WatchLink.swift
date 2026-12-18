@@ -13,6 +13,8 @@ final class WatchLink: NSObject {
     /// This workout's heart rate so far: current, average, max, minutes per zone, calories.
     private(set) var log = HeartLog(zones: nil)
     private var lastRestEnd: Date?
+    /// Says so if the Watch's workout sends no heart rate.
+    private var waiting: Task<Void, Never>?
     /// Called on the main actor with each update, and when Done is tapped on the wrist.
     var onPulse: () -> Void = {}
     var onDoneSet: () -> Void = {}
@@ -115,6 +117,12 @@ final class WatchLink: NSObject {
         problem = nil
         if let max = log.zones?.maxHR { send(.zones(maxHR: max)) }
         if let end = lastRestEnd { send(.restEnds(end)) }
+        waiting?.cancel()
+        waiting = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(NoHeartRate.patience))
+            guard !Task.isCancelled, let self, self.session != nil else { return }
+            if let note = NoHeartRate.note(waited: NoHeartRate.patience, bpm: self.log.current) { self.problem = note }
+        }
     }
 
     private func send(_ message: WatchMessage) {
@@ -127,6 +135,7 @@ final class WatchLink: NSObject {
         switch message {
         case let .pulse(bpm, kcal, at):
             log.add(bpm: bpm, kcal: kcal, at: at)
+            if log.current != nil, problem == NoHeartRate.note { problem = nil }
             onPulse()
         case .doneSet:
             onDoneSet()
@@ -136,6 +145,8 @@ final class WatchLink: NSObject {
     }
 
     private func ended() {
+        waiting?.cancel()
+        if problem == NoHeartRate.note { problem = nil }
         session = nil
     }
 }
