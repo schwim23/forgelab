@@ -14,7 +14,7 @@ struct ForgeLabWatchApp: App {
 final class WatchDelegate: NSObject, WKApplicationDelegate {
     /// Starting a workout on the phone opens the app here (HKHealthStore.startWatchApp).
     func handle(_ configuration: HKWorkoutConfiguration) {
-        Task { @MainActor in await WatchWorkout.shared.start() }
+        Task { @MainActor in await WatchWorkout.shared.start(fromPhone: true) }
     }
 
     /// The workout keeps running if watchOS relaunches the app mid-session.
@@ -23,38 +23,55 @@ final class WatchDelegate: NSObject, WKApplicationDelegate {
     }
 }
 
-/// Heart rate, zone, the session timer and a Done button; the phone runs the workout itself.
+/// Heart rate, zone, the session timer, Done and End; the phone runs the workout itself. The screen only
+/// redraws each second while a workout runs: otherwise nothing here keeps the Watch awake.
 struct WatchView: View {
     let workout: WatchWorkout
+    @State private var ending = false
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            VStack(spacing: 4) {
-                let note = workout.note(at: context.date)
-                if let note {
-                    Text(note).font(.caption2).multilineTextAlignment(.center).minimumScaleFactor(0.7)
-                } else {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Image(systemName: "heart.fill").foregroundStyle(zoneColor(workout.zone))
-                        Text(workout.heartRate.map { String(format: "%.0f", $0) } ?? "–")
-                            .font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
-                    }
-                    Text(workout.zone.map { "Zone \($0)" } ?? "bpm").font(.footnote).foregroundStyle(zoneColor(workout.zone))
+        Group {
+            if workout.running {
+                TimelineView(.periodic(from: .now, by: 1)) { content(at: $0.date) }
+            } else {
+                content(at: .now)
+            }
+        }
+        .confirmationDialog("End on the Watch?", isPresented: $ending, titleVisibility: .visible) {
+            Button("End and save", role: .destructive) { Task { await workout.end() } }
+        } message: {
+            Text("The iPhone carries on without heart rate.")
+        }
+    }
+
+    private func content(at now: Date) -> some View {
+        VStack(spacing: 4) {
+            let note = workout.note(at: now)
+            if let note {
+                Text(note).font(.caption2).multilineTextAlignment(.center).minimumScaleFactor(0.7)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Image(systemName: "heart.fill").foregroundStyle(zoneColor(workout.zone))
+                    Text(workout.heartRate.map { String(format: "%.0f", $0) } ?? "–")
+                        .font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
                 }
-                if let start = workout.startedAt {
-                    Text(Duration.seconds(context.date.timeIntervalSince(start)).formatted(.time(pattern: .minuteSecond)))
-                        .font(.title3).monospacedDigit()
-                }
-                if note == nil || workout.calories != nil {
-                    Text(workout.calories.map { String(format: "%.0f kcal", $0) } ?? "– kcal").font(.footnote)
-                }
-                if workout.running {
-                    Button("Done set") { workout.doneSet() }
-                        .tint(Color(red: 1.0, green: 0.42, blue: 0.17))
-                } else {
-                    Text(workout.state).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    Button("Start") { Task { await workout.start() } }
-                }
+                Text(workout.zone.map { "Zone \($0)" } ?? "bpm").font(.footnote).foregroundStyle(zoneColor(workout.zone))
+            }
+            if let start = workout.startedAt {
+                Text(Duration.seconds(now.timeIntervalSince(start)).formatted(.time(pattern: .minuteSecond)))
+                    .font(.title3).monospacedDigit()
+            }
+            if note == nil || workout.calories != nil {
+                Text(workout.calories.map { String(format: "%.0f kcal", $0) } ?? "– kcal").font(.footnote)
+            }
+            if workout.running {
+                Button("Done set") { workout.doneSet() }
+                    .tint(Color(red: 1.0, green: 0.42, blue: 0.17))
+                Button("End") { ending = true }.font(.footnote).buttonStyle(.plain).foregroundStyle(.secondary).padding(.top, 2)
+            } else {
+                Text(workout.state).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Start") { Task { await workout.start() } }
             }
         }
     }

@@ -29,11 +29,20 @@ final class WatchWorkout: NSObject {
     /// Max heart rate for zones, from the phone's Settings via the start message; Apple's zones otherwise.
     var zones: HeartZones?
     private var haptic: Task<Void, Never>?
+    /// While a workout runs: gets the phone back if it dropped out, and stops a forgotten workout.
+    private var keeper: Task<Void, Never>?
+    private var mirrored = false
+    /// Since when nothing gets through to the phone. watchOS doesn't report a phone app that died, so
+    /// failed sends count too, and so does a phone that never answered.
+    private var lostSince: Date?
+    private var needsPhone = false
 
     static let readTypes: Set<HKObjectType> = [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)]
     static let shareTypes: Set<HKSampleType> = [HKObjectType.workoutType(), HKQuantityType(.activeEnergyBurned), HKQuantityType(.heartRate)]
 
-    func start() async {
+    /// `fromPhone`: the phone asked for it, so without the phone it's only kept for a while.
+    func start(fromPhone: Bool = false) async {
+        if fromPhone { needsPhone = true }
         guard !running, !starting else { return }
         starting = true
         defer { starting = false }
@@ -67,6 +76,7 @@ final class WatchWorkout: NSObject {
     func recover() async {
         guard !running, !starting else { return }
         starting = true
+        needsPhone = true
         defer { starting = false }
         guard let session = try? await store.recoverActiveWorkoutSession() else { return }
         let builder = session.associatedWorkoutBuilder()
@@ -81,13 +91,46 @@ final class WatchWorkout: NSObject {
         (heartRate, calories, zone) = (nil, nil, nil)
         (running, startedAt, state) = (true, start, "Running")
         collectingSince = Date()
+        (mirrored, lostSince) = (false, Date())
+        keeper?.cancel()
+        keeper = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                guard !Task.isCancelled else { return }
+                await self?.check()
+            }
+        }
     }
 
     /// Without the phone in reach the workout still runs here.
     private func mirror() async {
-        do { try await session?.startMirroringToCompanionDevice() } catch {
+        guard let session else { return }
+        do {
+            try await session.startMirroringToCompanionDevice()
+            mirrored = true
+            collected()  // this can succeed with no phone there: only a message getting through proves it
+        } catch {
             log.error("Mirroring: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    /// The phone, once back, ends this workout if its own finished meanwhile.
+    private func check() async {
+        guard running, let startedAt else { return }
+        if let reason = WatchLife.stopReason(startedAt: startedAt, lostSince: needsPhone ? lostSince : nil, now: Date()) {
+            // Its own task: ending cancels this one.
+            Task { await end(stopped: reason) }
+        } else if !mirrored {
+            await mirror()
+        } else {
+            collected()  // also finds out whether the phone is still there
+        }
+    }
+
+    fileprivate func disconnected(_ id: ObjectIdentifier) {
+        guard let session, ObjectIdentifier(session) == id, running, !ending else { return }
+        if mirrored { log.info("iPhone out of reach") }
+        (mirrored, lostSince) = (false, lostSince ?? Date())
     }
 
     /// Why there's no heart rate, once a running workout has gone long enough without any.
@@ -109,21 +152,24 @@ final class WatchWorkout: NSObject {
 
     /// Ends the workout and saves it to Health: one Functional Strength Training workout.
     /// `stopped`: why, when watchOS ended it rather than you.
-    func end(stopped: String? = nil) async {
+    /// `save` is off when the phone already saved this workout.
+    func end(stopped: String? = nil, save: Bool = true) async {
         guard let session, let builder, running, !ending else { return }
         ending = true
         defer { ending = false }
         haptic?.cancel()
-        session.end()
+        keeper?.cancel()
+        session.end()  // first, so the Watch can sleep even if saving fails
         do {
             try await builder.endCollection(at: Date())
-            _ = try await builder.finishWorkout()
-            state = stopped.map { "Workout stopped: \($0). Saved to Health so far." } ?? "Saved to Health"
+            if save { _ = try await builder.finishWorkout() } else { builder.discardWorkout() }
+            state = stopped.map { "Stopped: \($0). Saved to Health." } ?? "Saved to Health"
         } catch {
             log.error("Save: \(error.localizedDescription, privacy: .public)")
             state = "Couldn't save: \(error.localizedDescription)"
         }
         (running, self.session, self.builder, startedAt) = (false, nil, nil, nil)
+        needsPhone = false
     }
 
     /// The session failed or watchOS ended it (another app started a workout): stop, so the timer
@@ -141,8 +187,13 @@ final class WatchWorkout: NSObject {
 
     private func send(_ message: WatchMessage) {
         guard let session else { return }
-        let data = message.data
-        Task { try? await session.sendToRemoteWorkoutSession(data: data) }
+        let (data, id) = (message.data, ObjectIdentifier(session))
+        Task {
+            do {
+                try await session.sendToRemoteWorkoutSession(data: data)
+                if self.session === session { lostSince = nil }
+            } catch { disconnected(id) }
+        }
     }
 
     fileprivate func collected() {
@@ -158,6 +209,7 @@ final class WatchWorkout: NSObject {
     }
 
     fileprivate func received(_ message: WatchMessage) {
+        (mirrored, lostSince) = (true, nil)
         switch message {
         case .restEnds(let end):
             haptic?.cancel()
@@ -172,6 +224,8 @@ final class WatchWorkout: NSObject {
             }
         case .end:
             Task { await end() }
+        case .discard:
+            Task { await end(save: false) }
         case .zones(let max):
             zones = HeartZones(maxHR: max)
             if let heartRate { zone = zones?.zone(heartRate) }
@@ -189,9 +243,17 @@ extension WatchWorkout: HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate {
     nonisolated func workoutBuilderDidCollectEvent(_ builder: HKLiveWorkoutBuilder) {}
 
     nonisolated func workoutSession(_ s: HKWorkoutSession, didChangeTo to: HKWorkoutSessionState, from: HKWorkoutSessionState, date: Date) {
-        guard to == .ended else { return }
         let id = ObjectIdentifier(s)
-        Task { @MainActor in self.stopped(id, "watchOS ended it") }
+        switch to {
+        case .ended: Task { @MainActor in self.stopped(id, "watchOS ended it") }
+        case .stopped: Task { @MainActor in self.stopped(id, "ended on iPhone") }  // the phone's fallback when .end didn't arrive
+        default: break
+        }
+    }
+
+    nonisolated func workoutSession(_ s: HKWorkoutSession, didDisconnectFromRemoteDeviceWithError error: Error?) {
+        let id = ObjectIdentifier(s)
+        Task { @MainActor in self.disconnected(id) }
     }
 
     nonisolated func workoutSession(_ s: HKWorkoutSession, didFailWithError error: Error) {

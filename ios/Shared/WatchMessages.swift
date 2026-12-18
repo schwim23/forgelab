@@ -11,11 +11,38 @@ enum WatchMessage: Codable, Equatable, Sendable {
     case doneSet
     /// Phone → Watch: the workout's over; end and save it to Health.
     case end
+    /// Phone → Watch: the workout's over and the phone already saved it (the Watch was out of reach): end, save nothing.
+    case discard
     /// Phone → Watch, at the start: max heart rate from Settings, for the zone on the wrist.
     case zones(maxHR: Double)
 
     var data: Data { (try? JSONEncoder().encode(self)) ?? Data() }
     static func from(_ data: Data) -> WatchMessage? { try? JSONDecoder().decode(WatchMessage.self, from: data) }
+}
+
+/// When the Watch's workout should stop by itself. A running workout session keeps the Watch awake and its
+/// heart-rate sensor on, so one that outlives the phone's workout drains the battery.
+enum WatchLife {
+    /// How long the Watch carries on alone after losing the phone.
+    static let alone: TimeInterval = 30 * 60
+    /// No session is this long; it was forgotten.
+    static let longest: TimeInterval = 3 * 3600
+    /// The Watch can take this long to open and start, by when the phone's workout may be over.
+    static let slowStart: TimeInterval = 120
+
+    /// On the Watch: why to stop now, or nil to carry on. `lostSince`: when the phone dropped out, nil while it's there.
+    static func stopReason(startedAt: Date, lostSince: Date?, now: Date) -> String? {
+        if now.timeIntervalSince(startedAt) >= longest { return "it ran for 3 hours" }
+        if let lostSince, now.timeIntervalSince(lostSince) >= alone { return "no iPhone for 30 minutes" }
+        return nil
+    }
+
+    /// On the phone, when a Watch workout turns up: does it belong to a workout that's already over here?
+    /// One started on the wrist, with none on the phone, is left alone.
+    static func isLeftOver(sessionStart: Date, lastFinish: Date?, phoneRunning: Bool) -> Bool {
+        guard !phoneRunning, let lastFinish else { return false }
+        return sessionStart < lastFinish.addingTimeInterval(slowStart)
+    }
 }
 
 /// Health never tells an app that reading was refused: the numbers just don't come. So a running workout

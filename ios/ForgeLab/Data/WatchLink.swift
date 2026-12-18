@@ -18,6 +18,12 @@ final class WatchLink: NSObject {
     /// Called on the main actor with each update, and when Done is tapped on the wrist.
     var onPulse: () -> Void = {}
     var onDoneSet: () -> Void = {}
+    /// Is a workout running on this phone? A Watch workout that turns up without one may be left over.
+    var phoneRunning: () -> Bool = { false }
+    /// The Watch ended this workout itself and saved it, so the phone doesn't save it again.
+    private var watchSaved = false
+    /// The phone's own save, while it runs.
+    private var saving: Task<Void, Never>?
 
     var connected: Bool { session != nil }
 
@@ -34,6 +40,7 @@ final class WatchLink: NSObject {
         log = HeartLog(zones: maxHR.map(HeartZones.init(maxHR:)))
         lastRestEnd = nil
         healthLine = nil
+        watchSaved = false
         guard HKHealthStore.isHealthDataAvailable() else { return }
         do {
             await authorize()
@@ -75,11 +82,12 @@ final class WatchLink: NSObject {
     /// phone saves one Functional Strength Training workout for the same time.
     func finish(start: Date, end: Date) -> Schemas.HrIn? {
         log.close(at: end)
-        if session != nil {
-            send(.end)
+        (Self.lastFinish, Self.savedHere) = (end, false)
+        if session != nil || watchSaved {
+            stopWatch()
             healthLine = "Saved to Apple Health by your Watch"
         } else if UserDefaults.standard.flag("watchEnabled") {  // off only in the UI test: no Health sheet
-            Task { await saveOnPhone(start: start, end: end) }
+            saving = Task { await saveOnPhone(start: start, end: end) }
         }
         guard let s = log.summary else { return nil }
         return Schemas.HrIn(avgHr: s.avg, maxHr: s.max, kcalActive: s.kcal, zoneSeconds: s.zoneSeconds)
@@ -98,6 +106,7 @@ final class WatchLink: NSObject {
             try await builder.endCollection(at: end)
             try await builder.addMetadata([HKMetadataKeyIndoorWorkout: true])
             _ = try await builder.finishWorkout()
+            Self.savedHere = true
             healthLine = "Saved to Apple Health"
         } catch {
             healthLine = "Not saved to Apple Health: \(error.localizedDescription)"
@@ -111,10 +120,44 @@ final class WatchLink: NSObject {
         return config
     }
 
+    /// When the last workout here ended, and whether the phone saved it: kept on disk, as the Watch can
+    /// come back after the app was closed.
+    private static var lastFinish: Date? {
+        get { UserDefaults.standard.object(forKey: "watchLastFinish") as? Date }
+        set { UserDefaults.standard.set(newValue, forKey: "watchLastFinish") }
+    }
+    private static var savedHere: Bool {
+        get { UserDefaults.standard.bool(forKey: "watchSavedHere") }
+        set { UserDefaults.standard.set(newValue, forKey: "watchSavedHere") }
+    }
+
+    /// Tells the Watch to end, a few times if it doesn't get through: a missed one leaves its workout running.
+    private func stopWatch(_ message: WatchMessage = .end) {
+        guard let session else { return }
+        let data = message.data
+        Task {
+            for _ in 0..<5 {
+                if (try? await session.sendToRemoteWorkoutSession(data: data)) != nil { return }
+                try? await Task.sleep(for: .seconds(2))
+                if session.state == .ended { return }
+            }
+            session.stopActivity(with: Date())  // the Watch ends and saves when it sees this
+        }
+    }
+
     private func attach(_ session: HKWorkoutSession) {
         self.session = session
         session.delegate = self
         problem = nil
+        // It dropped out and came back, or started late, after the workout ended here.
+        if WatchLife.isLeftOver(sessionStart: session.startDate ?? Date(), lastFinish: Self.lastFinish, phoneRunning: phoneRunning()) {
+            Task {
+                await saving?.value  // whether the Watch should save depends on how that went
+                stopWatch(Self.savedHere ? .discard : .end)
+            }
+            return
+        }
+        watchSaved = false
         if let max = log.zones?.maxHR { send(.zones(maxHR: max)) }
         if let end = lastRestEnd { send(.restEnds(end)) }
         waiting?.cancel()
@@ -139,13 +182,14 @@ final class WatchLink: NSObject {
             onPulse()
         case .doneSet:
             onDoneSet()
-        case .restEnds, .end, .zones:
+        case .restEnds, .end, .discard, .zones:
             break
         }
     }
 
     private func ended() {
         waiting?.cancel()
+        if session != nil { watchSaved = true }
         if problem == NoHeartRate.note { problem = nil }
         session = nil
     }
@@ -168,7 +212,10 @@ extension WatchLink: HKWorkoutSessionDelegate {
 
     nonisolated func workoutSession(_ s: HKWorkoutSession, didDisconnectFromRemoteDeviceWithError error: Error?) {
         Task { @MainActor in
+            guard self.session != nil else { return }  // it ended: nothing was lost
+            self.waiting?.cancel()
             self.session = nil
+            guard self.phoneRunning() else { return }
             self.problem = "The Watch disconnected. The workout carries on here."
         }
     }

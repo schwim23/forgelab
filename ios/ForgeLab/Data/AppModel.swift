@@ -75,6 +75,7 @@ final class AppModel {
             return APIUploader(client: client)
         }
         watch.listen()
+        watch.phoneRunning = { [weak self] in self?.workout.map { !$0.workout.isFinished } ?? false }
         watch.onPulse = { [weak self] in self?.workout?.pulse() }
         watch.onDoneSet = { [weak self] in self?.workout?.done(reps: nil, weight: nil) }
         if let saved = WorkoutController.restore(app: self) {

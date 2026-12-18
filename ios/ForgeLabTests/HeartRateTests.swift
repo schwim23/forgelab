@@ -67,6 +67,24 @@ private func at(_ seconds: Double) -> Date { t0.addingTimeInterval(seconds) }
         #expect(NoHeartRate.note(waited: 300, bpm: 92) == nil)
     }
 
+    @Test func aForgottenWatchWorkoutStopsItself() {
+        #expect(WatchLife.stopReason(startedAt: t0, lostSince: nil, now: at(90 * 60)) == nil)
+        #expect(WatchLife.stopReason(startedAt: t0, lostSince: at(600), now: at(600 + 29 * 60)) == nil)  // phone in another room
+        #expect(WatchLife.stopReason(startedAt: t0, lostSince: at(600), now: at(600 + 30 * 60)) != nil)
+        #expect(WatchLife.stopReason(startedAt: t0, lostSince: nil, now: at(3 * 3600)) != nil)
+    }
+
+    @Test func aWatchWorkoutLeftOverFromAFinishedOneIsEnded() {
+        func leftOver(_ start: Double, finish: Double?, running: Bool = false) -> Bool {
+            WatchLife.isLeftOver(sessionStart: at(start), lastFinish: finish.map(at), phoneRunning: running)
+        }
+        #expect(leftOver(0, finish: 1800))         // dropped out, came back after the end
+        #expect(leftOver(1830, finish: 1800))      // opened so slowly the workout was already over
+        #expect(!leftOver(0, finish: 1800, running: true))
+        #expect(!leftOver(7200, finish: 1800))     // started on the wrist, later
+        #expect(!leftOver(0, finish: nil))
+    }
+
     @Test func theLogSurvivesSaving() throws {
         var log = HeartLog(zones: HeartZones(maxHR: 180))
         log.add(bpm: 140, kcal: 50, at: at(0))
@@ -77,7 +95,7 @@ private func at(_ seconds: Double) -> Date { t0.addingTimeInterval(seconds) }
 
     @Test func messagesBetweenPhoneAndWatchRoundTrip() {
         let messages: [WatchMessage] = [.pulse(bpm: 141, kcal: 88.5, at: t0), .pulse(bpm: nil, kcal: 3, at: t0),
-                                        .restEnds(at(90)), .restEnds(nil), .doneSet, .end, .zones(maxHR: 188)]
+                                        .restEnds(at(90)), .restEnds(nil), .doneSet, .end, .discard, .zones(maxHR: 188)]
         for m in messages { #expect(WatchMessage.from(m.data) == m) }
         #expect(WatchMessage.from(Data("stop".utf8)) == nil)  // the spike's old message is ignored
     }

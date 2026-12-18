@@ -334,6 +334,11 @@ Live Activity carry on. `ForgeLab/Data/TV.swift` has both.
 - **Apple Health without the Watch:** when no Watch workout is running at the end (no Watch, the app
   never opened on it, or it dropped out), the phone saves the Functional Strength Training workout
   itself, without heart rate. The summary says which one saved it, or why it couldn't.
+- **Battery:** a running workout keeps the Watch awake with its heart-rate sensor on; with none
+  running, watchOS puts the app to sleep (a Watch app can't close itself). So a workout always ends:
+  with the phone's, with **End** on the Watch (the phone carries on), by itself after 30 minutes
+  without the iPhone (if the phone started it), or after 3 hours. If the Watch missed the end, it's
+  told when it reconnects.
 - **No heart rate or calories on the Watch:** the Health sheet has a Write page and then a Read page,
   each with its own switches, all off to begin with. With Read left off the workout and its timer
   still run but no numbers come, and Health doesn't tell the app why. After 30 seconds without a
