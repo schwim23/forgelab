@@ -1,0 +1,12 @@
+# The image is built from the repo root. Keep passwords, dumps and keys out of it.
+.git
+**/.env
+**/.env.*
+**/__pycache__
+**/.venv
+server/backups
+server/rclone
+server/restore
+ios
+**/*.p8
+**/*.pem

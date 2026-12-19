@@ -1,7 +1,7 @@
 # Run from server/. Everything runs in Docker; nothing is installed on the host.
 COMPOSE := docker compose
 
-.PHONY: up down restart logs ps build test test-unit openapi owner-code migrate revision backup-now offsite-now offsite-setup offsite-list psql
+.PHONY: up down restart logs ps build test test-unit openapi owner-code migrate revision backup-now offsite-now offsite-setup offsite-list psql mcp-role mcp-connections mcp-disconnect mcp-up mcp-down mcp-logs mcp-public mcp-private mcp-public-status
 
 up:            ## build and start the stack
 	$(COMPOSE) up -d --build
@@ -33,6 +33,33 @@ openapi: build ## export shared/openapi.json and docs/api.md
 
 owner-code:    ## a one-time code that makes your Sign in with Apple the owner's
 	$(COMPOSE) exec api python -m app.owner_code
+
+mcp-role:      ## make or update the MCP server's two database logins
+	$(COMPOSE) run --rm -T api python -m app.mcp_server.role
+
+mcp-connections:  ## which AI clients are connected, and as whom
+	$(COMPOSE) run --rm -T api python -m app.mcp_server.connections
+
+mcp-disconnect:   ## cut one off: make mcp-disconnect ID=<number>, or ID=all
+	$(COMPOSE) run --rm -T api python -m app.mcp_server.connections off $(ID)
+
+mcp-up:        ## build and start the MCP server on 127.0.0.1
+	$(COMPOSE) --profile mcp up -d --build mcp
+
+mcp-down:
+	$(COMPOSE) --profile mcp rm -sf mcp
+
+mcp-logs:
+	$(COMPOSE) --profile mcp logs -f --tail=100 mcp
+
+mcp-public:    ## put the MCP server, and nothing else, on the internet (Tailscale Funnel)
+	$(COMPOSE) --profile mcp --profile mcp-public up -d --no-deps mcp-tailscale
+
+mcp-private:   ## take it off the internet again
+	$(COMPOSE) --profile mcp-public rm -sf mcp-tailscale
+
+mcp-public-status:
+	$(COMPOSE) --profile mcp-public exec mcp-tailscale tailscale funnel status
 
 migrate:
 	$(COMPOSE) exec api alembic upgrade head

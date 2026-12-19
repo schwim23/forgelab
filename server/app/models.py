@@ -82,6 +82,48 @@ class AuthNonce(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
+class OAuthClient(Base):
+    """An AI client that registered itself with the MCP server. Claude normally doesn't need to: its id is a
+    page it publishes (app/mcp_server/clients.py)."""
+
+    __tablename__ = "oauth_clients"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    redirect_uris: Mapped[list] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class OAuthGrant(Base):
+    """One person letting one AI client read their training. Revoking it stops every token under it."""
+
+    __tablename__ = "oauth_grants"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    client_id: Mapped[str] = mapped_column(String(255))
+    client_name: Mapped[str] = mapped_column(String(80))
+    scopes: Mapped[list] = mapped_column(JSONB)
+    resource: Mapped[str] = mapped_column(String(255))  # the MCP address its tokens are for
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class OAuthToken(Base):
+    """An access or refresh token, stored only as a hash. A used refresh token stays until it would have run
+    out, so that using it again gives it away as copied."""
+
+    __tablename__ = "oauth_tokens"
+    __table_args__ = (CheckConstraint("kind in ('access', 'refresh')", name="oauth_tokens_kind"),)
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    grant_id: Mapped[int] = mapped_column(ForeignKey("oauth_grants.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(8))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class Exercise(Base):
     __tablename__ = "exercises"
 

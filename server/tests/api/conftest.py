@@ -38,7 +38,8 @@ else:
 
     TABLES = ("set_logs", "run_segments", "hr_summaries", "sessions", "plans", "exercise_prefs",
               "outside_sessions", "settings", "exercises", "body_weights",
-              "coach_reviews", "equipment_profiles", "invites", "auth_sessions", "auth_identities", "auth_nonces", "users")
+              "coach_reviews", "equipment_profiles", "invites", "auth_sessions", "auth_identities", "auth_nonces",
+              "oauth_tokens", "oauth_grants", "oauth_clients", "users")
 
     @pytest.fixture(autouse=True)
     def clean_db():
@@ -99,3 +100,56 @@ else:
     @pytest.fixture
     def auth(token):
         return {"Authorization": f"Bearer {token}"}
+
+    @pytest.fixture(scope="session")
+    def mcp_logins():
+        """The MCP server's two database logins, as (reading, signing in) URLs. Gone again afterwards."""
+        import secrets
+
+        from app.mcp_server import role
+
+        engine, password, urls = app_db.get_engine(), secrets.token_hex(16), []
+        for make in (role.make_role, role.make_oauth_role):
+            make(engine, password)
+            name = make(engine, password)  # again: it has to be safe to repeat
+            urls.append(engine.url.set(username=name, password=password).render_as_string(hide_password=False))
+        yield urls
+        with engine.begin() as conn:
+            for kind in ("mcp", "oauth"):
+                conn.execute(text(f'drop owned by "{role.role_name(engine, kind)}"'))
+                conn.execute(text(f'drop role "{role.role_name(engine, kind)}"'))
+
+    @pytest.fixture
+    def mcp_settings(mcp_logins, monkeypatch):
+        """The MCP server's settings, as it would be on the internet. Call it to change one."""
+        import base64
+
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+
+        from app.mcp_server import clients, config, reader, store
+
+        pem = ec.generate_private_key(ec.SECP256R1()).private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+        engines = []
+
+        def fresh():
+            for get in (reader.get_engine, store.get_engine):
+                if get.cache_info().currsize:
+                    engines.append(get())
+                get.cache_clear()
+            config.get_mcp_settings.cache_clear()
+            clients._documents.clear()
+
+        def use(**env):
+            for k, v in env.items():
+                monkeypatch.setenv(f"MCP_{k}", v)
+            fresh()
+
+        use(DATABASE_URL=mcp_logins[0], OAUTH_DATABASE_URL=mcp_logins[1], PUBLIC_URL="https://forge.example",
+            APPLE_SERVICES_ID="com.example.web", APPLE_TEAM_ID="TEAM123456", APPLE_KEY_ID="KEY1234567",
+            APPLE_KEY=base64.b64encode(pem).decode())
+        yield use
+        fresh()
+        for e in engines:
+            e.dispose()

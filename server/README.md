@@ -8,6 +8,8 @@ Everything runs in Docker; nothing is installed on the host. Run every command h
 | `db` | Postgres 17, in the `forgelab_pgdata` volume, with no published port |
 | `backup` | A nightly database dump into `backups/` |
 | `offsite` | A daily encrypted copy of the dumps to S3, once it's set up |
+| `mcp` | Read-only MCP server, only when you start it: see "MCP server" |
+| `mcp-tailscale` | Puts `mcp` on the internet, only when you start it |
 
 Each time `api` starts it runs the database migrations and loads `shared/exercises.yaml`.
 
@@ -25,7 +27,8 @@ make owner-code                    # the invite code for the owner's first Sign 
 The owner code is printed once, works once and lasts a day. Whoever uses it becomes the owner, with
 everything already there, so it's also the way back in if the owner loses their Apple account.
 
-Then put it on the tailnet with a real HTTPS certificate (never with Funnel, which is public):
+Then put it on the tailnet with a real HTTPS certificate (never with Funnel, which is public; only the MCP
+server may use that, below):
 
 ```sh
 tailscale serve status             # check that nothing else uses the port
@@ -130,6 +133,79 @@ docker compose run --rm --entrypoint rclone -v "$PWD/restore:/restore" offsite \
 
 On a new machine, run `make offsite-setup` first, with the same bucket and the same two passwords.
 
+## MCP server
+
+A separate process that lets an AI client, such as Claude Duet, read one person's training. It speaks MCP over
+Streamable HTTP at `/mcp` and can't change any training. `make up` doesn't start it.
+
+| Tool | What it reads |
+| --- | --- |
+| `get_profile` | Goals, program, equipment, recent body weight |
+| `list_workouts` | Recent workouts: exercises, sets, weights, and how they felt |
+| `get_week_summary` | A week's training load next to the one before, the streak, lifts going up or stalled |
+| `get_coach_notes` | The latest weekly review |
+
+**Signing in** is OAuth 2.1, as the MCP spec asks: Claude sends the person to a page here that says who's asking, then
+to Sign in with Apple, and gets tokens for that one person. It only lets in people who already use the app; nobody can
+join from here.
+
+- An access token lasts 30 minutes. A refresh token works once and gives a new pair; if an old one turns up again, the
+  connection is cut. After 30 days unused, they sign in again. Only hashes are stored.
+- Claude says who it is with the document it publishes on claude.ai, or registers itself. Either way it can only send
+  people back to `MCP_REDIRECT_URIS`.
+- Removing someone from the household cuts their connections at once.
+- `make mcp-connections` lists who has connected what; `make mcp-disconnect ID=3` cuts one off, `ID=all` all of them.
+- Requests are limited per address. `make mcp-logs` shows each request and tool call: who, which tool, how long, and
+  whether it worked. Never what was asked, the answer, or a token.
+
+It has two database logins of its own (`app/mcp_server/role.py`): `forgelab_mcp` reads what the tools need and changes
+nothing, and `forgelab_oauth` keeps the sign-ins and can't see any training. It won't start on a login that can do more.
+
+**Set it up:**
+
+1. In the Apple developer account, make a Services ID with Sign in with Apple, grouped with the app's App ID, with the
+   return URL `<MCP_PUBLIC_URL>/oauth/apple/callback`. Make a Sign in with Apple key for the same App ID.
+2. Fill in the `MCP_` lines of `.env` (`.env.example` says how). Keep the `.p8` file out of the repo.
+   `scripts/mcp-env-check.sh` checks them, and `TS_AUTHKEY` below, without showing any.
+3. Run:
+
+```sh
+make backup-now
+make up                            # makes the tables
+make mcp-role                      # the two logins
+make mcp-up                        # http://127.0.0.1:8082/mcp
+make mcp-logs
+```
+
+**Put it on the internet.** Claude has to reach it from outside, on port 443. `mcp-tailscale` is a Tailscale machine of
+its own, `forgelab-mcp`, with Funnel on that port. Everything that comes in goes to the MCP server: the API isn't
+published, the database is out of its reach, and this computer's own Tailscale settings don't change.
+
+1. In Tailscale's access controls, let that machine and no other use Funnel, then make a single-use auth key with the
+   tag `tag:forgelab-mcp` and set `TS_AUTHKEY`:
+
+   ```
+   "tagOwners": {"tag:forgelab-mcp": ["autogroup:admin"]},
+   "nodeAttrs": [{"target": ["tag:forgelab-mcp"], "attr": ["funnel"]}],
+   ```
+
+2. Set `MCP_PUBLIC_URL=https://forgelab-mcp.<tailnet>.ts.net`, and run `make mcp-up` again if it was running.
+3. `make mcp-public`. The name can take ten minutes to work everywhere. If Tailscale called it `forgelab-mcp-1`, an old
+   machine has the name: remove that one first, because sign-in only works at exactly `MCP_PUBLIC_URL`.
+4. Take `TS_AUTHKEY` out of `.env`. It's spent.
+
+`make mcp-public-status` shows what is public; `make mcp-private` takes it off the internet.
+
+**Connect Claude:** in claude.ai, Customize > Connectors > Add > Add custom connector, with the address
+`https://forgelab-mcp.<tailnet>.ts.net/mcp`. Then Connect, and sign in with the Apple account the app uses.
+
+Run `make mcp-role` again after changing the tables the logins use, or after restoring onto a new machine, where the
+restore first complains that they don't exist. `make mcp-down` stops it. Run only one at a time: sign-ins under way are
+kept in memory.
+
+The code is in `app/mcp_server/`; `build_auth()` in `auth.py` is where the sign-in plugs in, and the tools don't know
+how someone signed in. The tests (`tests/api/test_mcp.py`, `test_mcp_oauth.py`) stand in for Apple and claude.ai.
+
 ## Configuration
 
 Set in `.env`, then `make up`. Only `POSTGRES_PASSWORD` is required.
@@ -148,6 +224,12 @@ Set in `.env`, then `make up`. Only `POSTGRES_PASSWORD` is required.
 | `COACH_ENABLED`, `ANTHROPIC_API_KEY` | false, none | The AI coach needs both. Claude API calls cost money |
 | `COACH_MODEL` | claude-opus-5-5 | Which Claude model |
 | `COACH_EFFORT`, `COACH_TIMEOUT_S` | medium, 25 | How hard it thinks, and when to give up |
+| `MCP_DB_PASSWORD`, `MCP_OAUTH_DB_PASSWORD` | none | The MCP server's two database logins |
+| `MCP_PORT` | 8082 | The MCP server's port on 127.0.0.1 |
+| `MCP_PUBLIC_URL` | http://127.0.0.1:8082 | Its address for the world: https, no path. It answers to no other name |
+| `MCP_REDIRECT_URIS` | Claude's | Where a sign-in may send someone back to, comma-separated and exact |
+| `MCP_APPLE_SERVICES_ID`, `MCP_APPLE_TEAM_ID`, `MCP_APPLE_KEY_ID`, `MCP_APPLE_KEY` | none | Sign in with Apple on the web |
+| `TS_AUTHKEY`, `MCP_TAILSCALE_NAME` | none, forgelab-mcp | For `make mcp-public`: the key for the first start, and its name |
 | `COACH_WEEKLY_HOUR` | 18 | The hour of Sunday's review; -1 turns it off |
 
 With the coach off, or when a call fails, the plain rules do its jobs. `GET /coach/status` says which and why;

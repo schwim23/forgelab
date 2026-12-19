@@ -14,7 +14,8 @@ Watch and the workout on the TV if you like. Each person has their own workouts,
 | **Cast receiver** (`cast/`) | The big-screen page for a Chromecast or Google TV. Apple TV needs nothing extra. |
 
 The server listens only on its own machine and is reached over [Tailscale](https://tailscale.com), so
-nothing is on the public internet. Everyone signs in with Apple, by invitation.
+nothing is on the public internet, unless you choose to let Claude read your training: then one small
+read-only service is. Everyone signs in with Apple, by invitation.
 
 ```
 server/    the api, planner, migrations, backups
@@ -54,6 +55,7 @@ them back to it. For a lost phone, Settings > Phones signed in signs it out.
 | Restore a backup, or set up the encrypted off-site copies | [server/README.md](server/README.md), "Backups" |
 | Run the tests | `make test` in `server/`; [ios/README.md](ios/README.md), "Tests" |
 | Change an exercise | edit `shared/exercises.yaml`, then deploy |
+| Let Claude read your training | [server/README.md](server/README.md), "MCP server" |
 | Change the API | `make openapi` in `server/`, then `ios/generate-api.sh` |
 | Know why the planner did that | [docs/DESIGN.md](docs/DESIGN.md), and `server/app/planner/` |
 
