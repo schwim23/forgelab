@@ -109,7 +109,7 @@ struct SignInOptions: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("First time here?").font(.headline)
                 inviteField
-                Text("The owner makes it in Settings > Household. Type it before you sign in or ask for a phone code.").font(.footnote).foregroundStyle(Color.ash)
+                Text("The owner makes it in Settings > Household.\(providers.phone ? " Type it before you ask for a phone code." : "")").font(.footnote).foregroundStyle(Color.ash)
             }
         }
         #if DEBUG

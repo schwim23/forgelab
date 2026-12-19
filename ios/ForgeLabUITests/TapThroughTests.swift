@@ -33,8 +33,8 @@ final class TapThroughTests: XCTestCase {
         XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 10))
         app.buttons["Settings"].tap()
         let check = app.buttons["Check the connection"]
-        XCTAssertTrue(check.waitForExistence(timeout: 5))
-        while !check.isHittable { app.swipeUp() }
+        XCTAssertTrue(app.staticTexts["Your training"].waitForExistence(timeout: 5))
+        for _ in 0..<6 where !(check.exists && check.isHittable) { app.swipeUp() }  // rows off the screen don't exist yet
         check.tap()
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Connected. You're signed in as")).firstMatch.waitForExistence(timeout: 10))
         shot("1-settings")
