@@ -24,7 +24,7 @@ The first build does one job well: build a varied session and coach it by voice 
 | Voice | AirPods mic, on-device speech to text, a fixed command grammar, spoken template cues with a tone, music ducking | Apple's on-device model for loose phrases, faster-whisper fallback, Piper voice |
 | Apple Watch | Companion app that runs the workout, live heart rate, zone, active calories, a haptic before rest ends, workout saved to Health as Functional Strength Training | Watch-only workouts, outdoor runs |
 | Treadmill | Spoken speed and distance per segment, a countdown from distance and speed, "I'm at seven eight" adjusts the timer | Pace nudges from heart rate |
-| Server | FastAPI, planner, Postgres, nightly backup, reached by tailscale serve, one device token | Session hub WebSocket, pyatv, Jellyfin, faster-whisper, Piper |
+| Server | FastAPI, planner, Postgres, nightly backup, reached by tailscale serve, Sign in with Apple | Session hub WebSocket, pyatv, Jellyfin, faster-whisper, Piper |
 | LLM | Optional two-line recap after a workout through the Claude API, off by default | Coach chat, weekly review |
 | Feeds | A workout CSV export from Prometheus | Writing to the workout, food and mood log page and Open Wearables |
 | Apple TV | None: Netflix plays as it does today | tvOS Coach mode, pause and resume on cue |
@@ -92,7 +92,7 @@ Three containers in one Docker Compose stack, reachable only inside your tailnet
 
 **Network.** The api binds to 127.0.0.1:8080 on the host only. `tailscale serve --bg --https=443 http://127.0.0.1:8080` publishes it as `https://prometheus.<your-tailnet>.ts.net` with a real certificate, so iOS needs no security exceptions. Never Funnel. The iPhone runs the Tailscale app.
 
-**Auth.** One random device token per device, sent as a bearer header and stored in the iPhone Keychain. Tokens are hashed in the database and created with a small CLI command on Prometheus. No accounts or logins.
+**Auth.** Sign in with Apple, by invitation. Each phone gets a random session token, sent as a bearer header and stored in the iPhone Keychain; tokens are hashed in the database.
 
 **Endpoints for the first build**
 
@@ -211,7 +211,7 @@ During M0 to M5 you run straight from Xcode onto your phone and Watch; at M6 the
 
 1. **IDs and signing.** Xcode automatic signing with your developer team creates the iPhone and Watch app IDs. Pick a bundle ID you'll keep, such as one under a domain you own; turn on the HealthKit capability for both, and Background Modes (audio) for the iPhone.
 2. **Privacy strings.** Health read and write, microphone, and speech recognition, each in one plain sentence. Without them the app crashes the first time it asks.
-3. **Server address per build.** Keep the tailnet URL in `Config/Server.xcconfig`, as the Shadowlawn Cup app does, so every build knows where its server is. The device token is entered once on the phone and lives in the Keychain, never in the repo.
+3. **Server address per build.** Keep the tailnet URL in `Config/Server.xcconfig`, as the Shadowlawn Cup app does, so every build knows where its server is. Each person signs in with Apple on the phone, and the session lives in its Keychain, never in the repo.
 4. **App Store Connect record.** Create the app with a name nobody else has taken; it stays unreleased forever.
 5. **Upload.** Archive and upload from Xcode, or from the terminal with the App Store Connect API key you already use for the Shadowlawn Cup app.
 6. **Internal testers only.** Add yourself to an internal group. Internal builds need no Beta App Review, and only people you add can install it.
@@ -232,7 +232,7 @@ Read docs/PLAN.md and docs/DESIGN.md first; PLAN.md wins where they differ. Do m
 Build in server/: Python 3.12 with uv, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2, Postgres 17, pytest.
 - compose.yaml with api, db (named volume) and backup (nightly pg_dump to ./backups, keep 14 days).
   api binds to 127.0.0.1:8080 only. Secrets in .env (commit .env.example only).
-- Auth: bearer device tokens, stored hashed; a CLI `python -m app.tokens create <name>` prints a new one once.
+- Auth: Sign in with Apple; bearer session tokens, stored hashed.
 - Tables and plan JSON exactly as PLAN.md "Data model". Seed exercises from shared/exercises.yaml;
   write that file from the DESIGN.md exercise pools, with slot, station, rep range, load increment
   (5 lb lower body, 2.5 to 5 lb upper body) and two or three short spoken cues per move.
@@ -247,7 +247,7 @@ Build in server/: Python 3.12 with uv, FastAPI, SQLAlchemy 2, Alembic, Pydantic 
 - Export OpenAPI to shared/openapi.json with a make target.
 - Tests: unit tests per rule, plus a property test that generates 500 plans over a fake 8-week history and
   checks every rule and that each plan's minutes land within 2 of the target.
-- README: how to start the stack, create a token, and run `tailscale serve --bg --https=443 http://127.0.0.1:8080`.
+- README: how to start the stack, sign in the first time, and run `tailscale serve --bg --https=443 http://127.0.0.1:8080`.
   Don't run tailscale serve yourself; I'll do it.
 Commit as you go. Ask me before pushing to GitHub, before installing anything system-wide, and before
 opening any port beyond 127.0.0.1. Tell me what to test from my phone when you're done.
@@ -275,8 +275,8 @@ how to run each test and what to send back.
 ```
 Build the real iPhone app in ~/code/forgelab/ios (SwiftUI, iOS 26, SwiftData). Read docs/PLAN.md and
 docs/DESIGN.md; do milestone M2 only. Generate the API client from shared/openapi.json
-(swift-openapi-generator). Server URL comes from Config/Server.xcconfig; the device token is typed once in
-Settings and kept in the Keychain.
+(swift-openapi-generator). Server URL comes from Config/Server.xcconfig; people sign in with
+Apple, and the session is kept in the Keychain.
 Screens: Today, Build, Workout, Summary, History as PLAN.md "Screens" describes. Workout is read from the floor
 on a phone stand: very large type, high contrast, screen kept awake.
 Session engine: the downloaded plan runs as a state machine on the phone; every event goes to a SwiftData queue

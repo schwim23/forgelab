@@ -91,7 +91,7 @@ struct SettingsView: View {
         do {
             try await app.loadMe()
             try await app.loadRecommendation()
-            result = app.me.map { "Connected. You're signed in as \($0.name)." } ?? "Connected. Prometheus accepts this phone's token."
+            result = app.me.map { "Connected. You're signed in as \($0.name)." } ?? "Connected."
         } catch {
             result = describe(error)
         }

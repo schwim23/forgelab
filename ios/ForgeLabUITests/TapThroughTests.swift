@@ -1,7 +1,7 @@
 import XCTest
 
 /// M2's test, in the simulator: a whole session using only taps, against a real server.
-/// Skipped unless you pass one (a local copy of the stack; see the README):
+/// Skipped unless you pass one (a local copy of the stack; see ios/README.md):
 ///   TEST_RUNNER_FORGE_TEST_SERVER=http://127.0.0.1:8081 TEST_RUNNER_FORGE_TEST_TOKEN=… xcodebuild test …
 /// TEST_RUNNER_FORGE_SCREENSHOTS=<folder> also saves a screenshot of each screen there.
 final class TapThroughTests: XCTestCase {
@@ -9,7 +9,7 @@ final class TapThroughTests: XCTestCase {
     private var app: XCUIApplication!
 
     func testAWholeSessionUsingOnlyTaps() throws {
-        guard let server = env["FORGE_TEST_SERVER"], let token = env["FORGE_TEST_TOKEN"] else {
+        guard let server = env["FORGE_TEST_SERVER"], env["FORGE_TEST_TOKEN"] != nil else {
             throw XCTSkip("Set FORGE_TEST_SERVER and FORGE_TEST_TOKEN to run this")
         }
         continueAfterFailure = false
@@ -19,15 +19,13 @@ final class TapThroughTests: XCTestCase {
         app.launchEnvironment["FORGE_FRESH"] = "1"  // nobody signed in, nothing kept
         app.launch()
 
-        // Nothing but signing in until someone has: here with the owner's device token.
-        XCTAssertTrue(app.buttons["Use a device token"].waitForExistence(timeout: 10))
+        // Nothing but signing in until someone has: here the owner, with the test server's test login.
+        let login = app.textFields["devLogin"]
+        XCTAssertTrue(login.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Build"].exists)
-        app.buttons["Use a device token"].tap()
-        let field = app.secureTextFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText(token)
-        app.buttons["Sign in with the token"].tap()
+        login.tap()
+        login.typeText("owner")
+        app.buttons["Test sign-in"].tap()
 
         // Settings: who you are, and a check of the connection.
         XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 10))

@@ -7,16 +7,12 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
 | Method and path | What it does |
 | --- | --- |
 | GET /health | Liveness, database check, app version |
-| GET /auth/providers | Which ways to sign in this server has |
-| POST /auth/nonce | A single-use nonce for Apple or Google, good for 10 minutes |
+| GET /auth/providers | Whether Sign in with Apple is on |
+| POST /auth/nonce | A single-use nonce for Apple, good for 10 minutes |
 | POST /auth/apple | Sign in with Apple |
-| POST /auth/google | Sign in with Google |
-| POST /auth/phone/start | Text a 6-digit code to a phone |
-| POST /auth/phone/verify | Sign in with the code from the text |
 | POST /auth/dev | Test login, only with AUTH_DEV_LOGIN=true |
 | GET /me | Who you're signed in as |
 | PATCH /me | Change your name |
-| DELETE /me/identities/{identity_id} | Remove a way you sign in, and sign your other phones out |
 | GET /me/sessions | Phones you're signed in on |
 | DELETE /me/sessions/{session_id} | Sign a phone out |
 | POST /auth/sign-out | Sign out: this token stops working |
@@ -54,14 +50,10 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
 ## Conventions
 
 - **Auth.** Every endpoint except `GET /health` and signing in needs `Authorization: Bearer <token>`.
-  A missing, unknown or revoked token gets `401`. Signing in gives a token; one from
-  `python -m app.tokens create <name>` on Prometheus signs in as the owner. Both are stored hashed.
-- **Signing in.** `GET /auth/providers` says what's on. Apple and Google: get a nonce from
-  `POST /auth/nonce`, give Apple its SHA-256 (hex) or Google the value itself, and send the provider's
-  token back with the nonce. Phone: `POST /auth/phone/start`, then
-  `/auth/phone/verify` with the code and the `request_id` that start answered. Someone new
-  gets `403` without a good `invite_code`; the same token or code can be sent again with one. `link:
-  true` with a bearer token adds that way of signing in to the account you're in.
+  A missing, unknown or revoked token gets `401`. Signing in gives the token, which is stored hashed.
+- **Signing in.** With Apple only: get a nonce from `POST /auth/nonce`, give Apple its SHA-256 (hex), and
+  send Apple's token back with the nonce to `POST /auth/apple`. Someone new gets `403` without a good
+  `invite_code`; the same token can be sent again with one.
 - **Whose data.** Everything is the signed-in person's own, except equipment profiles and the
   exercise catalog, which are the household's. Someone else's id is a `404`.
 - **Settings and goals.** `GET /settings` is the person's own. `goals_set: false` means ask for their

@@ -36,8 +36,7 @@ PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=
 class IdentityOut(BaseModel):
     id: int
     created_at: datetime
-    provider: Literal["apple", "phone", "google", "dev"]
-    label: str | None = Field(description="For a phone, its last digits; null otherwise")
+    provider: Literal["apple", "dev"]
 
 
 class MeOut(BaseModel):
@@ -52,55 +51,23 @@ class MeUpdate(BaseModel):
 
 
 class Providers(BaseModel):
-    """The ways to sign in that this server has on."""
-
     apple: bool
-    google_client_id: str | None = Field(description="Null when Google sign-in is off")
-    phone: bool
-    phone_codes_in_log: bool = Field(description="No text service is set up: the code is in the server's log")
     dev: bool = Field(description="Test logins are on: never on a real server")
 
 
 class NonceOut(BaseModel):
-    nonce: str = Field(description="Give Apple its SHA-256 (hex), or Google the value itself; send the value back with the token")
+    nonce: str = Field(description="Give Apple its SHA-256 (hex); send the value back with the token")
 
 
 class SignInBase(BaseModel):
-    """What every way of signing in takes."""
-
     invite_code: str | None = Field(None, max_length=40, description="Needed the first time only")
     name: Annotated[str, Plain] | None = Field(None, max_length=80, description="Used if the invite has no name on it")
     device: Annotated[str, Plain] = Field("", max_length=64, description='e.g. "iPhone 17 Pro", for your list of phones')
-    link: bool = Field(False, description="Add this way of signing in to the account you're signed in to, "
-                                          "instead of signing in as someone else")
 
 
 class AppleIn(SignInBase):
     identity_token: str = Field(max_length=8192)
     nonce: str = Field(max_length=128)
-
-
-class GoogleIn(SignInBase):
-    id_token: str = Field(max_length=8192)
-    nonce: str = Field(max_length=128)
-
-
-class PhoneStart(BaseModel):
-    phone: str = Field(max_length=32, description="US, or with + and the country code")
-    invite_code: str | None = Field(None, max_length=40, description="For a number that's new here")
-
-
-class PhoneStarted(BaseModel):
-    """The same answer for every number, known or not."""
-
-    request_id: str = Field(description="Send it back with the code")
-    expires_in: int = Field(description="Seconds the code lasts, if one was sent")
-
-
-class PhoneVerify(SignInBase):
-    phone: str = Field(max_length=32)
-    request_id: str = Field(max_length=64)
-    code: str = Field(pattern=r"^[0-9]{6}$")
 
 
 class DevIn(SignInBase):

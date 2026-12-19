@@ -12,14 +12,10 @@ API_NOTES = """
 ## Conventions
 
 - **Auth.** Every endpoint except `GET /health` and signing in needs `Authorization: Bearer <token>`.
-  A missing, unknown or revoked token gets `401`. Signing in gives a token; one from
-  `python -m app.tokens create <name>` on Prometheus signs in as the owner. Both are stored hashed.
-- **Signing in.** `GET /auth/providers` says what's on. Apple and Google: get a nonce from
-  `POST /auth/nonce`, give Apple its SHA-256 (hex) or Google the value itself, and send the provider's
-  token back with the nonce. Phone: `POST /auth/phone/start`, then
-  `/auth/phone/verify` with the code and the `request_id` that start answered. Someone new
-  gets `403` without a good `invite_code`; the same token or code can be sent again with one. `link:
-  true` with a bearer token adds that way of signing in to the account you're in.
+  A missing, unknown or revoked token gets `401`. Signing in gives the token, which is stored hashed.
+- **Signing in.** With Apple only: get a nonce from `POST /auth/nonce`, give Apple its SHA-256 (hex), and
+  send Apple's token back with the nonce to `POST /auth/apple`. Someone new gets `403` without a good
+  `invite_code`; the same token can be sent again with one.
 - **Whose data.** Everything is the signed-in person's own, except equipment profiles and the
   exercise catalog, which are the household's. Someone else's id is a `404`.
 - **Settings and goals.** `GET /settings` is the person's own. `goals_set: false` means ask for their

@@ -30,15 +30,15 @@ class User(Base):
 
 
 class AuthIdentity(Base):
-    """A way someone signs in: their Apple id, phone number, Google id, or a test login."""
+    """Someone's Apple id, or a test login."""
 
     __tablename__ = "auth_identities"
     __table_args__ = (UniqueConstraint("provider", "subject", name="auth_identities_provider_subject"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
-    provider: Mapped[str] = mapped_column(String(16))   # apple | phone | google | dev
-    subject: Mapped[str] = mapped_column(String(255))   # the provider's own id for them
+    provider: Mapped[str] = mapped_column(String(16))   # apple | dev
+    subject: Mapped[str] = mapped_column(String(255))   # Apple's own id for them
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -57,7 +57,7 @@ class AuthSession(Base):
 
 
 class Invite(Base):
-    """A one-time code from the owner that lets one new person in. Stored only as a hash."""
+    """A one-time code that lets one new person in, or the owner themselves. Stored only as a hash."""
 
     __tablename__ = "invites"
 
@@ -65,6 +65,7 @@ class Invite(Base):
     code_hash: Mapped[str] = mapped_column(String(64), unique=True)
     name: Mapped[str | None] = mapped_column(String(80), nullable=True)  # who it's for
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    for_owner: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # see app.owner_code
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -73,28 +74,12 @@ class Invite(Base):
 
 
 class AuthNonce(Base):
-    """A nonce handed out for an Apple or Google sign-in, until it's used or runs out."""
+    """A nonce handed out for an Apple sign-in, until it's used or runs out."""
 
     __tablename__ = "auth_nonces"
 
     nonce_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
-
-
-class PhoneCode(Base):
-    """A 6-digit code sent to a phone, stored only as a salted hash."""
-
-    __tablename__ = "phone_codes"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    phone: Mapped[str] = mapped_column(String(16), index=True)
-    request_hash: Mapped[str] = mapped_column(String(64), unique=True)  # who asked for it
-    salt: Mapped[str] = mapped_column(String(32))
-    code_hash: Mapped[str] = mapped_column(String(64))
-    tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Exercise(Base):
@@ -229,19 +214,6 @@ class OutsideSession(UserOwned, Base):
     kind: Mapped[str] = mapped_column(String(16))
     minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
-
-
-class DeviceToken(Base):
-    """A token made on the server by hand (`make token`), from before sign-in. It still works, as its owner."""
-
-    __tablename__ = "device_tokens"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
-    name: Mapped[str] = mapped_column(String(64), unique=True)
-    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class BodyWeight(UserOwned, Base):

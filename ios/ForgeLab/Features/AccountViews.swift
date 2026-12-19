@@ -1,25 +1,12 @@
 import SwiftUI
 
-extension Schemas.IdentityOut {
-    var title: String {
-        switch provider {
-        case .apple: "Apple"
-        case .google: "Google"
-        case .phone: label.map { "Phone, \($0)" } ?? "Phone"
-        case .dev: "Test login"
-        }
-    }
-}
-
-/// Who you are, how you sign in, and signing out, at the top of Settings. Each alert or sheet hangs on its
-/// own button: on the Section, every row would present it.
+/// Who you are, and signing out, at the top of Settings. Each alert hangs on its own button: on the
+/// Section, every row would present it.
 struct AccountSection: View {
     @Environment(AppModel.self) private var app
     @State private var name = ""
     @State private var renaming = false
-    @State private var adding = false
     @State private var leaving = false
-    @State private var removing: Schemas.IdentityOut?
     @State private var signingOut = false
     @State private var problem: String?
 
@@ -37,32 +24,11 @@ struct AccountSection: View {
                     }
                     Button("Cancel", role: .cancel) {}
                 }
-                if me.identities.isEmpty { LabeledContent("Sign-in", value: "Device token") }
-                ForEach(me.identities, id: \.id) { identity in
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(identity.title)
-                            Text("Added \(identity.createdAt.formatted(date: .abbreviated, time: .omitted))").font(.footnote).foregroundStyle(Color.ash)
-                        }
-                        Spacer()
-                        Button("Remove", role: .destructive) { removing = identity }
-                            .buttonStyle(.bordered)
-                            .alert("Remove \(identity.title)?", isPresented: Binding(get: { removing?.id == identity.id }, set: { if !$0 { removing = nil } })) {
-                                Button("Remove", role: .destructive) {
-                                    Task { do { try await app.removeIdentity(identity.id); problem = nil } catch { problem = describe(error) } }
-                                }
-                                Button("Cancel", role: .cancel) {}
-                            } message: {
-                                Text("You won't be able to sign in with it any more, and your other phones are signed out.")
-                            }
-                    }
-                }
-                Button("Add a way to sign in") { adding = true }
-                    .sheet(isPresented: $adding) { AddSignInView(app: app) }
+                Text(me.identities.contains { $0.provider == .dev } ? "Signed in with a test login" : "Signed in with Apple")
                 NavigationLink("Phones signed in") { PhonesView() }
                 if me.isOwner { NavigationLink("Household") { HouseholdView() } }
             } else {
-                Text("Signed in with a device token.")
+                Text("Signed in with Apple")
             }
             Button(signingOut ? "Signing out…" : "Sign out", role: .destructive) { leaving = true }
                 .disabled(app.workout != nil || signingOut)
@@ -83,10 +49,7 @@ struct AccountSection: View {
     }
 
     private var message: String {
-        var parts: [String] = []
-        if app.queue.waiting > 0 { parts.append("What hasn't reached Prometheus yet stays here until you sign in again.") }
-        if app.me?.identities.isEmpty ?? true { parts.append("You'll need a device token to get back in, unless you add another way to sign in first.") }
-        return parts.isEmpty ? "Your workouts stay on Prometheus." : parts.joined(separator: " ")
+        app.queue.waiting > 0 ? "What hasn't reached Prometheus yet stays here until you sign in again." : "Your workouts stay on Prometheus."
     }
 }
 
@@ -108,7 +71,6 @@ struct PhonesView: View {
                     if !phone.current { Button("Sign out", role: .destructive) { signOut(phone.id) }.buttonStyle(.bordered) }
                 }
             }
-            if phones?.isEmpty == true { Text("None: you're using a device token, which `make tokens` on Prometheus lists.").foregroundStyle(Color.ash) }
             Problem(text: problem)
         }
         .navigationTitle("Phones signed in")

@@ -13,7 +13,7 @@ KEEP_DAYS=${OFFSITE_KEEP_DAYS:-60}
 
 run() {
   if ! rclone listremotes 2>/dev/null | grep -qx "$REMOTE"; then
-    echo "$(date -Iseconds) offsite: remote $REMOTE not configured yet; see README, Backups"
+    echo "$(date -Iseconds) offsite: remote $REMOTE not configured yet; see server/README.md, Off-site copies"
     return 1
   fi
   # copy, never sync: a dump pruned locally stays off-site until KEEP_DAYS

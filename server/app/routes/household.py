@@ -23,7 +23,7 @@ def household(_: User = Depends(require_owner), db: Session = Depends(get_db)) -
         if provider not in providers[uid]:
             providers[uid].append(provider)
     users = db.scalars(select(User).where(User.disabled_at.is_(None)).order_by(User.id))
-    invites = db.scalars(select(Invite).where(Invite.used_at.is_(None), Invite.revoked_at.is_(None),
+    invites = db.scalars(select(Invite).where(Invite.used_at.is_(None), Invite.revoked_at.is_(None), Invite.for_owner.is_(False),
                                               Invite.expires_at > now()).order_by(Invite.id.desc()))
     return HouseholdOut(
         members=[Member(id=u.id, name=u.name, is_owner=u.is_owner, joined=u.created_at, providers=providers[u.id])

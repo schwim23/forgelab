@@ -37,8 +37,8 @@ else:
     command.upgrade(Config(os.path.join(os.path.dirname(__file__), "..", "..", "alembic.ini")), "head")
 
     TABLES = ("set_logs", "run_segments", "hr_summaries", "sessions", "plans", "exercise_prefs",
-              "outside_sessions", "device_tokens", "settings", "exercises", "body_weights",
-              "coach_reviews", "equipment_profiles", "invites", "auth_sessions", "auth_identities", "auth_nonces", "phone_codes", "users")
+              "outside_sessions", "settings", "exercises", "body_weights",
+              "coach_reviews", "equipment_profiles", "invites", "auth_sessions", "auth_identities", "auth_nonces", "users")
 
     @pytest.fixture(autouse=True)
     def clean_db():
@@ -86,11 +86,15 @@ else:
             yield c
 
     @pytest.fixture
-    def token(capsys):
-        from app.tokens import main
+    def token():
+        """The owner, signed in."""
+        from app.auth import open_session
+        from app.models import User
 
-        assert main(["create", "test-phone"]) == 0
-        return capsys.readouterr().out.strip()
+        with app_db.new_session() as session:
+            token = open_session(session, session.get(User, 1), "Mike's iPhone")
+            session.commit()
+        return token
 
     @pytest.fixture
     def auth(token):
