@@ -61,9 +61,10 @@ final class TapThroughTests: XCTestCase {
         XCTAssertTrue(app.buttons["Hide"].waitForExistence(timeout: 5))
 
         // The workout: whatever the screen offers, tap the button that moves it on.
-        var shots = 0, sided: Set<String> = []
+        var shots = 0, pictured = false, sided: Set<String> = []
         for _ in 0..<250 {
             if app.buttons["Save"].exists { break }
+            if !pictured, app.descendants(matching: .any)["movePhotos"].exists { pictured = true; shot("5-photos") }
             for name in ["Done", "Left side done", "Right side done", "Start the run", "Start the interval", "Start", "Run done", "Interval done", "Next"] {
                 let button = app.buttons[name]
                 if button.exists && button.isHittable {

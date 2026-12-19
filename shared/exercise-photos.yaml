@@ -1,0 +1,152 @@
+# Photos for the moves in exercises.yaml: two poses each, from free-exercise-db.
+#
+# Every match was checked by eye against the photos. A close variant counts only if it shows the same move:
+# another free weight held the same way is fine (kettlebells on the shoulders for a dumbbell front squat); a
+# weight in the photo of a bodyweight move, another stance or other support isn't.
+#
+# The project's data is public domain, but its README says not to assume that of the photos. So they aren't in
+# this repo: `make photos` downloads them to the server, which shows them only to signed-in people.
+#
+# Every active move is in `photos` or in `none`; a test checks. After changing a match or the commit, run
+# `python -m app.photos lock` (server/README.md, "Exercise photos") to update exercise-photos.sha256.
+
+source: https://github.com/yuhonas/free-exercise-db
+commit: 583f22e9361376e76762d4bb95129254717a6cb5  # v1.1.0
+
+photos:
+  # chest
+  smith_bench_press: Smith_Machine_Bench_Press
+  powerblock_bench_press: Dumbbell_Bench_Press
+  powerblock_incline_press: Incline_Dumbbell_Press
+  smith_incline_press: Smith_Machine_Incline_Bench_Press
+  ft2_cable_chest_press: Standing_Cable_Chest_Press
+  feet_up_push_up: Push-Ups_With_Feet_Elevated
+  cable_fly: Cable_Crossover
+  low_to_high_cable_fly: Low_Cable_Crossover
+  powerblock_fly: Dumbbell_Flyes
+  powerblock_floor_press: Dumbbell_Floor_Press
+  push_up: Pushups
+  # back
+  wide_grip_pulldown: Wide-Grip_Lat_Pulldown
+  close_grip_pulldown: Close-Grip_Front_Lat_Pulldown  # on a bar, hands close
+  neutral_grip_pulldown: V-Bar_Pulldown
+  single_arm_cable_pulldown: Kneeling_Single-Arm_High_Pulley_Row  # a pulldown, whatever its name
+  straight_arm_cable_pulldown: Straight-Arm_Pulldown
+  underhand_pulldown: Underhand_Cable_Pulldowns
+  seated_cable_row: Seated_Cable_Rows
+  single_arm_powerblock_row: One-Arm_Dumbbell_Row
+  chest_supported_row: Dumbbell_Incline_Row
+  smith_inverted_row: Inverted_Row
+  single_arm_cable_row: Shotgun_Row  # split stance, one handle; leans further forward
+  renegade_row: Alternating_Renegade_Row  # on kettlebells
+  smith_bent_over_row: Smith_Machine_Bent_Over_Row
+  cable_high_row: Cable_Rope_Rear-Delt_Rows
+  # shoulders and arms
+  seated_powerblock_press: Dumbbell_Shoulder_Press
+  standing_powerblock_press: Standing_Dumbbell_Press
+  smith_overhead_press: Smith_Machine_Overhead_Shoulder_Press
+  arnold_press: Arnold_Dumbbell_Press
+  face_pull: Face_Pull
+  cable_lateral_raise: Standing_Low-Pulley_Deltoid_Raise
+  powerblock_lateral_raise: Side_Lateral_Raise
+  powerblock_curl: Dumbbell_Bicep_Curl
+  cable_triceps_pushdown: Triceps_Pushdown
+  overhead_cable_extension: Triceps_Overhead_Extension_with_Rope
+  cable_curl: Standing_Biceps_Cable_Curl
+  powerblock_hammer_curl: Hammer_Curls
+  incline_powerblock_curl: Incline_Dumbbell_Curl
+  cable_rear_delt_fly: Cable_Rear_Delt_Fly
+  powerblock_skull_crusher: Lying_Dumbbell_Tricep_Extension
+  diamond_push_up: Push-Ups_-_Close_Triceps_Position  # hands close, not quite touching
+  band_overhead_press: Shoulder_Press_-_With_Bands
+  band_pull_apart: Band_Pull_Apart
+  # legs and glutes
+  smith_squat: Smith_Machine_Squat
+  goblet_squat: Goblet_Squat
+  powerblock_front_squat: Front_Squats_With_Two_Kettlebells
+  powerblock_rdl: Stiff-Legged_Dumbbell_Deadlift
+  smith_rdl: Smith_Machine_Stiff-Legged_Deadlift
+  cable_pull_through: Pull_Through
+  single_leg_powerblock_rdl: Kettlebell_One-Legged_Deadlift
+  reverse_lunge: Dumbbell_Rear_Lunge
+  walking_lunge: Dumbbell_Lunges
+  powerblock_split_squat: Dumbbell_Lunges  # the photos start and end in the split stance
+  bulgarian_split_squat: Split_Squat_with_Dumbbells  # back foot on a bench
+  step_up: Dumbbell_Step_Ups
+  powerblock_hip_thrust: Barbell_Hip_Thrust
+  smith_hip_thrust: Barbell_Hip_Thrust
+  glute_bridge: Butt_Lift_Bridge
+  cable_kickback: One-Legged_Cable_Kickback
+  powerblock_glute_bridge: Barbell_Glute_Bridge
+  air_squat: Bodyweight_Squat
+  jump_squat: Freehand_Jump_Squat
+  single_leg_glute_bridge: Single_Leg_Glute_Bridge
+  band_good_morning: Band_Good_Morning
+  # core and carries
+  crunch: Crunches
+  cable_crunch: Cable_Crunch
+  dead_bug: Dead_Bug
+  plank: Plank  # kneeling down to it, then in it
+  pallof_press: Pallof_Press
+  side_plank: Side_Bridge
+  cable_woodchop: Standing_Cable_Wood_Chop
+  powerblock_side_bend: Dumbbell_Side_Bend
+  powerblock_russian_twist: Plate_Twist
+  farmer_carry: Farmers_Walk
+  # warm-up and stretches
+  arm_circles: Arm_Circles
+  warmup_push_up: Pushups
+  bodyweight_squat: Bodyweight_Squat
+  leg_swing: Front_Leg_Raises  # swings front and back, holding a chair
+  warmup_glute_bridge: Butt_Lift_Bridge
+  worlds_greatest_stretch: Worlds_Greatest_Stretch
+  inchworm: Inchworm
+  light_goblet_squat: Goblet_Squat
+  childs_pose: Childs_Pose
+  cross_body_shoulder: Shoulder_Stretch
+  hip_flexor_stretch: Kneeling_Hip_Flexor
+  figure_four_glute: Ankle_On_The_Knee
+  overhead_triceps_stretch: Triceps_Stretch
+
+# Nothing there shows the move. These keep their name and cues only.
+none:
+  single_arm_cable_press: only two-arm presses
+  half_kneeling_single_arm_press: only standing
+  single_arm_cable_overhead_press: only with a handle in each hand
+  powerblock_z_press: nothing seated on the floor
+  heel_elevated_goblet_squat: only with flat heels
+  smith_split_squat: only with the back foot on a bench
+  powerblock_staggered_rdl: no staggered stance
+  cable_romanian_deadlift: the cable deadlift is a squat
+  lateral_lunge: only a barbell side split squat, with no step
+  smith_lunge: no reverse lunge on a Smith machine
+  cable_hip_abduction: only adduction, the other way
+  hollow_hold: none
+  half_kneeling_cable_lift: only standing
+  suitcase_carry: none
+  front_rack_carry: none
+  overhead_carry: none
+  cable_pull_apart: only with a band
+  hip_hinge_drill: none
+  cat_cow: only the cat half
+  chest_stretch: none against an upright
+  lat_stretch: none holding a frame
+  hamstring_stretch: only lying down
+  quad_stretch: only lying down, or with the foot on a step
+  cobra: none
+  thread_the_needle: none
+  pike_push_up: only a full handstand
+  prone_y_t_raise: none
+  prone_w_pull: none
+  single_leg_rdl_bodyweight: only with a weight
+  good_morning_bodyweight: only with a barbell
+  bodyweight_reverse_lunge: only with weights, or crossing over
+  bodyweight_split_squat: only a jumping one
+  bear_crawl: only dragging a sled
+  plank_shoulder_tap: none
+  band_row: none
+  band_pulldown: none
+  band_chest_press: only lying on a bench
+  band_face_pull: only on a cable
+  band_curl: none
+  band_pallof_press: only on a cable

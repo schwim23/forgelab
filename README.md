@@ -21,7 +21,7 @@ read-only service is. Everyone signs in with Apple, by invitation.
 server/    the api, planner, migrations, backups
 ios/       iPhone, Watch and Live Activity; ios/Spikes is an old test app
 cast/      the Google Cast receiver page
-shared/    exercises.yaml (the exercise library), openapi.json (generated)
+shared/    exercises.yaml (the exercise library), its photo matches, openapi.json (generated)
 docs/      DESIGN.md, PLAN.md (the original build plan), api.md (generated)
 assets/    the logo and app icon sources
 ```
@@ -55,6 +55,7 @@ them back to it. For a lost phone, Settings > Phones signed in signs it out.
 | Restore a backup, or set up the encrypted off-site copies | [server/README.md](server/README.md), "Backups" |
 | Run the tests | `make test` in `server/`; [ios/README.md](ios/README.md), "Tests" |
 | Change an exercise | edit `shared/exercises.yaml`, then deploy |
+| Get the exercise photos, or change a match | [server/README.md](server/README.md), "Exercise photos" |
 | Let Claude read your training and build workouts | [server/README.md](server/README.md), "MCP server" |
 | Change the API | `make openapi` in `server/`, then `ios/generate-api.sh` |
 | Know why the planner did that | [docs/DESIGN.md](docs/DESIGN.md), and `server/app/planner/` |

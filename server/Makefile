@@ -1,7 +1,7 @@
 # Run from server/. Everything runs in Docker; nothing is installed on the host.
 COMPOSE := docker compose
 
-.PHONY: up down restart logs ps build test test-unit openapi owner-code migrate revision backup-now offsite-now offsite-setup offsite-list psql mcp-role mcp-connections mcp-disconnect mcp-up mcp-down mcp-logs mcp-public mcp-private mcp-public-status
+.PHONY: up down restart logs ps build test test-unit openapi owner-code migrate revision backup-now offsite-now offsite-setup offsite-list psql photos mcp-role mcp-connections mcp-disconnect mcp-up mcp-down mcp-logs mcp-public mcp-private mcp-public-status
 
 up:            ## build and start the stack
 	$(COMPOSE) up -d --build
@@ -33,6 +33,9 @@ openapi: build ## export shared/openapi.json and docs/api.md
 
 owner-code:    ## a one-time code that makes your Sign in with Apple the owner's
 	$(COMPOSE) exec api python -m app.owner_code
+
+photos:        ## download the exercise photos, or bring them up to date
+	$(COMPOSE) run --rm --no-deps -T api python -m app.photos
 
 mcp-role:      ## make or update the MCP server's three database logins
 	$(COMPOSE) run --rm -T api python -m app.mcp_server.role

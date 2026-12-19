@@ -2538,4 +2538,127 @@ internal struct Client: APIProtocol {
             }
         )
     }
+    /// Which moves have photos
+    ///
+    /// - Remark: HTTP `GET /exercise-photos`.
+    /// - Remark: Generated from `#/paths//exercise-photos/get(list_photos_exercise_photos_get)`.
+    internal func listPhotosExercisePhotosGet(_ input: Operations.ListPhotosExercisePhotosGet.Input) async throws -> Operations.ListPhotosExercisePhotosGet.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.ListPhotosExercisePhotosGet.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/exercise-photos",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.ListPhotosExercisePhotosGet.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.ExercisePhotosOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// One of a move's two photos: pose 0 or 1
+    ///
+    /// - Remark: HTTP `GET /exercise-photos/{exercise_id}/{pose}`.
+    /// - Remark: Generated from `#/paths//exercise-photos/{exercise_id}/{pose}/get(get_photo_exercise_photos__exercise_id___pose__get)`.
+    internal func getPhotoExercisePhotosExerciseIdPoseGet(_ input: Operations.GetPhotoExercisePhotosExerciseIdPoseGet.Input) async throws -> Operations.GetPhotoExercisePhotosExerciseIdPoseGet.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.GetPhotoExercisePhotosExerciseIdPoseGet.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/exercise-photos/{}/{}",
+                    parameters: [
+                        input.path.exerciseId,
+                        input.path.pose
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.GetPhotoExercisePhotosExerciseIdPoseGet.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "image/jpeg"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "image/jpeg":
+                        body = try converter.getResponseBodyAsBinary(
+                            OpenAPIRuntime.HTTPBody.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .jpeg(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
 }

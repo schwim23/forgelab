@@ -219,6 +219,16 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /body-weight`.
     /// - Remark: Generated from `#/paths//body-weight/post(add_body_weight_body_weight_post)`.
     func addBodyWeightBodyWeightPost(_ input: Operations.AddBodyWeightBodyWeightPost.Input) async throws -> Operations.AddBodyWeightBodyWeightPost.Output
+    /// Which moves have photos
+    ///
+    /// - Remark: HTTP `GET /exercise-photos`.
+    /// - Remark: Generated from `#/paths//exercise-photos/get(list_photos_exercise_photos_get)`.
+    func listPhotosExercisePhotosGet(_ input: Operations.ListPhotosExercisePhotosGet.Input) async throws -> Operations.ListPhotosExercisePhotosGet.Output
+    /// One of a move's two photos: pose 0 or 1
+    ///
+    /// - Remark: HTTP `GET /exercise-photos/{exercise_id}/{pose}`.
+    /// - Remark: Generated from `#/paths//exercise-photos/{exercise_id}/{pose}/get(get_photo_exercise_photos__exercise_id___pose__get)`.
+    func getPhotoExercisePhotosExerciseIdPoseGet(_ input: Operations.GetPhotoExercisePhotosExerciseIdPoseGet.Input) async throws -> Operations.GetPhotoExercisePhotosExerciseIdPoseGet.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -681,6 +691,26 @@ extension APIProtocol {
         try await addBodyWeightBodyWeightPost(Operations.AddBodyWeightBodyWeightPost.Input(
             headers: headers,
             body: body
+        ))
+    }
+    /// Which moves have photos
+    ///
+    /// - Remark: HTTP `GET /exercise-photos`.
+    /// - Remark: Generated from `#/paths//exercise-photos/get(list_photos_exercise_photos_get)`.
+    internal func listPhotosExercisePhotosGet(headers: Operations.ListPhotosExercisePhotosGet.Input.Headers = .init()) async throws -> Operations.ListPhotosExercisePhotosGet.Output {
+        try await listPhotosExercisePhotosGet(Operations.ListPhotosExercisePhotosGet.Input(headers: headers))
+    }
+    /// One of a move's two photos: pose 0 or 1
+    ///
+    /// - Remark: HTTP `GET /exercise-photos/{exercise_id}/{pose}`.
+    /// - Remark: Generated from `#/paths//exercise-photos/{exercise_id}/{pose}/get(get_photo_exercise_photos__exercise_id___pose__get)`.
+    internal func getPhotoExercisePhotosExerciseIdPoseGet(
+        path: Operations.GetPhotoExercisePhotosExerciseIdPoseGet.Input.Path,
+        headers: Operations.GetPhotoExercisePhotosExerciseIdPoseGet.Input.Headers = .init()
+    ) async throws -> Operations.GetPhotoExercisePhotosExerciseIdPoseGet.Output {
+        try await getPhotoExercisePhotosExerciseIdPoseGet(Operations.GetPhotoExercisePhotosExerciseIdPoseGet.Input(
+            path: path,
+            headers: headers
         ))
     }
 }

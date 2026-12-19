@@ -57,6 +57,8 @@ final class AppModel {
     let watch = WatchLink()
     /// The TV: a Chromecast through Google Cast, or an Apple TV through AirPlay screen mirroring.
     let cast = CastLink()
+    /// The two photos of each move, on the phone.
+    let photos: ExercisePhotos
     var airPlayConnected = false
     /// Live heart rate in beats a minute, from the Watch; nil without one.
     var heartRate: Double? { watch.log.current }
@@ -75,14 +77,15 @@ final class AppModel {
 
     enum Tab: Hashable { case today, build, coach, history }
 
-    init(context: ModelContext, defaults: UserDefaults = .standard, transport: (any ClientTransport)? = nil) {
+    init(context: ModelContext, defaults: UserDefaults = .standard, transport: (any ClientTransport)? = nil,
+         photos: ExercisePhotos = ExercisePhotos()) {
         defer {
             cast.setUp()
             TVSceneDelegate.app = self
         }
-        (self.context, self.defaults, self.transport) = (context, defaults, transport)
+        (self.context, self.defaults, self.transport, self.photos) = (context, defaults, transport, photos)
         #if DEBUG
-        if ProcessInfo.processInfo.environment["FORGE_FRESH"] != nil { Self.wipe(context, defaults) }  // a UI test's clean start
+        if ProcessInfo.processInfo.environment["FORGE_FRESH"] != nil { Self.wipe(context, defaults); photos.clear() }  // a UI test's clean start
         #endif
         token = Keychain.token
         me = defaults.data(forKey: "me").flatMap { try? JSONDecoder.api.decode(Schemas.MeOut.self, from: $0) }
@@ -97,6 +100,7 @@ final class AppModel {
         watch.onPulse = { [weak self] in self?.workout?.pulse() }
         watch.onDoneSet = { [weak self] in self?.workout?.wristDone() }
         if token != nil || me != nil { restoreWorkout() }
+        getPhotos()
     }
 
     private func restoreWorkout() {
@@ -144,6 +148,7 @@ final class AppModel {
         Task {
             try? await loadSettings()  // the goals question comes before the first screen
             settingUp = false
+            getPhotos()
             await queue.flush()
         }
     }
@@ -203,6 +208,7 @@ final class AppModel {
         Keychain.save("")
         token = nil
         signInNote = "You've been signed out. Sign in again to carry on."
+        photos.clear()
         watchAccount.send(token: nil, me: nil)
     }
 
@@ -226,6 +232,7 @@ final class AppModel {
         visit += 1
         let id = person
         Keychain.save("")
+        photos.clear()
         forget(id)
         (token, me) = (nil, nil)
         defaults.removeObject(forKey: "me")
@@ -356,6 +363,22 @@ final class AppModel {
         save("planProfile", planProfile)
         ProfilePick(id: profile, lastUsed: Date(), sent: settings?.equipmentProfile == profile).save(defaults, person: person)
         Task { await keepProfile(profile) }
+        getPhotos()
+    }
+
+    /// Photos for every move in the plan and the workout, and for what they can be swapped to, ahead of time.
+    private func getPhotos() {
+        guard let client else { return }
+        var moves: Set<String> = []
+        for step in (plan?.plan.parts ?? []).flatMap(\.steps) {
+            if let exercise = step.exerciseId { moves.insert(exercise) }
+            moves.formUnion((step.swapOptions ?? []).map(\.exerciseId))
+        }
+        for card in workout?.workout.cards ?? [] {
+            if let exercise = card.exerciseId { moves.insert(exercise) }
+            moves.formUnion(card.swapOptions.map(\.exerciseId))
+        }
+        Task { await photos.get(moves, from: client) }
     }
 
     // MARK: Profiles
@@ -612,6 +635,7 @@ final class AppModel {
         workout?.save()
         workout?.attach()
         showWorkout = true
+        getPhotos()
         // One question at a time: the Health sheet first, then the microphone, then the Watch.
         // Both at once on the first workout could leave the microphone question unanswered.
         // The Watch is skipped with `-watchEnabled NO`, for the tap-through UI test.

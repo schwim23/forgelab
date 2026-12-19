@@ -1720,6 +1720,91 @@
           }
         }
       }
+    },
+    "/exercise-photos": {
+      "get": {
+        "tags": [
+          "photos"
+        ],
+        "summary": "Which moves have photos",
+        "operationId": "list_photos_exercise_photos_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExercisePhotosOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/exercise-photos/{exercise_id}/{pose}": {
+      "get": {
+        "tags": [
+          "photos"
+        ],
+        "summary": "One of a move's two photos: pose 0 or 1",
+        "operationId": "get_photo_exercise_photos__exercise_id___pose__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "exercise_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Exercise Id"
+            }
+          },
+          {
+            "name": "pose",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Pose"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2233,6 +2318,29 @@
           "duplicates"
         ],
         "title": "EventsOut"
+      },
+      "ExercisePhotosOut": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "Changes when any move's photos do; a copy kept from another version is out of date"
+          },
+          "exercises": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Exercises",
+            "description": "The moves with photos. Get each one's pose 0 and pose 1; show them in turn"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "exercises"
+        ],
+        "title": "ExercisePhotosOut"
       },
       "FinishIn": {
         "properties": {

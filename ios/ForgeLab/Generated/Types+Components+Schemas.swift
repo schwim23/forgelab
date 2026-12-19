@@ -545,6 +545,33 @@ extension Components {
                 case duplicates
             }
         }
+        /// - Remark: Generated from `#/components/schemas/ExercisePhotosOut`.
+        internal struct ExercisePhotosOut: Codable, Hashable, Sendable {
+            /// Changes when any move's photos do; a copy kept from another version is out of date
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExercisePhotosOut/version`.
+            internal var version: Swift.String
+            /// The moves with photos. Get each one's pose 0 and pose 1; show them in turn
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExercisePhotosOut/exercises`.
+            internal var exercises: [Swift.String]
+            /// Creates a new `ExercisePhotosOut`.
+            ///
+            /// - Parameters:
+            ///   - version: Changes when any move's photos do; a copy kept from another version is out of date
+            ///   - exercises: The moves with photos. Get each one's pose 0 and pose 1; show them in turn
+            internal init(
+                version: Swift.String,
+                exercises: [Swift.String]
+            ) {
+                self.version = version
+                self.exercises = exercises
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case version
+                case exercises
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/FinishIn`.
         internal struct FinishIn: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/FinishIn/ended_at`.

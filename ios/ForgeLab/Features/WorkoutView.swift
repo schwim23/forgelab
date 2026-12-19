@@ -25,7 +25,7 @@ struct WorkoutView: View {
                             .multilineTextAlignment(.center).padding(.top, 4)
                     }
                     Spacer(minLength: 8)
-                    center(w, card, now)
+                    center(w, card, now).layoutPriority(1)  // the room goes to the move first, then to the gaps around it
                     Spacer(minLength: 8)
                     if app.voice.showsHoldButton { HoldToTalk(voice: app.voice) }
                     controls(card)
@@ -113,29 +113,33 @@ struct WorkoutView: View {
     // MARK: Center: the move, the set, the target, what's next
 
     @ViewBuilder private func center(_ w: Workout, _ card: Card, _ now: Date) -> some View {
+        // With photos, the words and the clock give up some room for them.
+        let pair = card.kind == .rest || card.kind == .run ? nil : app.photos.pair(card.exerciseId)
         VStack(spacing: 10) {
             Text(card.name)
-                .font(.system(size: 52, weight: .heavy))
+                .font(.system(size: pair == nil ? 52 : 42, weight: .heavy))
                 .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.5).lineLimit(3)
+                .minimumScaleFactor(0.5).lineLimit(pair == nil ? 3 : 2)
             if let side = card.sideLine {
                 Text(side)
-                    .font(.system(size: 34, weight: .heavy)).foregroundStyle(Color.coal)
+                    .font(.system(size: pair == nil ? 34 : 26, weight: .heavy)).foregroundStyle(Color.coal)
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .padding(.horizontal, 18).padding(.vertical, 6)
                     .background(Color.ember, in: .capsule)
             }
             if card.kind != .rest && card.sets > 1 {
                 Text("\(card.partKind == "strength" ? "Set" : "Round") \(card.setNo) of \(card.sets)")
-                    .font(.system(size: 30, weight: .bold)).foregroundStyle(Color.ash)
+                    .font(.system(size: pair == nil ? 30 : 24, weight: .bold)).foregroundStyle(Color.ash)
             }
             if let target = target(card) {
                 Text(target).font(.system(size: 34, weight: .semibold)).monospacedDigit()
             }
-            if card.isTimed { Ring(workout: w, card: card, now: now) }
+            if let pair { MovePhotos(pair: pair).layoutPriority(-1) }
+            if card.isTimed { Ring(workout: w, card: card, now: now, size: pair == nil ? 230 : 160) }
             if let cue = card.cue, card.kind != .rest { Text(cue).font(.title3).foregroundStyle(Color.ash).multilineTextAlignment(.center) }
             if let next = w.upNext {
-                Text("Next: \(next.fullName)").font(.title3.bold()).foregroundStyle(Color.ash).padding(.top, 6)
+                Text("Next: \(next.fullName)").font(.title3.bold()).foregroundStyle(Color.ash).padding(.top, pair == nil ? 6 : 0)
+                    .lineLimit(pair == nil ? nil : 1).minimumScaleFactor(0.7)
             }
         }
         .frame(maxWidth: .infinity)
@@ -264,11 +268,46 @@ struct WorkoutBar: View {
     }
 }
 
+/// The move's two photos, flipping like a short animation, as big as the room left over allows. Its own view, so the
+/// screen's clock doesn't redraw it.
+private struct MovePhotos: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let pair: [UIImage]
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            ForEach([200, 160, 120, 90, 70], id: \.self) { poses.frame(height: $0) }
+            Color.clear.frame(height: 0)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Photos of the move")
+        .accessibilityIdentifier("movePhotos")
+    }
+
+    @ViewBuilder private var poses: some View {
+        if reduceMotion {
+            HStack(spacing: 8) { photo(pair[0]); photo(pair[1]) }
+        } else {
+            TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 1)) { time in
+                let second = Int(time.date.timeIntervalSinceReferenceDate.rounded()) % 2 == 1
+                photo(pair[0])
+                    .overlay { photo(pair[1]).opacity(second ? 1 : 0) }
+                    .animation(.easeInOut(duration: 0.25), value: second)
+            }
+        }
+    }
+
+    private func photo(_ image: UIImage) -> some View {
+        Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 12))
+    }
+}
+
 /// The rest, hold or run countdown.
 struct Ring: View {
     let workout: Workout
     let card: Card
     let now: Date
+    var size: CGFloat = 230
 
     var body: some View {
         let left = workout.remaining(at: now) ?? card.plannedSeconds
@@ -280,7 +319,7 @@ struct Ring: View {
                 .stroke(card.kind == .run ? Color.zone(card.zone) : Color.ember, style: StrokeStyle(lineWidth: 16, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             VStack {
-                Text(clock(left)).font(.system(size: 64, weight: .heavy)).monospacedDigit()
+                Text(clock(left)).font(.system(size: size * 0.28, weight: .heavy)).monospacedDigit()
                 if card.kind == .run {
                     Text(card.onTreadmill ? "\(miles(card.distanceMi ?? 0)) mi" : (card.zone ?? "easy").zoneName)
                         .font(.title3).foregroundStyle(card.onTreadmill ? Color.ash : Color.zone(card.zone))
@@ -288,7 +327,7 @@ struct Ring: View {
                 if workout.isPaused { Text("Paused").font(.title3.bold()).foregroundStyle(Color.ember) }
             }
         }
-        .frame(width: 230, height: 230)
+        .frame(width: size, height: size)
         .accessibilityElement(children: .combine)
     }
 }

@@ -12,8 +12,8 @@ COPY server/pyproject.toml server/uv.lock ./
 RUN uv sync --frozen --no-install-project
 
 COPY server/ ./
-COPY shared/exercises.yaml ./shared/exercises.yaml
-RUN useradd --system --uid 10001 forgelab && chown -R forgelab /app
+COPY shared/exercises.yaml shared/exercise-photos.yaml shared/exercise-photos.sha256 ./shared/
+RUN useradd --system --uid 10001 forgelab && mkdir /photos && chown -R forgelab /app /photos
 USER forgelab
 
 EXPOSE 8000
