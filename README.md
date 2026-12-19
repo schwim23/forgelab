@@ -14,7 +14,8 @@ Watch and the workout on the TV if you like. Each person has their own workouts,
 | **Cast receiver** (`cast/`) | The big-screen page for a Chromecast or Google TV. Apple TV needs nothing extra. |
 
 The server listens only on its own machine and is reached over [Tailscale](https://tailscale.com), so
-nothing is on the public internet. Everyone signs in with Apple, by invitation.
+nothing is on the public internet, unless you choose to let Claude read your training: then one small
+read-only service is. Everyone signs in with Apple, by invitation.
 
 ```
 server/    the api, planner, migrations, backups

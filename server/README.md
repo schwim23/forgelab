@@ -9,6 +9,7 @@ Everything runs in Docker; nothing is installed on the host. Run every command h
 | `backup` | A nightly database dump into `backups/` |
 | `offsite` | A daily encrypted copy of the dumps to S3, once it's set up |
 | `mcp` | Read-only MCP server, only when you start it: see "MCP server" |
+| `mcp-tailscale` | Puts `mcp` on the internet, only when you start it |
 
 Each time `api` starts it runs the database migrations and loads `shared/exercises.yaml`.
 
@@ -26,7 +27,8 @@ make owner-code                    # the invite code for the owner's first Sign 
 The owner code is printed once, works once and lasts a day. Whoever uses it becomes the owner, with
 everything already there, so it's also the way back in if the owner loses their Apple account.
 
-Then put it on the tailnet with a real HTTPS certificate (never with Funnel, which is public):
+Then put it on the tailnet with a real HTTPS certificate (never with Funnel, which is public; only the MCP
+server may use that, below):
 
 ```sh
 tailscale serve status             # check that nothing else uses the port
@@ -174,8 +176,27 @@ make mcp-up                        # http://127.0.0.1:8082/mcp
 make mcp-logs
 ```
 
-Claude needs to reach it on the internet, on port 443. Give **only this port** to Tailscale Funnel, never the API's.
-Sign-in works at exactly `MCP_PUBLIC_URL`, so a change of address means changing it at Apple too.
+**Put it on the internet.** Claude has to reach it from outside, on port 443. `mcp-tailscale` is a Tailscale machine of
+its own, `forgelab-mcp`, with Funnel on that port. Everything that comes in goes to the MCP server: the API isn't
+published, the database is out of its reach, and this computer's own Tailscale settings don't change.
+
+1. In Tailscale's access controls, let that machine and no other use Funnel, then make a single-use auth key with the
+   tag `tag:forgelab-mcp` and set `TS_AUTHKEY`:
+
+   ```
+   "tagOwners": {"tag:forgelab-mcp": ["autogroup:admin"]},
+   "nodeAttrs": [{"target": ["tag:forgelab-mcp"], "attr": ["funnel"]}],
+   ```
+
+2. Set `MCP_PUBLIC_URL=https://forgelab-mcp.<tailnet>.ts.net`, and run `make mcp-up` again if it was running.
+3. `make mcp-public`. The name can take ten minutes to work everywhere. If Tailscale called it `forgelab-mcp-1`, an old
+   machine has the name: remove that one first, because sign-in only works at exactly `MCP_PUBLIC_URL`.
+4. Take `TS_AUTHKEY` out of `.env`. It's spent.
+
+`make mcp-public-status` shows what is public; `make mcp-private` takes it off the internet.
+
+**Connect Claude:** in claude.ai, Customize > Connectors > Add > Add custom connector, with the address
+`https://forgelab-mcp.<tailnet>.ts.net/mcp`. Then Connect, and sign in with the Apple account the app uses.
 
 Run `make mcp-role` again after changing the tables the logins use, or after restoring onto a new machine, where the
 restore first complains that they don't exist. `make mcp-down` stops it. Run only one at a time: sign-ins under way are
@@ -207,6 +228,7 @@ Set in `.env`, then `make up`. Only `POSTGRES_PASSWORD` is required.
 | `MCP_PUBLIC_URL` | http://127.0.0.1:8082 | Its address for the world: https, no path. It answers to no other name |
 | `MCP_REDIRECT_URIS` | Claude's | Where a sign-in may send someone back to, comma-separated and exact |
 | `MCP_APPLE_SERVICES_ID`, `MCP_APPLE_TEAM_ID`, `MCP_APPLE_KEY_ID`, `MCP_APPLE_KEY` | none | Sign in with Apple on the web |
+| `TS_AUTHKEY`, `MCP_TAILSCALE_NAME` | none, forgelab-mcp | For `make mcp-public`: the key for the first start, and its name |
 | `COACH_WEEKLY_HOUR` | 18 | The hour of Sunday's review; -1 turns it off |
 
 With the coach off, or when a call fails, the plain rules do its jobs. `GET /coach/status` says which and why;

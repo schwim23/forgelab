@@ -1,7 +1,7 @@
 # Run from server/. Everything runs in Docker; nothing is installed on the host.
 COMPOSE := docker compose
 
-.PHONY: up down restart logs ps build test test-unit openapi owner-code migrate revision backup-now offsite-now offsite-setup offsite-list psql mcp-role mcp-connections mcp-disconnect mcp-up mcp-down mcp-logs
+.PHONY: up down restart logs ps build test test-unit openapi owner-code migrate revision backup-now offsite-now offsite-setup offsite-list psql mcp-role mcp-connections mcp-disconnect mcp-up mcp-down mcp-logs mcp-public mcp-private mcp-public-status
 
 up:            ## build and start the stack
 	$(COMPOSE) up -d --build
@@ -51,6 +51,15 @@ mcp-down:
 
 mcp-logs:
 	$(COMPOSE) --profile mcp logs -f --tail=100 mcp
+
+mcp-public:    ## put the MCP server, and nothing else, on the internet (Tailscale Funnel)
+	$(COMPOSE) --profile mcp --profile mcp-public up -d --no-deps mcp-tailscale
+
+mcp-private:   ## take it off the internet again
+	$(COMPOSE) --profile mcp-public rm -sf mcp-tailscale
+
+mcp-public-status:
+	$(COMPOSE) --profile mcp-public exec mcp-tailscale tailscale funnel status
 
 migrate:
 	$(COMPOSE) exec api alembic upgrade head

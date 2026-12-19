@@ -29,6 +29,9 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-forgelab}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-forgelab}
       TZ: ${TZ:-America/New_York}
+      # In .env for the containers below. Not for this one.
+      TS_AUTHKEY: ""
+      MCP_APPLE_KEY: ""
     depends_on:
       db:
         condition: service_healthy
@@ -62,6 +65,28 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${MCP_PORT:-8082}:8000"
+    networks: [default, mcp-public]
+
+  # PUBLIC. Puts the MCP server on the internet under a Tailscale name of its own, with Funnel on port 443
+  # (tailscale/serve.json). Only `make mcp-public` starts it. Everything that comes in goes to the MCP server.
+  # Its network has nothing else on it, and the database is out of its reach.
+  mcp-tailscale:
+    profiles: [mcp-public]
+    image: tailscale/tailscale:v1.106.6
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}  # only for the first start; after that the volume knows who it is
+      TS_AUTH_ONCE: "true"
+      TS_HOSTNAME: ${MCP_TAILSCALE_NAME:-forgelab-mcp}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - mcp-tailscale:/var/lib/tailscale
+      - ./tailscale:/config:ro
+    networks: [mcp-public]
 
   backup:
     image: postgres:17
@@ -102,3 +127,7 @@ services:
 
 volumes:
   pgdata:
+  mcp-tailscale:
+
+networks:
+  mcp-public:
