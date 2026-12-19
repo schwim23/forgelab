@@ -46,6 +46,7 @@
 		7EE1988B43DC1128C5995806 /* WatchWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69BD44988965AB2C69DAE025 /* WatchWorkout.swift */; };
 		85964A4D285CD402E6FCB5A7 /* Personal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6103942D41CE008268606784 /* Personal.swift */; };
 		878FC91AAFE4CFD2C279F704 /* EngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 204984B6A8E17F49723FDDAC /* EngineTests.swift */; };
+		88A261F513767E2B44DBF8B3 /* ExercisePhotos.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB0DFF917542524808E7DA89 /* ExercisePhotos.swift */; };
 		8AB2E6E69B1462053A77B8DB /* SignInTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB4B398BD4141048EA8DC5D1 /* SignInTests.swift */; };
 		8ABBD59959B1B0C3F9520D03 /* SyncQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65A1B96B72B1B63CAD889C1F /* SyncQueue.swift */; };
 		8C80BBE16D185B5B46733EAB /* GoogleCastDynamic in Frameworks */ = {isa = PBXBuildFile; productRef = F0FC27A804364CBE54233A54 /* GoogleCastDynamic */; };
@@ -71,6 +72,7 @@
 		BC8025FD37E86CBA831C5EF3 /* TV.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E5DC2D6B5F3440E896686EF /* TV.swift */; };
 		BE55425100DEC9C05B83B8F8 /* HeartRateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9176F4838C3B4B3FF719134B /* HeartRateTests.swift */; };
 		C009DBEC471C8D23B70D6413 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D9366E06361DEF3417146C9 /* SettingsView.swift */; };
+		C074D4773C6B44E82966C8F8 /* ExercisePhotosTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0EF0F8E24BC6C34AD76088 /* ExercisePhotosTests.swift */; };
 		C0D1F425BEAAF674C4E031B3 /* API.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE3B33C9CDB761B71925EFF5 /* API.swift */; };
 		C2E94885C8F2815FC93451A5 /* Workout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58C397FA9ADFCBE26FF74312 /* Workout.swift */; };
 		CDB828E686ACC9CB3D39219F /* LiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E35C5A6E466DFF4CF54D371 /* LiveActivity.swift */; };
@@ -179,6 +181,7 @@
 		5473E8FCDAEA78D81F330B5E /* Types+Components+Parameters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Types+Components+Parameters.swift"; sourceTree = "<group>"; };
 		56C666C88A2680F961EA10C9 /* full60.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = full60.json; sourceTree = "<group>"; };
 		58C397FA9ADFCBE26FF74312 /* Workout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workout.swift; sourceTree = "<group>"; };
+		5C0EF0F8E24BC6C34AD76088 /* ExercisePhotosTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExercisePhotosTests.swift; sourceTree = "<group>"; };
 		5C6D804681EF706CD13ED92E /* SignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignIn.swift; sourceTree = "<group>"; };
 		604030931B502E0E40F00398 /* WorkoutLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutLiveActivity.swift; sourceTree = "<group>"; };
 		6103942D41CE008268606784 /* Personal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Personal.swift; sourceTree = "<group>"; };
@@ -226,12 +229,13 @@
 		D5C9E747B59E90B6FB923D6C /* HeartZones.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartZones.swift; sourceTree = "<group>"; };
 		D87FE00F45A1588824D5BD05 /* CoachView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachView.swift; sourceTree = "<group>"; };
 		DA834CF25AC38F94972CE4E4 /* VoiceGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceGate.swift; sourceTree = "<group>"; };
+		DB0DFF917542524808E7DA89 /* ExercisePhotos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExercisePhotos.swift; sourceTree = "<group>"; };
 		EB4B398BD4141048EA8DC5D1 /* SignInTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInTests.swift; sourceTree = "<group>"; };
 		EE2CD1058328937EA430FB66 /* Types+Components+Responses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Types+Components+Responses.swift"; sourceTree = "<group>"; };
 		EF71CAD580B5CD0DDCDF1390 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
 		EFB480019D9604EB1583E2B6 /* Types+Components+Schemas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Types+Components+Schemas.swift"; sourceTree = "<group>"; };
 		F4E95F47EA4B38FD1970A397 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		"TEMP_55F2E587-87F7-4746-9D65-0A994133EB94" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		"TEMP_B86A5F6B-2535-4054-AB3C-CE799AAF34A7" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -343,6 +347,7 @@
 			children = (
 				CE3B33C9CDB761B71925EFF5 /* API.swift */,
 				1A9C15E015D4B23760451024 /* AppModel.swift */,
+				DB0DFF917542524808E7DA89 /* ExercisePhotos.swift */,
 				811722D54E2A270ECA65AC59 /* Keychain.swift */,
 				4E35C5A6E466DFF4CF54D371 /* LiveActivity.swift */,
 				6103942D41CE008268606784 /* Personal.swift */,
@@ -362,6 +367,7 @@
 			isa = PBXGroup;
 			children = (
 				204984B6A8E17F49723FDDAC /* EngineTests.swift */,
+				5C0EF0F8E24BC6C34AD76088 /* ExercisePhotosTests.swift */,
 				D0E54BDCDB7B22F6840A55F8 /* FakePrometheus.swift */,
 				9176F4838C3B4B3FF719134B /* HeartRateTests.swift */,
 				0CA2CAC9C488F7FC8FBE04D3 /* HistoryTests.swift */,
@@ -440,10 +446,10 @@
 			path = ForgeLabUITests;
 			sourceTree = "<group>";
 		};
-		"TEMP_94DF011F-347A-4964-879B-B9BE3A069830" /* ios */ = {
+		"TEMP_C9C7A612-BECA-485F-880A-F19DE5DCBE23" /* ios */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_55F2E587-87F7-4746-9D65-0A994133EB94" /* Signing.xcconfig */,
+				"TEMP_B86A5F6B-2535-4054-AB3C-CE799AAF34A7" /* Signing.xcconfig */,
 			);
 			path = ios;
 			sourceTree = "<group>";
@@ -673,6 +679,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				878FC91AAFE4CFD2C279F704 /* EngineTests.swift in Sources */,
+				C074D4773C6B44E82966C8F8 /* ExercisePhotosTests.swift in Sources */,
 				D343C2D7F16BFAE3AEB65F3F /* FakePrometheus.swift in Sources */,
 				BE55425100DEC9C05B83B8F8 /* HeartRateTests.swift in Sources */,
 				E894D22C34248C0C62194CC3 /* HistoryTests.swift in Sources */,
@@ -702,6 +709,7 @@
 				9DEB9B1EB650CC4C181624A2 /* Client.swift in Sources */,
 				7115BCF8169E27592FF664F1 /* Coach.swift in Sources */,
 				E938AC10BE827652175C67F8 /* CoachView.swift in Sources */,
+				88A261F513767E2B44DBF8B3 /* ExercisePhotos.swift in Sources */,
 				DEB2ECB7E39DB5A5909D3AD3 /* ForgeLabApp.swift in Sources */,
 				AF5FD98F155C2FE8DA5D1827 /* HeartZones.swift in Sources */,
 				0610E46BEE78614ACE032202 /* HistoryView.swift in Sources */,
@@ -770,7 +778,7 @@
 /* Begin XCBuildConfiguration section */
 		091B17FE944D6C207F59375F /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_55F2E587-87F7-4746-9D65-0A994133EB94" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_B86A5F6B-2535-4054-AB3C-CE799AAF34A7" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -936,7 +944,7 @@
 		};
 		9EEE620F59943FDE2E6DE3DA /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_55F2E587-87F7-4746-9D65-0A994133EB94" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_B86A5F6B-2535-4054-AB3C-CE799AAF34A7" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

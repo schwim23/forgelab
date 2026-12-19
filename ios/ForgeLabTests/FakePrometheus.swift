@@ -7,7 +7,7 @@ import SwiftData
 /// Answers the generated client in place of the server, by operation id, and remembers what was asked.
 actor FakePrometheus: ClientTransport {
     struct Asked: Sendable { var path: String; var token: String?; var body: Data }
-    enum Answer: Sendable { case json(Int, String), empty(Int), offline }
+    enum Answer: Sendable { case json(Int, String), jpeg(Data), empty(Int), offline }
 
     private var answers: [String: Answer] = [:]
     private var held: Set<String> = []
@@ -33,6 +33,7 @@ actor FakePrometheus: ClientTransport {
         switch answer {
         case .json(let code, let text):
             return (HTTPResponse(status: .init(code: code), headerFields: [.contentType: "application/json"]), HTTPBody(text))
+        case .jpeg(let data): return (HTTPResponse(status: .ok, headerFields: [.contentType: "image/jpeg"]), HTTPBody(data))
         case .empty(let code): return (HTTPResponse(status: .init(code: code)), nil)
         case .offline: throw URLError(.cannotConnectToHost)
         }
@@ -45,6 +46,7 @@ final class TestPhone {
     let server = FakePrometheus()
     let container: ModelContainer
     let defaults: UserDefaults
+    let photos = URL.temporaryDirectory.appending(path: "photos-\(UUID().uuidString)")
     private static var kept: [ModelContainer] = []
 
     init() throws {
@@ -54,7 +56,7 @@ final class TestPhone {
     }
 
     /// Opens the app; a second call is a relaunch.
-    func launch() -> AppModel { AppModel(context: container.mainContext, defaults: defaults, transport: server) }
+    func launch() -> AppModel { AppModel(context: container.mainContext, defaults: defaults, transport: server, photos: ExercisePhotos(folder: photos)) }
 
     static func me(_ id: Int, _ name: String, owner: Bool = false) -> Schemas.MeOut {
         .init(id: id, name: name, isOwner: owner, identities: [])

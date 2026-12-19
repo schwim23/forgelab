@@ -4649,4 +4649,249 @@ internal enum Operations {
             }
         }
     }
+    /// Which moves have photos
+    ///
+    /// - Remark: HTTP `GET /exercise-photos`.
+    /// - Remark: Generated from `#/paths//exercise-photos/get(list_photos_exercise_photos_get)`.
+    internal enum ListPhotosExercisePhotosGet {
+        internal static let id: Swift.String = "list_photos_exercise_photos_get"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/exercise-photos/GET/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListPhotosExercisePhotosGet.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListPhotosExercisePhotosGet.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.ListPhotosExercisePhotosGet.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            internal init(headers: Operations.ListPhotosExercisePhotosGet.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/exercise-photos/GET/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/exercise-photos/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.ExercisePhotosOut)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Components.Schemas.ExercisePhotosOut {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ListPhotosExercisePhotosGet.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ListPhotosExercisePhotosGet.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Successful Response
+            ///
+            /// - Remark: Generated from `#/paths//exercise-photos/get(list_photos_exercise_photos_get)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.ListPhotosExercisePhotosGet.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.ListPhotosExercisePhotosGet.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// One of a move's two photos: pose 0 or 1
+    ///
+    /// - Remark: HTTP `GET /exercise-photos/{exercise_id}/{pose}`.
+    /// - Remark: Generated from `#/paths//exercise-photos/{exercise_id}/{pose}/get(get_photo_exercise_photos__exercise_id___pose__get)`.
+    internal enum GetPhotoExercisePhotosExerciseIdPoseGet {
+        internal static let id: Swift.String = "get_photo_exercise_photos__exercise_id___pose__get"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/exercise-photos/{exercise_id}/{pose}/GET/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/exercise-photos/{exercise_id}/{pose}/GET/path/exercise_id`.
+                internal var exerciseId: Swift.String
+                /// - Remark: Generated from `#/paths/exercise-photos/{exercise_id}/{pose}/GET/path/pose`.
+                internal var pose: Swift.Int
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - exerciseId:
+                ///   - pose:
+                internal init(
+                    exerciseId: Swift.String,
+                    pose: Swift.Int
+                ) {
+                    self.exerciseId = exerciseId
+                    self.pose = pose
+                }
+            }
+            internal var path: Operations.GetPhotoExercisePhotosExerciseIdPoseGet.Input.Path
+            /// - Remark: Generated from `#/paths/exercise-photos/{exercise_id}/{pose}/GET/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetPhotoExercisePhotosExerciseIdPoseGet.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetPhotoExercisePhotosExerciseIdPoseGet.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.GetPhotoExercisePhotosExerciseIdPoseGet.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            internal init(
+                path: Operations.GetPhotoExercisePhotosExerciseIdPoseGet.Input.Path,
+                headers: Operations.GetPhotoExercisePhotosExerciseIdPoseGet.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/exercise-photos/{exercise_id}/{pose}/GET/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/exercise-photos/{exercise_id}/{pose}/GET/responses/200/content/image\/jpeg`.
+                    case jpeg(OpenAPIRuntime.HTTPBody)
+                    /// The associated value of the enum case if `self` is `.jpeg`.
+                    ///
+                    /// - Throws: An error if `self` is not `.jpeg`.
+                    /// - SeeAlso: `.jpeg`.
+                    internal var jpeg: OpenAPIRuntime.HTTPBody {
+                        get throws {
+                            switch self {
+                            case let .jpeg(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.GetPhotoExercisePhotosExerciseIdPoseGet.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.GetPhotoExercisePhotosExerciseIdPoseGet.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Successful Response
+            ///
+            /// - Remark: Generated from `#/paths//exercise-photos/{exercise_id}/{pose}/get(get_photo_exercise_photos__exercise_id___pose__get)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetPhotoExercisePhotosExerciseIdPoseGet.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.GetPhotoExercisePhotosExerciseIdPoseGet.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case jpeg
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "image/jpeg":
+                    self = .jpeg
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .jpeg:
+                    return "image/jpeg"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .jpeg
+                ]
+            }
+        }
+    }
 }
