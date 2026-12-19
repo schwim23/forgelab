@@ -45,12 +45,13 @@ class Providers(BaseModel):
     """The ways to sign in that this server has on."""
 
     apple: bool
+    google_client_id: str | None = Field(description="Null when Google sign-in is off")
     phone: bool
     phone_codes_in_log: bool = Field(description="No text service is set up: the code is in the server's log")
 
 
 class NonceOut(BaseModel):
-    nonce: str = Field(description="Give Apple its SHA-256 (hex); send this value back with the token")
+    nonce: str = Field(description="Give Apple its SHA-256 (hex), or Google the value itself; send the value back with the token")
 
 
 class SignInBase(BaseModel):
@@ -65,6 +66,11 @@ class SignInBase(BaseModel):
 
 class AppleIn(SignInBase):
     identity_token: str = Field(max_length=8192)
+    nonce: str = Field(max_length=128)
+
+
+class GoogleIn(SignInBase):
+    id_token: str = Field(max_length=8192)
     nonce: str = Field(max_length=128)
 
 

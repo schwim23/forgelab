@@ -7,11 +7,11 @@ from ..auth import SignedIn, maybe_signed_in
 from ..config import get_settings
 from ..db import get_db
 from ..schemas import (
-    AppleIn, NonceOut, PhoneStart, PhoneStarted, PhoneVerify, Providers, SignInBase, SignInOut,
+    AppleIn, GoogleIn, NonceOut, PhoneStart, PhoneStarted, PhoneVerify, Providers, SignInBase, SignInOut,
 )
 from ..signin import phone as phones
 from ..signin.door import enter
-from ..signin.oidc import APPLE, make_nonce, spend_nonce
+from ..signin.oidc import APPLE, GOOGLE, make_nonce, spend_nonce
 from ..signin.sms import SmsSender, get_sender
 from .account import me_out
 
@@ -21,8 +21,8 @@ router = APIRouter(prefix="/auth", tags=["sign in"])
 @router.get("/providers", response_model=Providers, summary="Which ways to sign in this server has")
 def providers() -> Providers:
     s = get_settings()
-    return Providers(apple=bool(s.apple_bundle_id), phone=get_sender() is not None,
-                     phone_codes_in_log=s.sms_sender == "fake")
+    return Providers(apple=bool(s.apple_bundle_id), google_client_id=s.google_client_id or None,
+                     phone=get_sender() is not None, phone_codes_in_log=s.sms_sender == "fake")
 
 
 @router.post("/nonce", response_model=NonceOut, status_code=201,
@@ -50,6 +50,19 @@ def apple(body: AppleIn, db: Session = Depends(get_db),
     subject = APPLE.subject(body.identity_token, bundle_id, body.nonce)
     spend_nonce(db, body.nonce)
     return _enter(db, "apple", subject, body, who)
+
+
+@router.post("/google", response_model=SignInOut, summary="Sign in with Google")
+def google(body: GoogleIn, db: Session = Depends(get_db),
+           who: SignedIn | None = Depends(maybe_signed_in)) -> SignInOut:
+    """Off unless GOOGLE_CLIENT_ID is set. The token must be signed by Google, for that client, and
+    hold a nonce from POST /auth/nonce."""
+    client_id = get_settings().google_client_id
+    if not client_id:
+        raise HTTPException(404, "Google sign-in is off on this server")
+    subject = GOOGLE.subject(body.id_token, client_id, body.nonce)
+    spend_nonce(db, body.nonce)
+    return _enter(db, "google", subject, body, who)
 
 
 def _sender() -> SmsSender:

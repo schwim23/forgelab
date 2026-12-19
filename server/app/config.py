@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     # Signing in. Apple's token has to be for this app; "" turns Sign in with Apple off.
     apple_bundle_id: str = "com.schwim23.forgelab.app"
 
+    # The iOS OAuth client id from Google Cloud; empty turns Google sign-in off.
+    google_client_id: str = ""
     # Who texts the phone codes: "fake" writes them to the server's log, "off" turns phone sign-in off.
     sms_sender: Literal["fake", "off"] = "fake"
 

@@ -81,3 +81,7 @@ def _keys(url: str) -> jwt.PyJWKClient:
 
 # The app gives Apple the nonce's SHA-256, and Apple puts that in the token.
 APPLE = Provider("Apple", "https://appleid.apple.com/auth/keys", ("https://appleid.apple.com",), sha256_hex)
+
+# Google puts the nonce in the token as it was given.
+GOOGLE = Provider("Google", "https://www.googleapis.com/oauth2/v3/certs",
+                  ("https://accounts.google.com", "accounts.google.com"), lambda nonce: nonce)

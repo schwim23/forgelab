@@ -323,3 +323,54 @@ def test_a_member_adds_their_number(client, auth, texts):
     assert client.post("/auth/phone/start", headers=auth, json={"phone": ANA}).status_code == 202
     r = client.post("/auth/phone/verify", headers=auth, json={"phone": ANA, "code": texts[-1][1][:6], "link": True})
     assert r.status_code == 200 and r.json()["me"]["id"] == 1
+
+
+# --------------------------------------------------------------------------- Google
+
+
+CLIENT = "123-abc.apps.googleusercontent.com"
+
+
+@pytest.fixture
+def google_on(monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "google_client_id", CLIENT)
+
+
+def google_token(raw, /, **claims):
+    """Google puts the nonce in as it is, where Apple gets its hash."""
+    return apple_token(raw, **{"iss": "https://accounts.google.com", "aud": CLIENT, "sub": "10769", "nonce": raw, **claims})
+
+
+def test_google_is_off_without_a_client_id(client, nonce):
+    assert client.get("/auth/providers").json()["google_client_id"] is None
+    n = nonce()
+    assert client.post("/auth/google", json={"id_token": google_token(n), "nonce": n}).status_code == 404
+
+
+@pytest.mark.parametrize("iss", ["https://accounts.google.com", "accounts.google.com"])
+def test_google_signs_in(client, code, nonce, google_on, iss):
+    assert client.get("/auth/providers").json()["google_client_id"] == CLIENT
+    n = nonce()
+    r = client.post("/auth/google", json={"id_token": google_token(n, iss=iss), "nonce": n, "invite_code": code("Ana")})
+    assert r.status_code == 200 and r.json()["me"]["identities"] == [{"provider": "google", "label": None}]
+
+
+@pytest.mark.parametrize("bad", [{"aud": "456.apps.googleusercontent.com"}, {"aud": BUNDLE}, {"nonce": "x"}, {"exp": 2},
+                                 {"iss": "https://appleid.apple.com"}, {"key": OTHER_KEY}])
+def test_google_tokens_that_do_not_check_out(client, code, nonce, google_on, bad):
+    n = nonce()
+    r = client.post("/auth/google", json={"id_token": google_token(n, **bad), "nonce": n, "invite_code": code()})
+    assert r.status_code == 401
+
+
+def test_the_same_id_at_two_providers_is_two_people(client, code, nonce, google_on):
+    """Only the pair of provider and id means anyone."""
+    n = nonce()
+    a = client.post("/auth/apple", json={"identity_token": apple_token(n, sub="same"), "nonce": n, "invite_code": code("A")})
+    n = nonce()
+    body = {"id_token": google_token(n, sub="same"), "nonce": n}
+    assert client.post("/auth/google", json=body).status_code == 403
+    g = client.post("/auth/google", json={**body, "invite_code": code("G")})
+    assert a.json()["me"]["id"] != g.json()["me"]["id"]
