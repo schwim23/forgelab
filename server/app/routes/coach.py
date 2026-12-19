@@ -21,7 +21,7 @@ from ..planner import recommend
 from ..schemas import (
     BodyWeightIn, BodyWeightOut, CoachStatus, DayRequest, PlanOut, PlanRequest, ReviewOut,
 )
-from ..services import get_settings_row, load_history, load_library
+from ..services import load_history, load_library, load_person
 from .plans import save_plan
 
 log = logging.getLogger("forgelab.coach")
@@ -55,11 +55,12 @@ def coach_day(body: DayRequest, db: Session = Depends(get_db),
     except LookupError as exc:
         raise HTTPException(422, str(exc)) from exc
     history = load_history(db, on, body.profile, lib)
-    rec = recommend(history, on, get_settings_row(db).rest_weekday)
+    person = load_person(db)
+    rec = recommend(history, on, person)
     decision = shape_day(
         DayInput(minutes=body.minutes, focus=body.focus, energy=body.energy,
                  soreness=tuple(body.soreness), notes=body.notes),
-        lib, history, on, rec, coach, "" if coach else off_reason())
+        lib, history, on, rec, person, coach, "" if coach else off_reason())
     req = PlanRequest(focus=decision.focus, minutes=body.minutes, run=body.run,
                       intensity=decision.intensity, date=on, profile=body.profile)
     out = save_plan(db, req, decision.lib, decision.built_by, decision.coach)

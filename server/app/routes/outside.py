@@ -9,10 +9,11 @@ router = APIRouter(tags=["outside"])
 
 
 @router.post("/outside", response_model=OutsideOut, status_code=201,
-             summary="Log Alpha Fit or a Peloton class so the rotation counts it")
+             summary="Log a class done elsewhere so the rotation counts it")
 def log_outside(body: OutsideIn, db: Session = Depends(get_db)) -> OutsideOut:
-    """A future date is fine: logging Saturday's Alpha Fit class on Thursday keeps Friday free
-    of intervals."""
+    """`alpha_fit` is a hard full-body class that works the legs, `peloton` a cardio class; what the
+    person calls each is in their settings. A future date is fine: logging Saturday's full-body
+    class on Thursday keeps Friday free of intervals."""
     row = OutsideSession(**body.model_dump())
     db.add(row)
     db.commit()

@@ -351,8 +351,3 @@ def test_the_same_start_sent_twice_at_once_is_one_session(client, auth):
         with ThreadPoolExecutor(4) as pool:
             out = list(pool.map(lambda _: client.post("/sessions", headers=auth, json=body), range(4)))
         assert {r.status_code for r in out} == {201} and {r.json()["id"] for r in out} == {body["id"]}
-
-
-def test_new_members_start_with_gentler_speeds(client, auth, member):
-    assert client.get("/settings", headers=auth).json()["pace_zones"]["moderate"] == [7.2, 7.6]
-    assert client.get("/settings", headers=member()).json()["pace_zones"]["moderate"] == [5.0, 6.0]

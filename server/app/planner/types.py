@@ -173,13 +173,14 @@ class Library:
 
 @dataclass(frozen=True)
 class PaceZones:
-    """Treadmill speeds in mph, (low, high) per zone."""
+    """Treadmill speeds in mph, (low, high) per zone. These are where a new person starts: gentle,
+    and theirs to change in their settings."""
 
-    walk: tuple[float, float] = (3.5, 3.5)
-    easy: tuple[float, float] = (6.0, 7.0)
-    moderate: tuple[float, float] = (7.2, 7.6)
-    hard: tuple[float, float] = (8.3, 8.8)
-    sprint: tuple[float, float] = (10.0, 11.0)
+    walk: tuple[float, float] = (3.0, 3.4)
+    easy: tuple[float, float] = (4.2, 5.0)
+    moderate: tuple[float, float] = (5.2, 5.8)
+    hard: tuple[float, float] = (6.4, 7.0)
+    sprint: tuple[float, float] = (7.5, 8.5)
 
     def range(self, zone: str) -> tuple[float, float]:
         return getattr(self, zone)
@@ -208,7 +209,9 @@ class DayRecord:
     `moves` maps exercise id -> the part it was done in ("strength" for main lifts,
     "strength_pair" for core paired during rest, "circuit", ...). `zones` lists the run
     zones used, which is how the sprint rule sees last week's sprints. Outside sessions
-    can be in the future (a booked Alpha Fit class), which the day-before rule reads.
+    can be in the future (a booked class), which the day-before rule reads. `alpha_fit` is the
+    stored kind for a hard full-body class and `peloton` for a cardio class, whatever the
+    person calls theirs (Person.class_names).
     """
 
     day: date

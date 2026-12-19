@@ -17,9 +17,9 @@ from .profiles import HOME, apply_profile
 from .models import Exercise as ExerciseRow
 from .models import (
     EquipmentProfile, ExercisePref, OutsideSession, PlanRow, RunSegment, SessionRow, SetLog, Setting,
-    User,
 )
 from .planner.builder import plan_moves
+from .planner.person import Person
 from .planner.types import (
     DayRecord, History, Library, PaceZones, Plan, PowerBlockLimits, SetRecord,
 )
@@ -28,19 +28,12 @@ HISTORY_DAYS = 63  # nine weeks covers the 7-day and 2-week rules with room to s
 PROGRESSION_DAYS = 365
 
 
-# Where a new member's treadmill speeds start. PaceZones' own defaults are the owner's, which are
-# fast for someone new; everyone's are theirs to change in their settings.
-NEW_MEMBER_ZONES = PaceZones(walk=(3.0, 3.5), easy=(4.0, 5.0), moderate=(5.0, 6.0), hard=(6.0, 7.0),
-                             sprint=(7.0, 8.0))
-
-
 def get_settings_row(db: Session) -> Setting:
-    """The current user's settings, made the first time they're asked for."""
+    """The current user's settings, made from the general defaults the first time they're asked for."""
     uid = current_user_id(db)
     row = db.get(Setting, uid)
     if row is None:
-        zones = PaceZones() if db.get(User, uid).is_owner else NEW_MEMBER_ZONES
-        db.execute(insert(Setting).values(user_id=uid, pace_zones=zones.as_dict(), rest_weekday=6,
+        db.execute(insert(Setting).values(user_id=uid, pace_zones=PaceZones().as_dict(),
                                           units="imperial").on_conflict_do_nothing())
         db.commit()
         row = db.get(Setting, uid)
@@ -101,8 +94,13 @@ def powerblock_limits() -> PowerBlockLimits:
     return load_powerblock()
 
 
-def load_zones(db: Session) -> PaceZones:
-    return PaceZones.from_dict(get_settings_row(db).pace_zones)
+def load_person(db: Session) -> Person:
+    """The current user as the planner and the coach see them."""
+    row = get_settings_row(db)
+    return Person(zones=PaceZones.from_dict(row.pace_zones), goals=frozenset(row.goals), incline_pct=row.incline_pct,
+                  rest_weekday=row.rest_weekday, weekday_minutes=row.weekday_minutes,
+                  weekend_minutes=row.weekend_minutes, max_hr=row.max_hr, program=row.program,
+                  class_names={"alpha_fit": row.full_body_class, "peloton": row.cardio_class})
 
 
 def start_of(day: date) -> datetime:
@@ -169,7 +167,7 @@ def load_history(db: Session, on: date, profile: str = HOME, lib: Library | None
             zones=frozenset(planned_zones | zones[s.id]),
         ))
 
-    # Outside sessions, including ones booked ahead (the day-before-Alpha-Fit rule reads them).
+    # Outside sessions, including ones booked ahead (the day-before-a-class rule reads them).
     for o in db.scalars(select(OutsideSession).where(
             OutsideSession.date >= since, OutsideSession.date <= on + timedelta(days=7))):
         days.append(DayRecord(day=o.date, kind=o.kind, focus="full" if o.kind == "alpha_fit" else None))

@@ -28,9 +28,10 @@ from sqlalchemy.orm import Session
 
 from ..config import local_date, today
 from ..models import BodyWeight, CoachReview, HrSummary, OutsideSession, RunSegment, SetLog
+from ..planner.person import Person
 from ..planner.progression import next_target, topped_out
 from ..planner.types import Exercise, Library, Plan, SetRecord
-from ..services import counted_sessions, get_settings_row, load_library, load_set_history
+from ..services import counted_sessions, get_settings_row, load_library, load_person, load_set_history
 from .client import Coach, CoachUnavailable
 
 LOOKBACK_DAYS = 42
@@ -39,12 +40,14 @@ REST_DAYS = 14
 EASY_DAYS = 7
 EASY_GAP_DAYS = 21
 MAX_SUGGESTIONS = 3
+MAX_ITEMS = 6
 KINDS = ("add_weight", "swap_move", "easier_week")
 
 SYSTEM = """You are the coach in Forge Lab, a home-gym training app, writing a short progress
 review from logged workout data: weights, reps, reps in reserve, effort, energy, heart rate,
-soreness, notes, body weight and outside classes (Alpha Fit, Peloton). Write to the person,
-plainly and briefly. `headline` is at most two short sentences (it is shown as the recap).
+soreness, notes, body weight and classes done elsewhere. Write to the person, plainly and
+briefly. Judge progress against the goals in `person`, and the program there if there is one;
+assume no others. `headline` is at most two short sentences (it is shown as the recap).
 `improving`, `stalled` and `change` hold at most four short items each, grounded in the
 numbers given; say so if there is too little data. `suggestions` holds at most three plan
 changes, each one of: add_weight (exercise_id), swap_move (exercise_id of a stalled move, and
@@ -88,7 +91,7 @@ class Suggestion(BaseModel):
 
 class ReviewBody(BaseModel):
     headline: str = Field(max_length=400)
-    improving: list[str] = Field(default_factory=list, max_length=6)
+    improving: list[str] = Field(default_factory=list, max_length=MAX_ITEMS)
     stalled: list[str] = Field(default_factory=list, max_length=6)
     change: list[str] = Field(default_factory=list, max_length=6)
     suggestions: list[Suggestion] = Field(default_factory=list, max_length=6)
@@ -151,7 +154,7 @@ def check_suggestion(s: Suggestion, lib: Library, sets: dict, easy_until: date |
     return verdict(False, "unknown kind")
 
 
-def rules_review(facts: dict, lib: Library) -> ReviewBody:
+def rules_review(facts: dict, lib: Library, person: Person) -> ReviewBody:
     lifts = facts["lifts"]
     up = [l for l in lifts if l["status"] == "up"]
     stalled = [l for l in lifts if l["status"] == "stalled"]
@@ -176,6 +179,10 @@ def rules_review(facts: dict, lib: Library) -> ReviewBody:
     improving = [f"{l['name']}: {l['first_lb']:g} to {l['last_lb']:g} lb" for l in up[:4]]
     if len(bw) >= 2:
         improving.append(f"Body weight {bw[0]['lb']:g} to {bw[-1]['lb']:g} lb")
+    totals = {"miles": sum(s["run_mi"] for s in sessions), "kcal": sum(s["kcal"] or 0 for s in sessions)}
+    texts = {"miles": f"{totals['miles']:.1f} miles run", "kcal": f"{totals['kcal']:.0f} active calories burned"}
+    extra = [texts[k] for k in person.style.review if totals[k] >= 0.1]
+    improving = improving[:MAX_ITEMS - len(extra)] + extra
     return ReviewBody(
         headline=head, improving=improving,
         stalled=[f"{l['name']} at {l['last_lb']:g} lb for {STALL_SESSIONS}+ sessions" for l in stalled[:4]],
@@ -188,7 +195,8 @@ def rules_review(facts: dict, lib: Library) -> ReviewBody:
 
 
 def gather(db: Session, start: date, end: date, lib: Library) -> dict:
-    """What the review reads, as plain JSON: numbers and your own notes, nothing else."""
+    """What the review reads, as plain JSON: numbers, goals and your own notes, nothing else."""
+    person = load_person(db)
     sessions = []
     rows = [(s, p) for s, p in counted_sessions(db, start) if local_date(s.started_at) <= end]
     ids = [s.id for s, _ in rows]
@@ -231,14 +239,14 @@ def gather(db: Session, start: date, end: date, lib: Library) -> dict:
                           "weight_lb": max((s.weight_lb or 0) for s in st),
                           "rir": [s.rir for s in st]} for d, st in recent[-6:]],
         })
-    outside = [{"date": o.date.isoformat(), "kind": o.kind, "minutes": o.minutes}
+    outside = [{"date": o.date.isoformat(), "kind": person.class_name(o.kind), "minutes": o.minutes}
                for o in db.scalars(select(OutsideSession).where(
                    OutsideSession.date >= start, OutsideSession.date <= end).order_by(OutsideSession.date))]
     body_weight = [{"date": b.date.isoformat(), "lb": b.lb}
                    for b in db.scalars(select(BodyWeight).where(
                        BodyWeight.date >= end - timedelta(days=LOOKBACK_DAYS), BodyWeight.date <= end)
                        .order_by(BodyWeight.date))]
-    return {"period": {"start": start.isoformat(), "end": end.isoformat()},
+    return {"person": person.for_coach(end), "period": {"start": start.isoformat(), "end": end.isoformat()},
             "sessions": sessions, "lifts": lifts, "outside": outside, "body_weight": body_weight}
 
 
@@ -263,7 +271,7 @@ def write_review(db: Session, kind: str, start: date, end: date, coach: Coach | 
         except ValidationError:
             fallback = "answer didn't match the schema"
     if body is None:
-        body = rules_review(facts, lib)
+        body = rules_review(facts, lib, load_person(db))
 
     settings = get_settings_row(db)
     sets = load_set_history(db, end)

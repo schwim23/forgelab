@@ -4,7 +4,7 @@ catalog, the rules check every pick and build the plan.
 The model's answer is only ever a proposal:
 - focus must be one of the four, must match the focus you asked for if you named one, and
   can't be leg-heavy inside 48 hours of the last leg day;
-- intensity is capped (no "harder" on low energy or the day before Alpha Fit);
+- intensity is capped (no "harder" on low energy or the day before a full-body class);
 - each move id must be in the catalog, active, not banned or resting, usable with the
   equipment you have, and belong to a slot today's focus uses; main-lift picks must be
   compound;
@@ -22,7 +22,8 @@ from datetime import date
 from pydantic import BaseModel, Field, ValidationError
 
 from ..planner.builder import CIRCUIT_SLOTS, INTENSITIES, MUST_COVER, SHORT_CIRCUIT_SLOTS, STRENGTH_SLOTS
-from ..planner.recovery import LEG_HEAVY_FOCI, Recommendation, alpha_fit_tomorrow, legs_ready
+from ..planner.person import Person
+from ..planner.recovery import LEG_HEAVY_FOCI, Recommendation, class_tomorrow, legs_ready
 from ..planner.slots import is_fresh
 from ..planner.types import FOCI, History, Library
 from .client import Coach, CoachUnavailable
@@ -39,7 +40,8 @@ SYSTEM = """You are the coach in Forge Lab, a home-gym training app. You shape t
 Pick today's focus and moves for the session from the catalog in the input; use only ids that
 appear there. Pick moves for the focus you choose: `strength` holds main lifts (compound moves
 from the strength slots listed for that focus), `circuit` holds the rest. Vary movement
-patterns: same muscles, different moves. Prefer moves not in `recent_moves`. Respect soreness
+patterns: same muscles, different moves. Work toward the goals in `person`, and the program
+there if there is one; pick and explain with those goals in mind, and assume no others. Prefer moves not in `recent_moves`. Respect soreness
 and energy. If the person named a focus, keep it. The server checks every pick against its
 rules and the equipment, sets the time, sets, reps and weights itself, and may drop picks; do
 not suggest weights. Keep `reason` to one or two plain sentences addressed to the person."""
@@ -151,7 +153,7 @@ def check_picks(answer: CoachDay, focus: str, minutes: int, lib: Library) -> tup
 
 
 def shape_day(day: DayInput, lib: Library, history: History, on: date, rec: Recommendation,
-              coach: Coach | None, off_reason: str = "") -> DayDecision:
+              person: Person, coach: Coach | None, off_reason: str = "") -> DayDecision:
     focus, intensity, why = rules_day(day, rec, history, on)
     fallback = DayDecision(focus, intensity, "rules", lib,
                            {"reason": why, "fallback_reason": off_reason or "coach is off"})
@@ -159,12 +161,14 @@ def shape_day(day: DayInput, lib: Library, history: History, on: date, rec: Reco
         return fallback
 
     payload = {
+        "person": person.for_coach(on),
         "date": on.isoformat(), "weekday": on.strftime("%A"), "minutes": day.minutes,
         "focus_asked": day.focus, "energy_1_to_5": day.energy, "sore": list(day.soreness),
         "notes": day.notes[:300],
         "rules_suggestion": {"focus": focus, "intensity": intensity, "why": why},
-        "legs_ready": legs_ready(history, on), "alpha_fit_tomorrow": alpha_fit_tomorrow(history, on),
-        "recent_days": [{"date": d.day.isoformat(), "kind": d.kind, "focus": d.focus}
+        "legs_ready": legs_ready(history, on), "full_body_class_tomorrow": class_tomorrow(history, on),
+        "recent_days": [{"date": d.day.isoformat(), "kind": "workout" if d.kind == "own" else person.class_name(d.kind),
+                         "focus": d.focus}
                         for d in history.days if 0 <= (on - d.day).days <= 7],
         "recent_moves": sorted(e.id for e in lib.exercises.values() if not is_fresh(history, on, e.id)),
         "strength_slots": {f: STRENGTH_SLOTS[f] if day.minutes >= 45 else [] for f in FOCI},
@@ -191,8 +195,8 @@ def shape_day(day: DayInput, lib: Library, history: History, on: date, rec: Reco
         notes.append(f"{ai_focus} is leg-heavy inside 48 hours; rules chose {focus}")
         ai_focus = focus
     ai_intensity = answer.intensity
-    if ai_intensity == "harder" and ((day.energy or 3) <= 2 or alpha_fit_tomorrow(history, on)):
-        notes.append("capped intensity at standard (low energy or Alpha Fit tomorrow)")
+    if ai_intensity == "harder" and ((day.energy or 3) <= 2 or class_tomorrow(history, on)):
+        notes.append(f"capped intensity at standard (low energy or {person.class_name('alpha_fit')} tomorrow)")
         ai_intensity = "standard"
     if day.energy is not None and day.energy <= 2 and ai_intensity != "easier":
         ai_intensity = "easier"

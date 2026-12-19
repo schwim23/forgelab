@@ -6,13 +6,13 @@ import pytest
 
 from app.coach.describe import from_answer, read_keywords
 from app.planner.builder import build_plan
-from app.planner.types import History, PaceZones, PlanOptions
+from app.planner.types import History, PlanOptions
 from app.profiles import apply_profile, cardio_mode, coverage, dumbbell_limits, items_to_kit
-from tests.helpers import library
+from tests.helpers import OWNER, library
 from tests.planner.checks import violations
 
 ON = date(2026, 12, 21)
-Z = PaceZones()
+Z = OWNER
 ROOM = {"dumbbells": None, "bench": "none"}
 HOTEL = {"dumbbells": {"min_lb": 5, "max_lb": 50, "step_lb": 5}, "cable": True, "treadmill": True,
          "bench": "flat"}
@@ -79,7 +79,7 @@ def test_travel_plans_use_only_that_kit_and_follow_the_rules(home, items, mode):
                 assert kinds[0] == "warmup" and kinds[-1] == "cooldown" and "circuit" in kinds
                 assert any(s.type == "stretch" for s in r.plan.parts[-1].steps)
                 assert abs(r.plan.minutes - minutes) <= 2, (focus, minutes, r.plan.minutes)
-                assert violations(r.plan, opts, lib, History(), ON, Z, r.warnings) == []
+                assert violations(r.plan, opts, lib, History(), ON, Z.zones, r.warnings) == []
 
 
 def test_travel_dumbbell_weights_snap_to_the_rack(home):
@@ -98,7 +98,7 @@ def test_travel_dumbbell_weights_snap_to_the_rack(home):
 def test_twenty_minutes_at_home_too(home):
     r, opts = build(home, "upper", 20)
     assert abs(r.plan.minutes - 20) <= 2
-    assert violations(r.plan, opts, home, History(), ON, Z, r.warnings) == []
+    assert violations(r.plan, opts, home, History(), ON, Z.zones, r.warnings) == []
 
 
 # --------------------------------------------------------------------------- quick setup, no AI

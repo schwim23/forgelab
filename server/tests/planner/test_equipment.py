@@ -8,11 +8,11 @@ import pytest
 from app.exercise_library import load_powerblock, load_rows
 from app.planner.builder import build_plan
 from app.planner.progression import next_target, snap_powerblock
-from app.planner.types import EQUIPMENT, STATIONS, History, PaceZones, PlanOptions, PowerBlockLimits, SetRecord
-from tests.helpers import library
+from app.planner.types import EQUIPMENT, STATIONS, History, PlanOptions, PowerBlockLimits, SetRecord
+from tests.helpers import OWNER, library
 
 ON = date(2026, 12, 21)
-Z = PaceZones()
+Z = OWNER
 D = ON - timedelta(days=3)
 PB = PowerBlockLimits()
 

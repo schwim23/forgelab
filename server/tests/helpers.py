@@ -2,13 +2,40 @@
 
 from __future__ import annotations
 
+import importlib.util
+import json
 import random
 from datetime import date, timedelta
+
+from pathlib import Path
 
 from app.exercise_library import load_rows, to_exercise
 from app.planner.builder import build_plan, plan_moves
 from app.planner.recovery import recommend
+from app.planner.person import Person
 from app.planner.types import DayRecord, History, Library, PaceZones, PlanOptions, SetRecord
+
+
+def migration_0008():
+    """The migration that moved the owner's numbers out of the code: the one place they're written."""
+    path = Path(__file__).parents[1] / "migrations" / "versions" / "0008_personal_settings.py"
+    spec = importlib.util.spec_from_file_location("m0008", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def owner_person() -> Person:
+    """The owner as the planner sees them after the migration."""
+    m = migration_0008()
+    o = m.OWNER
+    return Person(zones=PaceZones.from_dict(m.PACE_ZONES), goals=frozenset(json.loads(o["goals"])),
+                  incline_pct=o["incline_pct"], rest_weekday=m.REST_WEEKDAY, weekday_minutes=o["weekday_minutes"],
+                  weekend_minutes=o["weekend_minutes"], program=json.loads(o["program"]),
+                  class_names={"alpha_fit": o["full_body_class"], "peloton": o["cardio_class"]})
+
+
+OWNER = owner_person()
 
 
 def library(**kw) -> Library:
@@ -23,11 +50,10 @@ def as_of(full: History, on: date) -> History:
     return History(days=days, sets={k: v for k, v in sets.items() if v})
 
 
-def fake_history(lib: Library, start: date, weeks: int = 8, seed: int = 1) -> History:
+def fake_history(lib: Library, start: date, weeks: int = 8, seed: int = 1, person: Person = OWNER) -> History:
     """Eight weeks lived through the planner itself: 3 to 5 sessions a week, Alpha Fit most
     Fridays, the odd Peloton class, sets logged around each plan's targets."""
     rng = random.Random(seed)
-    zones = PaceZones()
     days: list[DayRecord] = []
     sets: dict[str, list] = {}
     for i in range(weeks * 7):
@@ -41,7 +67,7 @@ def fake_history(lib: Library, start: date, weeks: int = 8, seed: int = 1) -> Hi
             continue
         if on.weekday() == 6 or rng.random() < 0.35:
             continue
-        rec = recommend(hist, on, rest_weekday=6)
+        rec = recommend(hist, on, person)
         focus = rec.focus if rng.random() < 0.7 else rng.choice(["upper", "lower", "full", "core"])
         opts = PlanOptions(
             focus=focus, minutes=rng.choice([30, 45, 60]), run=rng.random() < 0.85,
@@ -51,7 +77,7 @@ def fake_history(lib: Library, start: date, weeks: int = 8, seed: int = 1) -> Hi
         if on.weekday() == 5 and rng.random() < 0.6:
             # the sample week's Saturday: full body, 60 minutes, pushed hard (sprints when allowed)
             opts = PlanOptions(focus="full", minutes=60, intensity="harder")
-        plan = build_plan(opts, lib, hist, zones, on).plan
+        plan = build_plan(opts, lib, hist, person, on).plan
         zones_used = {s.zone for p in plan.parts if p.kind in ("circuit", "finisher")
                       for s in p.steps if s.type == "run" and s.zone}
         days.append(DayRecord(day=on, kind="own", focus=focus, moves=plan_moves(plan),

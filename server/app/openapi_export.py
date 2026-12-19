@@ -22,6 +22,10 @@ API_NOTES = """
   true` with a bearer token adds that way of signing in to the account you're in.
 - **Whose data.** Everything is the signed-in person's own, except equipment profiles and the
   exercise catalog, which are the household's. Someone else's id is a `404`.
+- **Settings and goals.** `GET /settings` is the person's own. `goals_set: false` means ask for their
+  goals (`PUT /settings` with `goals`) before the first session. Goals change the plans and the
+  coach; after changing them, get the recommendation again. Show `full_body_class` and
+  `cardio_class` wherever the app names an outside session of kind `alpha_fit` or `peloton`.
 - **Plan JSON.** `plan: focus, minutes, parts[]`; `part: kind, minutes, rounds, steps[]`;
   `step: type, exercise_id, name, cue, sets, reps_low, reps_high, weight_lb, seconds,
   distance_mi, zone, target_mph, swap_options[]`. Parts with no time are left out, so a

@@ -1,4 +1,4 @@
-"""Migration 0005 on a database like the one on Prometheus: everything goes to the owner, nothing is lost."""
+"""Migrations 0005 to 0008 on a database like the one on Prometheus: everything goes to the owner, nothing is lost."""
 
 import os
 
@@ -70,11 +70,20 @@ def counts(engine):
         return {t: c.scalar(text(f"select count(*) from {t}")) for t in TABLES}
 
 
+NEW_SETTINGS = ("goals", "program", "weekday_minutes", "weekend_minutes", "incline_pct", "full_body_class",
+                "cardio_class", "equipment_profile")
+
+
 def content(engine):
-    """Every old table's rows, without the columns the migration adds or drops."""
+    """Every old table's rows, without the columns the migrations add or drop. A pace zone that was never
+    saved came from the code, so only the saved ones are compared here."""
+    drop = " - 'user_id' - 'id'" + "".join(f" - '{c}'" for c in NEW_SETTINGS)
     with engine.connect() as c:
-        return {t: c.scalar(text(f"select jsonb_agg(to_jsonb(x) - 'user_id' - 'id' order by (to_jsonb(x) - 'user_id' - 'id')\\:\\:text)"
-                                 f" from {t} x")) for t in TABLES}
+        out = {t: c.scalar(text(f"select jsonb_agg(to_jsonb(x){drop} order by (to_jsonb(x){drop})\\:\\:text)"
+                                f" from {t} x")) for t in TABLES}
+    for row in out["settings"]:
+        row["pace_zones"] = {z: v for z, v in row["pace_zones"].items() if z == "easy"}
+    return out
 
 
 def test_every_row_goes_to_the_owner_and_none_is_lost(old):
@@ -96,6 +105,36 @@ def test_every_row_goes_to_the_owner_and_none_is_lost(old):
         # the phone's token from before still signs in, as the owner
         assert c.scalar(text("select u.name from device_tokens d join users u on u.id = d.user_id "
                              "where d.token_hash = :h"), {"h": hash_token("flab_phone")}) == "Mike"
+
+
+def test_the_owner_keeps_the_numbers_the_code_had(old):
+    """Everything that was built in, plus their own changes to it."""
+    engine, config = old
+    with engine.begin() as c:
+        c.execute(text("update settings set pace_zones = '{\"easy\"\\: [6, 7], \"hard\"\\: [8, 9]}', rest_weekday = null"))
+    command.upgrade(config, "head")
+    with engine.connect() as c:
+        s = c.execute(text("select * from settings")).mappings().one()
+    assert s["pace_zones"] == {"walk": [3.5, 3.5], "easy": [6, 7], "moderate": [7.2, 7.6], "hard": [8, 9],
+                               "sprint": [10.0, 11.0]}
+    assert s["max_hr"] == 183 and s["rest_weekday"] is None and s["units"] == "imperial"
+    assert s["goals"] == ["strength", "calorie_burn"]
+    assert (s["program"]["starts"], s["program"]["ends"]) == ("2026-12-21", "2027-03-14")
+    assert (s["weekday_minutes"], s["weekend_minutes"], s["incline_pct"]) == (45, 60, 8)
+    assert (s["full_body_class"], s["cardio_class"]) == ("Alpha Fit", "Peloton")
+
+
+def test_an_owner_who_never_opened_settings_gets_them_too(old):
+    engine, config = old
+    with engine.begin() as c:
+        c.execute(text("delete from settings"))
+    command.upgrade(config, "head")
+    with engine.begin() as c:
+        c.execute(text("insert into users (name) values ('Ana')"))
+        c.execute(text("insert into settings (user_id, pace_zones, units) values (2, '{}', 'imperial')"))
+        owner, ana = c.execute(text("select * from settings order by user_id")).mappings().all()
+    assert owner["pace_zones"]["moderate"] == [7.2, 7.6] and owner["rest_weekday"] == 6
+    assert ana["goals"] == [] and ana["program"] is None and ana["full_body_class"] == "Group class"
 
 
 def test_only_one_owner(old):

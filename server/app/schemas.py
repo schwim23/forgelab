@@ -7,7 +7,7 @@ from datetime import date as Date
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator, model_validator
 
 from .planner.types import ZONES, Focus, Intensity, Plan, Step, Zone
 
@@ -158,7 +158,39 @@ class PowerBlockOut(BaseModel):
     steps_lb: list[float] = Field(description="Weights the dumbbells can make, per dumbbell")
 
 
+Goal = Literal["strength", "endurance", "calorie_burn"]
+SessionMinutes = Literal[20, 30, 45, 60]
+ClassName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40), Plain]
+
+
+class Program(BaseModel):
+    """The person's own training program: a name and dates, told to the coach. Optional."""
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60), Plain]
+    starts: Date | None = None
+    ends: Date | None = Field(None, description="Null for a program with no end")
+    notes: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300), Plain] = ""
+
+    @model_validator(mode="after")
+    def _dates(self) -> Program:
+        if self.starts and self.ends and self.ends < self.starts:
+            raise ValueError("the program ends before it starts")
+        return self
+
+
 class SettingsOut(BaseModel):
+    """Everything here is the signed-in person's own, except `equipment` and `powerblock`."""
+
+    goals: list[Goal] = Field(description="Any mix; it sets how sessions are built and what the coach works toward")
+    goals_set: bool = Field(description="False until they pick: ask before the first session")
+    program: Program | None
+    weekday_minutes: SessionMinutes = Field(description="Length suggested Monday to Friday")
+    weekend_minutes: SessionMinutes
+    incline_pct: int = Field(description="Treadmill grade for a walking finisher")
+    full_body_class: str = Field(description="What they call the class logged as `alpha_fit`")
+    cardio_class: str = Field(description="What they call the class logged as `peloton`")
+    equipment_profile: str = Field(description="The profile to start from in Build; `home` if it's been deleted")
+    body_weight_lb: float | None = Field(description="The latest one logged")
     pace_zones: dict[str, list[float]] = Field(
         description="Treadmill speeds in mph per zone: walk, easy, moderate, hard, sprint -> [low, high]")
     max_hr: int | None
@@ -173,6 +205,15 @@ class SettingsOut(BaseModel):
 class SettingsUpdate(BaseModel):
     """Every field is optional; only the fields you send change."""
 
+    goals: list[Goal] | None = Field(None, min_length=1)
+    program: Program | None = Field(None, description="Null removes it")
+    weekday_minutes: SessionMinutes | None = None
+    weekend_minutes: SessionMinutes | None = None
+    incline_pct: int | None = Field(None, ge=0, le=15)
+    full_body_class: ClassName | None = None
+    cardio_class: ClassName | None = None
+    equipment_profile: str | None = Field(None, max_length=40)
+    body_weight_lb: float | None = Field(None, ge=50, le=700, description="Logged for today")
     pace_zones: dict[str, list[float]] | None = None
     max_hr: int | None = Field(None, ge=100, le=230)
     rest_weekday: int | None = Field(None, ge=0, le=6)
@@ -355,7 +396,8 @@ class FinishOut(BaseModel):
 
 class OutsideIn(BaseModel):
     date: Date
-    kind: Literal["alpha_fit", "peloton"]
+    kind: Literal["alpha_fit", "peloton"] = Field(
+        description="alpha_fit: a hard full-body class; peloton: a cardio class")
     minutes: int | None = Field(None, ge=1, le=300)
     notes: str | None = Field(None, max_length=2000)
 

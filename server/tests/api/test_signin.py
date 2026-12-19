@@ -21,6 +21,14 @@ def provider_keys(monkeypatch):
     monkeypatch.setattr(oidc.Provider, "signing_key", lambda self, token: KEY.public_key())
 
 
+@pytest.fixture(autouse=True)
+def phone_sign_in_on(monkeypatch):
+    """It's off by default; the tests here turn it on."""
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "sms_sender", "fake")
+
+
 @pytest.fixture
 def code(client, auth):
     return lambda name=None: client.post("/household/invites", headers=auth, json={"name": name}).json()["code"]
@@ -336,12 +344,13 @@ def test_numbers_that_are_not(client, phone):
     assert ask(client, phone).status_code == 422
 
 
-def test_phone_can_be_turned_off(client, monkeypatch):
-    from app.config import get_settings
+def test_phone_is_off_unless_turned_on(client, monkeypatch):
+    from app.config import Settings, get_settings
 
     p = client.get("/auth/providers").json()
     assert p["phone"] and p["phone_codes_in_log"]
-    monkeypatch.setattr(get_settings(), "sms_sender", "off")
+    monkeypatch.delenv("SMS_SENDER", raising=False)
+    monkeypatch.setattr(get_settings(), "sms_sender", Settings().sms_sender)
     p = client.get("/auth/providers").json()
     assert not p["phone"] and not p["phone_codes_in_log"]
     assert ask(client).status_code == 404 and check(client, "123456").status_code == 404
@@ -432,4 +441,4 @@ def test_an_empty_line_in_env_means_the_default(monkeypatch):
     for name in ("SMS_SENDER", "AUTH_DEV_LOGIN", "GOOGLE_CLIENT_ID"):
         monkeypatch.setenv(name, "")
     s = Settings()
-    assert (s.sms_sender, s.auth_dev_login, s.google_client_id) == ("fake", False, "")
+    assert (s.sms_sender, s.auth_dev_login, s.google_client_id) == ("off", False, "")

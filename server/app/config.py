@@ -36,8 +36,8 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     # Sign in as a made-up person with just a name, for tests. Never on a real server.
     auth_dev_login: bool = False
-    # Who texts the phone codes: "fake" writes them to the server's log, "off" turns phone sign-in off.
-    sms_sender: Literal["fake", "off"] = "fake"
+    # Phone sign-in is off. "fake" turns it on with no text service: codes go to the server's log.
+    sms_sender: Literal["fake", "off"] = "off"
 
     @field_validator("sms_sender", "auth_dev_login", mode="before")
     @classmethod

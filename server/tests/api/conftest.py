@@ -43,10 +43,12 @@ else:
     @pytest.fixture(autouse=True)
     def clean_db():
         from seed.load import seed
+        from tests.helpers import migration_0008
 
         with app_db.get_engine().begin() as conn:
             conn.execute(text(f"truncate {', '.join(TABLES)} restart identity cascade"))
             conn.execute(text("insert into users (name, is_owner) values ('Mike', true)"))  # as the migration does
+            migration_0008().keep_the_owners_settings(conn)
         with app_db._sessionmaker()() as db:
             seed(db)
         yield

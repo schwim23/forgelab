@@ -663,7 +663,7 @@
         "tags": [
           "settings"
         ],
-        "summary": "Pace zones, max heart rate, equipment, banned and favorite moves",
+        "summary": "Your goals, program, speeds, max heart rate and moves, and the gym's equipment",
         "operationId": "get_settings__settings_get",
         "responses": {
           "200": {
@@ -1367,8 +1367,8 @@
         "tags": [
           "outside"
         ],
-        "summary": "Log Alpha Fit or a Peloton class so the rotation counts it",
-        "description": "A future date is fine: logging Saturday's Alpha Fit class on Thursday keeps Friday free\nof intervals.",
+        "summary": "Log a class done elsewhere so the rotation counts it",
+        "description": "`alpha_fit` is a hard full-body class that works the legs, `peloton` a cardio class; what the\nperson calls each is in their settings. A future date is fine: logging Saturday's full-body\nclass on Thursday keeps Friday free of intervals.",
         "operationId": "log_outside_outside_post",
         "requestBody": {
           "content": {
@@ -3246,7 +3246,8 @@
               "alpha_fit",
               "peloton"
             ],
-            "title": "Kind"
+            "title": "Kind",
+            "description": "alpha_fit: a hard full-body class; peloton: a cardio class"
           },
           "minutes": {
             "anyOf": [
@@ -3294,7 +3295,8 @@
               "alpha_fit",
               "peloton"
             ],
-            "title": "Kind"
+            "title": "Kind",
+            "description": "alpha_fit: a hard full-body class; peloton: a cardio class"
           },
           "minutes": {
             "anyOf": [
@@ -3873,6 +3875,53 @@
         ],
         "title": "ProfileOut"
       },
+      "Program": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts"
+          },
+          "ends": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends",
+            "description": "Null for a program with no end"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Notes",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Program",
+        "description": "The person's own training program: a name and dates, told to the coach. Optional."
+      },
       "Providers": {
         "properties": {
           "apple": {
@@ -4367,6 +4416,87 @@
       },
       "SettingsOut": {
         "properties": {
+          "goals": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "strength",
+                "endurance",
+                "calorie_burn"
+              ]
+            },
+            "type": "array",
+            "title": "Goals",
+            "description": "Any mix; it sets how sessions are built and what the coach works toward"
+          },
+          "goals_set": {
+            "type": "boolean",
+            "title": "Goals Set",
+            "description": "False until they pick: ask before the first session"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Program"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weekday_minutes": {
+            "type": "integer",
+            "enum": [
+              20,
+              30,
+              45,
+              60
+            ],
+            "title": "Weekday Minutes",
+            "description": "Length suggested Monday to Friday"
+          },
+          "weekend_minutes": {
+            "type": "integer",
+            "enum": [
+              20,
+              30,
+              45,
+              60
+            ],
+            "title": "Weekend Minutes"
+          },
+          "incline_pct": {
+            "type": "integer",
+            "title": "Incline Pct",
+            "description": "Treadmill grade for a walking finisher"
+          },
+          "full_body_class": {
+            "type": "string",
+            "title": "Full Body Class",
+            "description": "What they call the class logged as `alpha_fit`"
+          },
+          "cardio_class": {
+            "type": "string",
+            "title": "Cardio Class",
+            "description": "What they call the class logged as `peloton`"
+          },
+          "equipment_profile": {
+            "type": "string",
+            "title": "Equipment Profile",
+            "description": "The profile to start from in Build; `home` if it's been deleted"
+          },
+          "body_weight_lb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Weight Lb",
+            "description": "The latest one logged"
+          },
           "pace_zones": {
             "additionalProperties": {
               "items": {
@@ -4433,6 +4563,16 @@
         },
         "type": "object",
         "required": [
+          "goals",
+          "goals_set",
+          "program",
+          "weekday_minutes",
+          "weekend_minutes",
+          "incline_pct",
+          "full_body_class",
+          "cardio_class",
+          "equipment_profile",
+          "body_weight_lb",
           "pace_zones",
           "max_hr",
           "rest_weekday",
@@ -4442,10 +4582,141 @@
           "favorites",
           "banned"
         ],
-        "title": "SettingsOut"
+        "title": "SettingsOut",
+        "description": "Everything here is the signed-in person's own, except `equipment` and `powerblock`."
       },
       "SettingsUpdate": {
         "properties": {
+          "goals": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "strength",
+                    "endurance",
+                    "calorie_burn"
+                  ]
+                },
+                "type": "array",
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goals"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Program"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null removes it"
+          },
+          "weekday_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  20,
+                  30,
+                  45,
+                  60
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekday Minutes"
+          },
+          "weekend_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  20,
+                  30,
+                  45,
+                  60
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekend Minutes"
+          },
+          "incline_pct": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 15.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incline Pct"
+          },
+          "full_body_class": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Body Class"
+          },
+          "cardio_class": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cardio Class"
+          },
+          "equipment_profile": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equipment Profile"
+          },
+          "body_weight_lb": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 700.0,
+                "minimum": 50.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Weight Lb",
+            "description": "Logged for today"
+          },
           "pace_zones": {
             "anyOf": [
               {

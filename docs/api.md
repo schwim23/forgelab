@@ -24,7 +24,7 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
 | POST /household/invites | A one-time invite code, shown once, good for 7 days (owner only) |
 | DELETE /household/invites/{invite_id} | Cancel an unused invite (owner only) |
 | DELETE /household/members/{user_id} | Remove a member: signed out everywhere, data kept (owner only) |
-| GET /settings | Pace zones, max heart rate, equipment, banned and favorite moves |
+| GET /settings | Your goals, program, speeds, max heart rate and moves, and the gym's equipment |
 | PUT /settings | Change any of the settings |
 | GET /profiles | Equipment profiles: Home first, then saved travel profiles |
 | GET /profiles/{profile_id} | One equipment profile |
@@ -39,7 +39,7 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
 | POST /sessions/{session_id}/events | Batched set logs, run segments, skips, swaps and notes |
 | POST /sessions/{session_id}/finish | Heart-rate summary, effort, energy, sore spots; returns bests and next weights |
 | POST /sessions/{session_id}/recap | The session's progress review; its headline is the two-line recap |
-| POST /outside | Log Alpha Fit or a Peloton class so the rotation counts it |
+| POST /outside | Log a class done elsewhere so the rotation counts it |
 | GET /history | Recent sessions and per-move weight history |
 | GET /export/workouts.csv | One row per session, the workout log's columns |
 | GET /coach/status | Is the AI coach on? |
@@ -64,6 +64,10 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
   true` with a bearer token adds that way of signing in to the account you're in.
 - **Whose data.** Everything is the signed-in person's own, except equipment profiles and the
   exercise catalog, which are the household's. Someone else's id is a `404`.
+- **Settings and goals.** `GET /settings` is the person's own. `goals_set: false` means ask for their
+  goals (`PUT /settings` with `goals`) before the first session. Goals change the plans and the
+  coach; after changing them, get the recommendation again. Show `full_body_class` and
+  `cardio_class` wherever the app names an outside session of kind `alpha_fit` or `peloton`.
 - **Plan JSON.** `plan: focus, minutes, parts[]`; `part: kind, minutes, rounds, steps[]`;
   `step: type, exercise_id, name, cue, sets, reps_low, reps_high, weight_lb, seconds,
   distance_mi, zone, target_mph, swap_options[]`. Parts with no time are left out, so a

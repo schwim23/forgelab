@@ -133,6 +133,14 @@ class Setting(Base, UserOwned):
     max_hr: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rest_weekday: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 0 = Monday
     units: Mapped[str] = mapped_column(String(16), default="imperial")
+    goals: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # [] = not picked yet
+    program: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)  # name, starts, ends, notes
+    weekday_minutes: Mapped[int] = mapped_column(Integer, default=45, server_default="45")
+    weekend_minutes: Mapped[int] = mapped_column(Integer, default=45, server_default="45")
+    incline_pct: Mapped[int] = mapped_column(Integer, default=4, server_default="4")
+    full_body_class: Mapped[str] = mapped_column(String(40), default="Group class", server_default="Group class")
+    cardio_class: Mapped[str] = mapped_column(String(40), default="Cardio", server_default="Cardio")
+    equipment_profile: Mapped[str] = mapped_column(String(40), default="home", server_default="home")
     # set by accepted coach suggestions, checked by the planner rules
     easy_until: Mapped[date | None] = mapped_column(Date, nullable=True)
     resting: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")  # id -> until

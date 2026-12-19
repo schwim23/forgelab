@@ -57,7 +57,7 @@ row that was there) invites the others:
    7 days.
 2. They install the app, and Tailscale signed in to a tailnet that reaches Prometheus (Tailscale's
    admin console can invite a user, or share just this machine).
-3. They sign in with Apple or a phone number and type the code. Next time they need no code.
+3. They sign in with Apple and type the invite code, then pick their goals. Next time they need neither.
 
 Removing someone in Settings > Household signs them out everywhere and keeps their data; a new
 invite brings them back to it.
@@ -65,15 +65,25 @@ invite brings them back to it.
 | Way in | On when | How it's checked |
 | --- | --- | --- |
 | Apple | `APPLE_BUNDLE_ID` is set (default) | Apple's signature, this app's bundle id, a single-use nonce |
-| Phone | `SMS_SENDER=fake` (default) | 6-digit code: 10 minutes, 5 tries; for a number, 5 codes an hour and 15 wrong tries a day |
+| Phone | `SMS_SENDER=fake`; off by default | 6-digit code: 10 minutes, 5 tries; for a number, 5 codes an hour and 15 wrong tries a day |
 | Google | `GOOGLE_CLIENT_ID` is set | Google's signature, this client id, a single-use nonce |
 | Test login | `AUTH_DEV_LOGIN=true` | Nothing. Only for tests on your own computer |
 
-There's no text service (they cost money), so `fake` writes the code to the api's log instead of
-sending it: the owner runs `make logs` and reads it out. `SMS_SENDER=off` turns phone sign-in off.
+There's no text service (they cost money), so with `fake` the code goes to the api's log instead of
+a phone: the owner runs `make logs` and reads it out.
 
 The owner's own phone keeps working on its device token after the update. To sign in with Apple
 instead, add it in Settings while signed in: it joins the same account, with all its history.
+
+**What's personal.** Goals (strength, endurance, calorie burn, any mix), training program, session
+lengths, rest day, treadmill speeds and incline, max heart rate, body weight, favorite and banned
+moves, what classes are called and which equipment profile to start from are each person's settings
+(`GET` and `PUT /settings`). Migration 0008 gave the owner the values that used to be in the code;
+everyone else starts from the general defaults. Goals set how a session's minutes are shared out, the
+rests, the runs and the finisher (`server/app/planner/person.py`), and go to the coach with that
+person's own history and program. Recovery, variety, equipment and progression rules are the same for
+everyone. The program's dates and notes inform the coach only; no rule reads them.
+`tests/api/test_personal_settings.py` fails if the owner's numbers turn up in the code again.
 
 If a phone or token is lost: Settings lists your phones and the ways you sign in. Removing a way to sign
 in also signs your other phones out. `python -m app.tokens revoke <name>` stops a device token.
@@ -119,7 +129,7 @@ checks that every table has the rows it had.
 
 The planner suite includes a property test: 500 plans over a fake 8-week history, each
 checked against every rule (time budget, 7-day and 2-week variety, station limit, cut order,
-48 hours between leg-heavy days, no intervals before Alpha Fit, sprints weekly, speeds inside
+48 hours between leg-heavy days, no intervals before a full-body class, sprints weekly, speeds inside
 the pace zones, double progression, repeatability).
 
 ### API description
@@ -151,7 +161,7 @@ docker compose exec -T db pg_restore -U forgelab -d forgelab < backups/forgelab_
 make up                            # migrates it forward again; to stay on the old version, check that out first
 ```
 
-**Updating to the household version (migrations 0005 to 0007):** run `make backup-now` first, and not
+**Updating to the household version (migrations 0005 to 0008):** run `make backup-now` first, and not
 around 03:15, when the nightly dump holds the tables. To go back while there's still one user, run
 `docker compose run --rm api alembic downgrade 0004` with the new version, then check the old one out.
 Once someone has joined, `downgrade` refuses (it would mix their data): restore the dump as above.
@@ -230,7 +240,7 @@ for the bucket and the same two encryption passwords, and run the same `copy`.
 | `TZ` | America/New_York | "Today" for plans and recommendations |
 | `BACKUP_AT`, `BACKUP_KEEP_DAYS` | 03:15, 14 | Nightly dump time and retention |
 | `OFFSITE_AT`, `OFFSITE_KEEP_DAYS` | 03:45, 60 | Daily encrypted copy to S3 and how long it is kept there |
-| `APPLE_BUNDLE_ID`, `GOOGLE_CLIENT_ID`, `SMS_SENDER`, `AUTH_DEV_LOGIN` | the app's id, none, fake, false | Ways to sign in; see "The household" |
+| `APPLE_BUNDLE_ID`, `GOOGLE_CLIENT_ID`, `SMS_SENDER`, `AUTH_DEV_LOGIN` | the app's id, none, off, false | Ways to sign in; see "The household" |
 | `RECAP_ENABLED`, `RECAP_MODEL`, `ANTHROPIC_API_KEY` | off | Optional Claude API recap, built in M6; `POST /sessions/{id}/recap` is a 501 stub until then |
 
 Only `.env.example` is committed; `.env`, `backups/`, `rclone/` and `restore/` are ignored by git.
@@ -270,8 +280,8 @@ All rules are pure functions in `server/app/planner/` with no database access:
   muscles, different move); at most two stations plus the treadmill per circuit (the
   Smith bar counts as the FT2); favorites come up more, banned never. Upper and full-body
   days always include a row.
-- `recovery.py`: 48 hours between leg-heavy days (Alpha Fit counts), no intervals the day
-  before Alpha Fit (log the class ahead with `POST /outside`), sprints at most weekly, and
+- `recovery.py`: 48 hours between leg-heavy days (a full-body class counts), no intervals the day
+  before one (log the class ahead with `POST /outside`), sprints at most weekly, and
   today's recommendation.
 - `pace.py`: run speeds start at the low end of your zones; countdown = distance / speed.
 - `progression.py`: double progression per move. PowerBlock suggestions snap to weights
@@ -421,7 +431,7 @@ Live Activity carry on. `ForgeLab/Data/TV.swift` has both.
 ### Progress and history (M5)
 
 - Weights come from double progression on your logged sets, and the 7-day (circuit moves) and 14-day
-  (main lifts) variety rules read your real history, Alpha Fit and Peloton classes included, so a
+  (main lifts) variety rules read your real history, classes done elsewhere included, so a
   class on Friday moves Saturday's recommendation off legs. Log a class from Today.
 - **History** lists sessions and classes; tap a move for its heaviest weight each day as a chart
   and every set. **Export CSV** (top right) shares `GET /export/workouts.csv`: one row per session or

@@ -1,7 +1,7 @@
 """The five-part session builder.
 
 warm-up -> strength block -> hybrid circuit -> finisher -> cool-down, sized by the
-30/45/60 table from the design doc. Parts with no time (the strength block at 30 minutes,
+minutes table of the person's goals (person.py). Parts with no time (the strength block at 30 minutes,
 the finisher when runs are off) are left out of the plan.
 
 Time is estimated from the steps themselves (`estimate_plan`), then fitted to the target:
@@ -20,20 +20,15 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from . import pace, slots
+from .person import Person
 from .progression import next_target
-from .recovery import LEG_HEAVY_FOCI, alpha_fit_tomorrow, legs_ready, sprint_allowed
+from .recovery import LEG_HEAVY_FOCI, class_tomorrow, legs_ready, sprint_allowed
 from .types import (
     CARDIO_MODES, FOCI, Exercise, History, Library, PaceZones, Part, Plan, PlanOptions, Step,
     SwapOption,
 )
 
-# minutes per part: warm-up, strength, circuit, finisher, cool-down
-BUDGETS: dict[int, dict[str, int]] = {
-    20: {"warmup": 3, "strength": 0, "circuit": 13, "finisher": 0, "cooldown": 4},
-    30: {"warmup": 4, "strength": 0, "circuit": 20, "finisher": 0, "cooldown": 6},
-    45: {"warmup": 5, "strength": 18, "circuit": 14, "finisher": 2, "cooldown": 6},
-    60: {"warmup": 6, "strength": 30, "circuit": 12, "finisher": 6, "cooldown": 6},
-}
+MINUTES = (20, 30, 45, 60)
 PART_ORDER = ("warmup", "strength", "circuit", "finisher", "cooldown")
 INTENSITIES = ("easier", "standard", "harder")
 RUN_DISTANCES = (0.25, 0.5)
@@ -63,7 +58,6 @@ SHORT_CIRCUIT_SLOTS = {
 # Patterns every session of a focus must reach: a slot not already in the strength block or
 # circuit is added to the circuit just before core, so Upper and Full body always row.
 MUST_COVER = {"upper": ["row"], "full": ["row"]}
-RUN_DEFAULT_MI = {"upper": 0.5, "lower": 0.25, "full": 0.25, "core": 0.5}
 CIRCUIT_ZONE = {"upper": "moderate", "lower": "moderate", "full": "moderate", "core": "easy"}
 LOWER_BODY_SLOTS = frozenset({"squat", "hinge", "single_leg", "glute"})
 
@@ -203,7 +197,7 @@ def _set_run_seconds(step: Step, seconds: int) -> None:
 def validate(opts: PlanOptions) -> None:
     if opts.focus not in FOCI:
         raise PlanError(f"focus must be one of {', '.join(FOCI)}")
-    if opts.minutes not in BUDGETS:
+    if opts.minutes not in MINUTES:
         raise PlanError("minutes must be 20, 30, 45 or 60")
     if opts.cardio not in CARDIO_MODES:
         raise PlanError(f"cardio must be one of {', '.join(CARDIO_MODES)}")
@@ -229,7 +223,8 @@ def _warmup(focus: str, budget_s: int, lib: Library, zones: PaceZones, rng: rand
     ]
     moves_s = sum(estimate_step(s, lib) for s in move_steps)
     treadmill_s = max(120, budget_s - moves_s)
-    walk = pace.cardio(zones, mode, "walk", 60, "Walk", "Walk to warm up, three point five"
+    walk = pace.cardio(zones, mode, "walk", 60, "Walk",
+                       f"Walk to warm up, {pace.say_speed(pace.target_speed(zones, 'walk'))}"
                        if mode == "treadmill" else None)
     jog = pace.cardio(zones, mode, "easy", treadmill_s - 60, "Easy jog")
     return Part(kind="warmup", minutes=0, steps=[walk, jog, *move_steps])
@@ -251,10 +246,10 @@ def _cooldown(focus: str, budget_s: int, lib: Library, zones: PaceZones, rng: ra
 
 
 def _strength(mains: list[Exercise], pairs: list[Exercise | None], budget_s: int,
-              intensity: str, lib: Library, rng: random.Random) -> Part:
+              intensity: str, person: Person, lib: Library, rng: random.Random) -> Part:
     max_sets = 3 if intensity == "easier" else 4
     lower = any(m.slot in LOWER_BODY_SLOTS for m in mains)
-    rests = [120, 90, 60] if lower else [90, 75, 60]
+    rests = person.style.rests[0 if lower else 1]
     configs = [(4, 0), (3, 0), (4, 1), (3, 1), (4, 2), (3, 2), (2, 0), (2, 1), (2, 2)]
     configs = [c for c in configs if c[0] <= max_sets]
 
@@ -280,16 +275,20 @@ def _strength(mains: list[Exercise], pairs: list[Exercise | None], budget_s: int
     return part
 
 
+def _rest_cap(opts: PlanOptions, person: Person) -> int:
+    return min(60, person.style.circuit_rest) if opts.intensity == "harder" else person.style.circuit_rest
+
+
 def _circuit(moves: list[Exercise], opts: PlanOptions, budget_s: int, lib: Library,
-             zones: PaceZones, rng: random.Random) -> Part:
+             zones: PaceZones, person: Person, rng: random.Random) -> Part:
     steps = [move_step(ex, rng) for ex in moves]
     if opts.run:
-        dist = opts.run_distance_mi or RUN_DEFAULT_MI[opts.focus]
+        dist = opts.run_distance_mi or person.style.run_mi[opts.focus]
         steps.append(pace.cardio_distance(zones, opts.cardio, CIRCUIT_ZONE[opts.focus], dist))
     part = Part(kind="circuit", minutes=0, rounds=1, steps=steps)
     round_s = max(1, estimate_part(part, lib))
     rounds = max(1, min(5, budget_s // round_s))
-    rest_cap = 60 if opts.intensity == "harder" else 120
+    rest_cap = _rest_cap(opts, person)
     rest = min(rest_cap, _round5((budget_s - rounds * round_s) / rounds))
     if rest >= 15:
         steps.append(_rest_step(rest, "Rest, then the next round"))
@@ -297,14 +296,19 @@ def _circuit(moves: list[Exercise], opts: PlanOptions, budget_s: int, lib: Libra
     return part
 
 
-def _finisher(opts: PlanOptions, budget_s: int, zones: PaceZones, history: History,
+def _finisher(opts: PlanOptions, budget_s: int, zones: PaceZones, person: Person, history: History,
               on: date) -> Part | None:
     if budget_s <= 0 or not opts.run:
         return None
-    if (alpha_fit_tomorrow(history, on) or opts.intensity == "easier"
+    if opts.focus in person.style.steady and budget_s >= 240:
+        zone = "moderate" if opts.intensity == "harder" else "easy"
+        run = pace.cardio(zones, opts.cardio, zone, budget_s, "Steady run")
+        return Part(kind="finisher", minutes=0, steps=[run])
+    if (class_tomorrow(history, on) or opts.intensity == "easier"
             or opts.focus == "lower" or budget_s < 240):
         walk = pace.cardio(zones, opts.cardio, "walk", budget_s, "Incline walk",
-                           "Incline walk at three point five, eight percent grade"
+                           f"Incline walk at {pace.say_speed(pace.target_speed(zones, 'walk'))}, "
+                           f"{pace.say_int(person.incline_pct)} percent grade"
                            if opts.cardio == "treadmill" else None)
         return Part(kind="finisher", minutes=0, steps=[walk])
     if opts.intensity == "harder" and opts.focus in ("full", "core") and sprint_allowed(history, on):
@@ -450,19 +454,20 @@ def shorten(plan: Plan, lib: Library, minutes: int) -> Plan:
 # --------------------------------------------------------------------------- build
 
 
-def build_plan(opts: PlanOptions, lib: Library, history: History, zones: PaceZones,
+def build_plan(opts: PlanOptions, lib: Library, history: History, person: Person,
                on: date, seed: int | None = None) -> BuildResult:
     validate(opts)
+    zones = person.zones
     seed = default_seed(opts, on) if seed is None else int(seed)
     rng = random.Random(seed)
-    budget = {k: v * 60 for k, v in BUDGETS[opts.minutes].items()}
+    budget = {k: v * 60 for k, v in person.style.budgets[opts.minutes].items()}
     warnings: list[str] = []
 
     if opts.focus in LEG_HEAVY_FOCI and not legs_ready(history, on):
         warnings.append("Legs were trained less than 48 hours ago; the planner would not "
                         "pick a leg-heavy day today.")
-    if alpha_fit_tomorrow(history, on) and opts.run:
-        warnings.append("Alpha Fit is tomorrow, so no intervals today.")
+    if class_tomorrow(history, on) and opts.run:
+        warnings.append(f"{person.class_name('alpha_fit')} is tomorrow, so no intervals today.")
 
     in_plan: set[str] = set()
 
@@ -504,15 +509,15 @@ def build_plan(opts: PlanOptions, lib: Library, history: History, zones: PaceZon
 
     parts: list[Part] = [_warmup(opts.focus, budget["warmup"], lib, zones, rng, opts.skip, opts.cardio)]
     if mains:
-        parts.append(_strength(mains, pairs, budget["strength"], opts.intensity, lib, rng))
+        parts.append(_strength(mains, pairs, budget["strength"], opts.intensity, person, lib, rng))
     if circuit_moves or opts.run:
-        parts.append(_circuit(circuit_moves, opts, budget["circuit"], lib, zones, rng))
-    fin = _finisher(opts, budget["finisher"], zones, history, on)
+        parts.append(_circuit(circuit_moves, opts, budget["circuit"], lib, zones, person, rng))
+    fin = _finisher(opts, budget["finisher"], zones, person, history, on)
     if fin:
         parts.append(fin)
     parts.append(_cooldown(opts.focus, budget["cooldown"], lib, zones, rng, opts.skip, opts.cardio))
 
-    fit(parts, opts.minutes * 60, lib, rest_cap=60 if opts.intensity == "harder" else 120,
+    fit(parts, opts.minutes * 60, lib, rest_cap=_rest_cap(opts, person),
         max_sets=3 if opts.intensity == "easier" else 4)
 
     # weights from double progression, and swap options for every move

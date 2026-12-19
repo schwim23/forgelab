@@ -2,6 +2,10 @@
 
 Dec 16, 2026 · @Mike Schwimmer
 
+This is the original design, written for one person. The goals, pace zones, class names and 12-week
+program below are now that person's settings, not part of the app; everyone in the house has their own
+(README, "The household").
+
 ## Summary
 
 Build a personal coach for the basement gym: pick a focus and a time (30, 45 or 60 minutes) and get a hybrid session where lifting, short treadmill runs and stretching are one guided flow, run by voice through AirPods, with heart rate from the Apple Watch while Netflix or another app plays on the Apple TV.

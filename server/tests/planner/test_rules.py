@@ -1,22 +1,23 @@
 """One or more unit tests per planner rule."""
 
+from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
 
 from app.planner import pace
 from app.planner.builder import (
-    BUDGETS, PlanError, build_plan, cut_once, estimate_part, estimate_plan, shorten,
+    PlanError, build_plan, cut_once, estimate_part, estimate_plan, shorten,
     strength_groups,
 )
 from app.planner.progression import next_target
 from app.planner.recovery import hard_days_in_a_row, legs_ready, recommend, sprint_allowed
 from app.planner.slots import pick_strength, stations_ok, strength_streak
 from app.planner.types import DayRecord, History, PaceZones, PlanOptions, SetRecord
-from tests.helpers import library
+from tests.helpers import OWNER, library
 
 ON = date(2026, 12, 21)  # Monday
-Z = PaceZones()
+Z = OWNER
 
 
 def plan(lib, focus="upper", minutes=45, hist=History(), on=ON, **kw):
@@ -42,9 +43,9 @@ def test_minutes_land_near_target_and_parts_follow_the_table(lib, focus, minutes
     assert abs(estimate_plan(p, lib) / 60 - minutes) <= 1.5
     kinds = [x.kind for x in p.parts]
     assert kinds[0] == "warmup" and kinds[-1] == "cooldown"
-    has_strength = BUDGETS[minutes]["strength"] > 0 and focus != "core"
+    has_strength = Z.style.budgets[minutes]["strength"] > 0 and focus != "core"
     assert ("strength" in kinds) == has_strength
-    assert ("finisher" in kinds) == (BUDGETS[minutes]["finisher"] > 0)
+    assert ("finisher" in kinds) == (Z.style.budgets[minutes]["finisher"] > 0)
 
 
 def test_thirty_minutes_puts_the_main_patterns_in_the_circuit(lib):
@@ -193,7 +194,7 @@ def test_circuit_uses_at_most_two_stations_plus_treadmill(lib):
 def test_48_hours_between_leg_heavy_days_counting_alpha_fit(lib):
     hist = History(days=(day(1, kind="alpha_fit", focus="full"),))
     assert not legs_ready(hist, ON)
-    rec = recommend(hist, ON, rest_weekday=6)
+    rec = recommend(hist, ON, OWNER)
     assert rec.focus in ("upper", "core") and "Alpha Fit" in rec.reason
     assert plan(lib, "lower", 45, hist=hist).warnings
     two_days = History(days=(day(2, kind="alpha_fit", focus="full"),))
@@ -227,21 +228,21 @@ def test_sprints_at_most_once_a_week(lib):
 def test_recommends_the_focus_trained_longest_ago():
     hist = History(days=(day(5, focus="upper"), day(4, focus="core"), day(3, focus="full"),
                          day(9, focus="lower")))
-    assert recommend(hist, ON).focus == "lower"
-    assert recommend(History(), ON).focus == "upper"
+    assert recommend(hist, ON, OWNER).focus == "lower"
+    assert recommend(History(), ON, OWNER).focus == "upper"
 
 
 def test_two_hard_days_in_a_row_means_an_easy_day():
     hist = History(days=(day(2, focus="upper"), day(1, focus="lower")))
     assert hard_days_in_a_row(hist, ON) == 2
-    rec = recommend(hist, ON)
+    rec = recommend(hist, ON, OWNER)
     assert rec.focus == "core" and rec.intensity == "easier"
 
 
 def test_rest_weekday_is_flagged():
     sunday = ON + timedelta(days=6)
-    assert recommend(History(), sunday, rest_weekday=6).rest_day
-    assert not recommend(History(), ON, rest_weekday=6).rest_day
+    assert recommend(History(), sunday, OWNER).rest_day
+    assert not recommend(History(), ON, OWNER).rest_day
 
 
 # --------------------------------------------------------------------------- pace
@@ -250,14 +251,14 @@ def test_rest_weekday_is_flagged():
 def test_run_countdown_is_distance_over_speed():
     assert pace.run_seconds(0.5, 7.5) == 240
     assert pace.run_seconds(0.25, 7.4) == 122
-    step = pace.distance_run(Z, "moderate", 0.5)
+    step = pace.distance_run(Z.zones, "moderate", 0.5)
     assert step.target_mph == 7.2 and step.seconds == 250
     assert step.cue == "Run: half a mile at seven point two"
 
 
 def test_run_speeds_start_at_the_low_end_of_custom_zones(lib):
     zones = PaceZones(moderate=(7.5, 7.8), hard=(8.5, 9.0))
-    r = build_plan(PlanOptions("full", 60), lib, History(), zones, ON)
+    r = build_plan(PlanOptions("full", 60), lib, History(), replace(Z, zones=zones), ON)
     for part in r.plan.parts:
         for s in part.steps:
             if s.type == "run":
