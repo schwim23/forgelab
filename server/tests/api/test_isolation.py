@@ -30,6 +30,7 @@ ROUTES = {
     ("PUT", "/settings"): OWN_WRITE,
     ("GET", "/recommendation"): OWN_LIST,
     ("POST", "/plans"): OWN_WRITE,
+    ("POST", "/plans/short"): OWN_WRITE,
     ("GET", "/plans/{plan_id}"): OTHERS_ID,
     ("POST", "/plans/{plan_id}/swap"): OTHERS_ID,
     ("POST", "/sessions"): OTHERS_ID,
@@ -193,6 +194,7 @@ def test_everything_she_writes_is_hers(client, auth, member, owner_data):
     writes = {
         ("PUT", "/settings"): {"max_hr": 175, "favorites": ["walking_lunge"], "banned": ["goblet_squat"]},
         ("POST", "/plans"): {"focus": "lower", "minutes": 45},
+        ("POST", "/plans/short"): {"kind": "quick"},
         ("POST", "/outside"): {"date": today().isoformat(), "kind": "peloton"},
         ("POST", "/coach/day"): {"minutes": 30},
         ("POST", "/coach/reviews/weekly"): None,

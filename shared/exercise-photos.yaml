@@ -107,8 +107,51 @@ photos:
   hip_flexor_stretch: Kneeling_Hip_Flexor
   figure_four_glute: Ankle_On_The_Knee
   overhead_triceps_stretch: Triceps_Stretch
+  # short sessions
+  march_in_place: Standing_Hip_Circles  # standing, then one knee at hip height
+  knee_circles: Knee_Circles
+  ankle_circles: Ankle_Circles
+  elbow_circles: Elbow_Circles
+  arm_swings: Dynamic_Chest_Stretch
+  overhead_arm_swings: Dynamic_Back_Stretch
+  crossover_lunge: Crossover_Reverse_Lunge
+  alternating_lunge: Bodyweight_Walking_Lunge  # walking forward
+  all_fours_leg_raise: Rear_Leg_Raises
+  groiner: Groiners
+  desk_push_up: Incline_Push-Up  # hands on a box, not a desk
+  elbows_back: Elbows_Back
+  clasped_hands_chest: Standing_Biceps_Stretch
+  overhead_reach: Upward_Stretch
+  wall_lat_stretch: One_Arm_Against_Wall
+  upper_back_reach: Upper_Back_Stretch
+  all_fours_quad_stretch: All_Fours_Quad_Stretch
+  side_lying_quad_stretch: On_Your_Side_Quad_Stretch  # starts face down
+  lying_hamstring_stretch: Leg-Up_Hamstring_Stretch
+  standing_hamstring_stretch: Runners_Stretch
+  seated_hamstring_stretch: Seated_Floor_Hamstring_Stretch
+  toe_touch_hold: Standing_Toe_Touches
+  knee_to_chest: One_Knee_To_Chest
+  knee_across_body: Knee_Across_The_Body
+  wall_calf_stretch: Calf_Stretch_Hands_Against_Wall
+  soleus_stretch: Standing_Soleus_And_Achilles_Stretch
+  seated_calf_stretch: Seated_Calf_Stretch
+  knees_to_chest: Hug_Knees_To_Chest
+  seated_twist: Dancers_Stretch
+  standing_side_bend: Standing_Lateral_Stretch
+  side_neck_stretch: Side_Neck_Stretch
+  shoulder_rolls: Shoulder_Circles
+  shoulder_shrugs: Shoulder_Raise
+  chair_side_reach: Chair_Lower_Back_Stretch
+  chair_forward_fold: Chair_Upper_Body_Stretch
+  chair_twist: Spinal_Stretch
+  standing_hip_flexor: Standing_Hip_Flexors
+  chair_leg_extension: Chair_Leg_Extended_Stretch
+  skater_jump: Lateral_Bound
+  mountain_climber: Mountain_Climbers
+  star_jump: Star_Jump
 
-# Nothing there shows the move. These keep their name and cues only.
+# Nothing there shows the move. These show an AI image if the server has one (server/README.md, "AI images"),
+# or else their name and cues only.
 none:
   single_arm_cable_press: only two-arm presses
   half_kneeling_single_arm_press: only standing
@@ -150,3 +193,6 @@ none:
   band_face_pull: only on a cable
   band_curl: none
   band_pallof_press: only on a cable
+  wall_chest_stretch: none of one arm on a wall
+  burpee: listed there, but without photos
+  powerblock_thruster: only the squat, not the press overhead

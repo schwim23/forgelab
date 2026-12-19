@@ -539,21 +539,34 @@ def build_plan(opts: PlanOptions, lib: Library, history: History, person: Person
             options = slots.swap_candidates(ex, lib, history, on, rng, in_plan, opts.skip, others)
             step.swap_options = [SwapOption(exercise_id=o.id, name=o.name) for o in options]
 
-    if lib.away:  # away from home the PowerBlock moves are plain dumbbell moves
-        for part in parts:
-            for step in part.steps:
-                step.name = step.name.replace("PowerBlock", "Dumbbell")
-                for o in step.swap_options:
-                    o.name = o.name.replace("PowerBlock", "Dumbbell")
+    if lib.away:
+        name_for_the_gym(parts)
 
     plan = Plan(focus=opts.focus, minutes=0, parts=parts)
     _finalize(plan, lib)
     return BuildResult(plan=plan, seed=seed, warnings=warnings)
 
 
+def name_for_the_gym(parts: list[Part]) -> None:
+    """Away from home the PowerBlock moves are plain dumbbell moves."""
+    for part in parts:
+        for step in part.steps:
+            step.name = step.name.replace("PowerBlock", "Dumbbell")
+            for o in step.swap_options:
+                o.name = o.name.replace("PowerBlock", "Dumbbell")
+
+
 def plan_moves(plan: Plan) -> dict[str, str]:
-    """exercise id -> part it was planned in ("strength", "strength_pair", "circuit")."""
+    """exercise id -> part it was planned in ("strength", "strength_pair", "circuit"). A short session's are
+    "quick" (so a main lift's two weeks aren't touched) and "stretch", which is how its moves rotate."""
     moves: dict[str, str] = {}
+    if plan.exact:
+        for part in plan.parts:
+            label = "quick" if part.kind in ("strength", "circuit", "bursts") else "stretch"
+            for s in part.steps:
+                if s.exercise_id and s.type != "rest" and moves.get(s.exercise_id) != "quick":
+                    moves[s.exercise_id] = label
+        return moves
     for part in plan.parts:
         if part.kind == "strength":
             for main, pair, _ in strength_groups(part):
@@ -580,6 +593,8 @@ def find_step(plan: Plan, item_id: str) -> tuple[Part, Step]:
 
 def swap_options_for(plan: Plan, item_id: str, lib: Library, history: History, on: date,
                      seed: int, skip: frozenset[str] = frozenset()) -> list[Exercise]:
+    if plan.exact:
+        raise PlanError("a short session's swaps are in its plan")
     part, step = find_step(plan, item_id)
     ex = lib.get(step.exercise_id)
     if not ex or step.type not in ("lift", "hold"):

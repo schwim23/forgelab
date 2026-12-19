@@ -76,7 +76,7 @@ def test_a_changed_match_is_a_new_version():
 def test_signed_in_people_get_them(client, auth, member, filled):
     for who in (auth, member()):
         listed = client.get("/exercise-photos", headers=who).json()
-        assert listed == {"version": photos.photo_map().version, "exercises": list(photos.photo_map().photos)}
+        assert listed == {"version": photos.photo_map().version, "exercises": list(photos.photo_map().photos), "ai": []}
         r = client.get("/exercise-photos/goblet_squat/1", headers=who)
         assert (r.status_code, r.content) == (200, JPEG + b"Goblet_Squat/1.jpg")
         assert r.headers["content-type"] == "image/jpeg" and r.headers["cache-control"] == "private, no-store"
@@ -118,6 +118,58 @@ def test_the_public_mcp_server_has_no_way_to_them(mcp_settings, filled):
 def test_only_the_api_container_has_the_photos():
     services = yaml.safe_load((Path(__file__).parents[2] / "compose.yaml").read_text())["services"]
     assert [name for name, s in services.items() if any("photos" in v for v in s.get("volumes", []))] == ["api"]
+
+
+# ------------------------------------------------------------------ AI images
+
+
+@pytest.fixture
+def ai(filled):
+    """Two moves with no photo have AI images, and one has half a pair."""
+    for name in ("cobra/0", "cobra/1", "burpee/0", "burpee/1", "cat_cow/0"):
+        path = filled / f"ai/{name}.jpg"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(JPEG + b"ai " + name.encode())
+    return filled
+
+
+def test_ai_images_are_listed_apart_and_got_the_same_way(client, auth, ai):
+    listed = client.get("/exercise-photos", headers=auth).json()
+    assert sorted(listed["ai"]) == ["burpee", "cobra"]
+    assert listed["exercises"] == list(photos.photo_map().photos)  # an app from before the label never shows them
+    r = client.get("/exercise-photos/cobra/1", headers=auth)
+    assert (r.status_code, r.content) == (200, JPEG + b"ai cobra/1")
+    assert client.get("/exercise-photos/cobra/1").status_code == 401
+    assert client.get("/exercise-photos/cat_cow/1", headers=auth).status_code == 404
+
+
+def test_a_real_photo_wins_over_an_ai_image_and_only_our_moves_have_them(client, auth, ai):
+    for name in ("plank", "not_a_move"):
+        (ai / f"ai/{name}").mkdir()
+        for pose in (0, 1):
+            (ai / f"ai/{name}/{pose}.jpg").write_bytes(JPEG + b"ai")
+    assert client.get("/exercise-photos/plank/0", headers=auth).content == JPEG + b"Plank/0.jpg"
+    assert sorted(client.get("/exercise-photos", headers=auth).json()["ai"]) == ["burpee", "cobra"]
+    assert client.get("/exercise-photos/not_a_move/0", headers=auth).status_code == 404
+
+
+def test_a_new_or_changed_ai_image_is_a_new_version(filled):
+    before = photos.version()
+    (filled / "ai/cobra").mkdir(parents=True)
+    for pose in (0, 1):
+        (filled / f"ai/cobra/{pose}.jpg").write_bytes(JPEG)
+    added = photos.version()
+    (filled / "ai/cobra/1.jpg").write_bytes(JPEG + b"better")
+    assert len({before, added, photos.version()}) == 3 and photos.version() == photos.version()
+
+
+def test_fetching_leaves_ai_images_alone(ai, locked):
+    (ai / "Old_Move").mkdir()
+    (ai / "Old_Move/0.jpg").write_bytes(JPEG)
+    had = {p: p.read_bytes() for p in (ai / "ai").rglob("*") if p.is_file()}
+    assert photos.fetch(github(), ai) == (0, 1)
+    assert len(had) == 5 and had == {p: p.read_bytes() for p in (ai / "ai").rglob("*") if p.is_file()}
+    assert photos.AI not in photos.photo_map().photos.values()
 
 
 # ------------------------------------------------------------------ fetching them

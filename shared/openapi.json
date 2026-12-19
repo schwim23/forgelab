@@ -853,6 +853,52 @@
         ]
       }
     },
+    "/plans/short": {
+      "post": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Build a ten-minute workout or a five-minute stretch",
+        "operationId": "create_short_plan_plans_short_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShortPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/plans/{plan_id}": {
       "get": {
         "tags": [
@@ -2333,12 +2379,21 @@
             "type": "array",
             "title": "Exercises",
             "description": "The moves with photos. Get each one's pose 0 and pose 1; show them in turn"
+          },
+          "ai": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ai",
+            "description": "Moves with two AI-made images instead, got the same way. Label them as that"
           }
         },
         "type": "object",
         "required": [
           "version",
-          "exercises"
+          "exercises",
+          "ai"
         ],
         "title": "ExercisePhotosOut"
       },
@@ -3192,7 +3247,9 @@
               "strength",
               "circuit",
               "finisher",
-              "cooldown"
+              "cooldown",
+              "bursts",
+              "stretch"
             ],
             "title": "Kind"
           },
@@ -3264,7 +3321,9 @@
               "upper",
               "lower",
               "full",
-              "core"
+              "core",
+              "quick",
+              "stretch"
             ],
             "title": "Focus"
           },
@@ -3278,6 +3337,44 @@
             },
             "type": "array",
             "title": "Parts"
+          },
+          "exact": {
+            "type": "boolean",
+            "title": "Exact",
+            "description": "Run every step by the clock: their seconds add up to `minutes` exactly",
+            "default": false
+          },
+          "style": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "strength",
+                  "bursts",
+                  "circuit",
+                  "primer",
+                  "cooldown",
+                  "reset"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style",
+            "description": "Short sessions only: which of the three kinds this is"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why",
+            "description": "Short sessions only: why this style, when the planner picked it"
           }
         },
         "type": "object",
@@ -4527,6 +4624,99 @@
         "title": "SettingsUpdate",
         "description": "Every field is optional; only the fields you send change."
       },
+      "ShortPlanRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "quick",
+              "stretch"
+            ],
+            "title": "Kind"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "strength",
+                  "bursts",
+                  "circuit",
+                  "primer",
+                  "cooldown",
+                  "reset"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style",
+            "description": "quick: strength, bursts or circuit, by default the one for their goals. stretch: primer, cooldown or reset, by default the one for the moment (docs/DESIGN.md, \"Short sessions\")"
+          },
+          "bursts_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cardio",
+                  "floor"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bursts On",
+            "description": "bursts: the profile's treadmill or bike, or floor moves. They take turns by default"
+          },
+          "profile": {
+            "type": "string",
+            "title": "Profile",
+            "description": "Equipment profile id from GET /profiles",
+            "default": "home"
+          },
+          "skip": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skip",
+            "description": "Exercise ids to leave out today"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date",
+            "description": "Defaults to today on Prometheus"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed",
+            "description": "Defaults to one derived from the date and options"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "ShortPlanRequest",
+        "description": "A ten-minute workout or five minutes of stretching, exact to the second."
+      },
       "SignInOut": {
         "properties": {
           "token": {
@@ -4756,6 +4946,22 @@
             ],
             "title": "Mode",
             "description": "Run steps only: null is the treadmill; bike or bodyweight intervals on travel profiles without one (no speed or distance then)"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "right"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side",
+            "description": "Short sessions give each side its own step; elsewhere a one-sided move is one step"
           }
         },
         "type": "object",

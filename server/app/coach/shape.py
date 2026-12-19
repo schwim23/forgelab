@@ -120,7 +120,7 @@ def catalog_for(lib: Library, focus: str | None = None, minutes: int = 60) -> li
         {"id": e.id, "name": e.name, "slot": e.slot, "pattern": e.pattern,
          "equipment": list(e.equipment), "compound": e.compound}
         for e in sorted(lib.exercises.values(), key=lambda e: e.id)
-        if e.active and e.id not in lib.banned and e.slot not in ("warmup", "stretch")
+        if e.active and e.id not in lib.banned and e.slot not in ("warmup", "stretch", "burst")
         and lib.usable(e) and (slots is None or e.slot in slots)
     ]
 

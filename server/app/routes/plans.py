@@ -12,10 +12,11 @@ from ..models import PlanRow
 from ..planner import PlanError, PlanOptions, build_plan, recommend, swap_options_for
 from ..planner.builder import find_step, move_step
 from ..planner.progression import next_target
+from ..planner.short import ShortOptions, build_short
 from ..planner.types import Library, Plan
 from ..profiles import cardio_mode
-from ..schemas import PlanOut, PlanRequest, RecommendationOut, SwapOut, SwapRequest
-from ..services import get_settings_row, load_history, load_library, load_person
+from ..schemas import PlanOut, PlanRequest, RecommendationOut, ShortPlanRequest, SwapOut, SwapRequest
+from ..services import get_settings_row, load_history, load_library, load_person, stretch_for_now
 
 log = logging.getLogger("forgelab.plans")
 router = APIRouter(tags=["plans"])
@@ -37,18 +38,26 @@ def _plan_out(row: PlanRow) -> PlanOut:
                    plan=Plan.model_validate(row.plan_json))
 
 
+def _library(db: Session, body: PlanRequest | ShortPlanRequest) -> Library:
+    try:
+        return load_library(db, body.profile)
+    except LookupError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+def _check_skip(body: PlanRequest | ShortPlanRequest, lib: Library) -> None:
+    unknown = sorted(set(body.skip) - set(lib.exercises))
+    if unknown:
+        raise HTTPException(422, f"Unknown exercise ids in skip: {', '.join(unknown)}")
+
+
 def build(db: Session, body: PlanRequest, lib: Library | None = None,
           built_by: str = "rules", coach: dict | None = None) -> PlanRow:
     """Build with the planner rules, without storing it. The coach comes through here too, with its
     picks in `lib.prefer`, so every plan obeys the same rules whoever asked for it."""
     on = body.date or today()
-    try:
-        lib = lib or load_library(db, body.profile)
-    except LookupError as exc:
-        raise HTTPException(422, str(exc)) from exc
-    unknown = sorted(set(body.skip) - set(lib.exercises))
-    if unknown:
-        raise HTTPException(422, f"Unknown exercise ids in skip: {', '.join(unknown)}")
+    lib = lib or _library(db, body)
+    _check_skip(body, lib)
     intensity, pre_warnings = body.intensity, []
     easy_until = get_settings_row(db).easy_until
     if easy_until and on <= easy_until and intensity == "standard":
@@ -84,6 +93,25 @@ def store(db: Session, row: PlanRow) -> PlanOut:
              summary="Build a full session plan")
 def create_plan(body: PlanRequest, db: Session = Depends(get_db)) -> PlanOut:
     return store(db, build(db, body))
+
+
+@router.post("/plans/short", response_model=PlanOut, status_code=201,
+             summary="Build a ten-minute workout or a five-minute stretch")
+def create_short_plan(body: ShortPlanRequest, db: Session = Depends(get_db)) -> PlanOut:
+    on = body.date or today()
+    lib = _library(db, body)
+    _check_skip(body, lib)
+    opts = ShortOptions(kind=body.kind, style=body.style, bursts_on=body.bursts_on, skip=frozenset(body.skip),
+                        cardio=cardio_mode(lib.kit),
+                        context=stretch_for_now(db) if body.kind == "stretch" else "reset")
+    try:
+        result = build_short(opts, lib, load_history(db, on, body.profile, lib), load_person(db), on, body.seed)
+    except PlanError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    options = body.model_dump(mode="json", exclude={"date", "seed"})
+    options |= {"style": result.plan.style, "intensity": "standard", "warnings": result.warnings}
+    return store(db, PlanRow(plan_date=on, focus=body.kind, minutes=result.plan.minutes, options=options,
+                             plan_json=result.plan.model_dump(mode="json"), seed=result.seed, built_by="rules"))
 
 
 @router.get("/plans/{plan_id}", response_model=PlanOut, summary="A plan built earlier")

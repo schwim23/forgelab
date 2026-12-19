@@ -9,7 +9,7 @@
 #   id                 stable key; never rename one that has logs
 #   slot               the planner's movement slot (which muscles it trains):
 #                      horizontal_push | vertical_pull | row | vertical_push | accessory |
-#                      squat | hinge | single_leg | glute | core | carry | warmup | stretch
+#                      squat | hinge | single_leg | glute | core | carry | warmup | stretch | burst
 #   pattern            the movement pattern inside the slot (horizontal press, fly, curl,
 #                      anti-rotation ...). The planner avoids two moves with the same
 #                      pattern in one session, so the same muscles get different moves.
@@ -30,7 +30,8 @@
 #                      circuit moves but never a strength-block main lift
 #   cues               two or three short lines the coach can say out loud
 #   tags               warmup and stretch: which focus days they suit; `travel` marks
-#                      moves used only away from home (bands, room-only bodyweight)
+#                      moves used only away from home (bands, room-only bodyweight); the rest
+#                      place a move in the short sessions (see the end of the file)
 #   active             false hides the move everywhere
 
 exercises:
@@ -856,8 +857,11 @@ exercises:
     equipment: []
     rep_range: [10, 10]
     load_increment_lb: 0
-    tags: [upper]
-    cues: [Ten each way, Start small, Finish big]
+    tags: [upper, primer/shoulders]
+    cues:
+      - Stand tall with your arms out to the sides
+      - Feel the shoulders loosen as the circles grow
+      - Breathe steadily and change direction halfway
   - id: warmup_push_up
     name: Push-up
     slot: warmup
@@ -866,8 +870,11 @@ exercises:
     equipment: []
     rep_range: [10, 10]
     load_increment_lb: 0
-    tags: [upper, full]
-    cues: [Easy pace, Full range, Just getting warm]
+    tags: [upper, full, primer/shoulders]
+    cues:
+      - Hands under the shoulders, or on the knees to make it easier
+      - Feel the chest and shoulders warm up, nowhere near tired
+      - Breathe in going down and out coming up
   - id: bodyweight_squat
     name: Bodyweight squat
     slot: warmup
@@ -876,8 +883,11 @@ exercises:
     equipment: []
     rep_range: [10, 10]
     load_increment_lb: 0
-    tags: [lower, full, core]
-    cues: [Arms forward, Sit deep, Stand all the way up]
+    tags: [lower, full, core, primer/legs, reset/active]
+    cues:
+      - Feet shoulder-width, arms reaching forward
+      - Feel the thighs and hips warm as you sit deeper
+      - Breathe in on the way down and out as you stand
   - id: leg_swing
     name: Leg swing
     slot: warmup
@@ -887,8 +897,11 @@ exercises:
     unilateral: true
     rep_range: [10, 10]
     load_increment_lb: 0
-    tags: [lower]
-    cues: [Hold the rack, Front to back, Let it swing freely]
+    tags: [lower, primer/hips]
+    cues:
+      - Stand side-on to a wall or rack and hold it
+      - Feel the hip loosen as the leg swings front to back
+      - Breathe easily and let the swing grow
   - id: warmup_glute_bridge
     name: Glute bridge
     slot: warmup
@@ -897,8 +910,11 @@ exercises:
     equipment: []
     rep_range: [10, 10]
     load_increment_lb: 0
-    tags: [lower, core]
-    cues: [Squeeze at the top, Lower slowly, Wake the glutes up]
+    tags: [lower, core, primer/hips]
+    cues:
+      - Lie on your back, knees bent, feet flat
+      - Feel the glutes squeeze at the top, not the low back
+      - Breathe out as you lift
   - id: hip_hinge_drill
     name: Hip hinge drill
     slot: warmup
@@ -907,8 +923,11 @@ exercises:
     equipment: []
     rep_range: [5, 5]
     load_increment_lb: 0
-    tags: [lower, full]
-    cues: [Hands on the hips, Push the hips back, Flat back]
+    tags: [lower, full, primer/hinge]
+    cues:
+      - Stand with soft knees and hands on your hips
+      - Push the hips back with a flat back until the hamstrings pull
+      - Breathe in going back and out as you stand
   - id: worlds_greatest_stretch
     name: "World's greatest stretch"
     slot: warmup
@@ -918,8 +937,11 @@ exercises:
     unilateral: true
     rep_range: [5, 5]
     load_increment_lb: 0
-    tags: [upper, lower, full, core]
-    cues: [Lunge forward, Elbow to the instep, Rotate and reach up]
+    tags: [upper, lower, full, core, primer/hips]
+    cues:
+      - Step into a long lunge, hands on the floor inside the foot
+      - Feel the back hip open as you turn and reach up
+      - Breathe out with each reach
   - id: cat_cow
     name: Cat-cow
     slot: warmup
@@ -928,8 +950,11 @@ exercises:
     equipment: []
     rep_range: [8, 8]
     load_increment_lb: 0
-    tags: [core, upper]
-    cues: [Round up, Arch down, Move with the breath]
+    tags: [core, upper, primer/upper_back]
+    cues:
+      - Hands under the shoulders, knees under the hips
+      - Feel the whole spine round up, then arch down
+      - Breathe out as you round and in as you arch
   - id: inchworm
     name: Inchworm
     slot: warmup
@@ -938,8 +963,11 @@ exercises:
     equipment: []
     rep_range: [5, 5]
     load_increment_lb: 0
-    tags: [core, full]
-    cues: [Walk the hands out, Plank, Walk the feet in]
+    tags: [core, full, primer/hinge]
+    cues:
+      - Fold down and walk your hands out to a plank
+      - Feel the hamstrings as your feet walk back in
+      - Breathe out as you fold
   - id: light_goblet_squat
     name: Light goblet squat
     slot: warmup
@@ -948,8 +976,11 @@ exercises:
     equipment: [PowerBlock]
     rep_range: [10, 10]
     load_increment_lb: 0
-    tags: [full, lower]
-    cues: [Light dumbbell, Pause at the bottom, Open the hips]
+    tags: [full, lower, primer/legs]
+    cues:
+      - Hold a light dumbbell at your chest
+      - Pause at the bottom and feel the hips open
+      - Breathe in going down and out as you stand
   # ---------------------------------------------------------------- stretch (held, cool-down)
   - id: chest_stretch
     name: Chest stretch on the FT2 upright
@@ -961,8 +992,11 @@ exercises:
     measure: seconds
     rep_range: [30, 30]
     load_increment_lb: 0
-    tags: [upper, full]
-    cues: [Forearm on the upright, Turn away gently, Breathe slowly]
+    tags: [upper, full, cooldown/chest]
+    cues:
+      - Forearm on the upright, elbow at shoulder height
+      - Turn away until the front of the chest pulls gently
+      - Breathe out slowly and let the shoulder drop
   - id: lat_stretch
     name: Lat stretch holding the FT2 frame
     slot: stretch
@@ -973,8 +1007,11 @@ exercises:
     measure: seconds
     rep_range: [30, 30]
     load_increment_lb: 0
-    tags: [upper, full]
-    cues: [Hold the frame, Sit the hips back, Feel it down the side]
+    tags: [upper, full, cooldown/back]
+    cues:
+      - Hold the frame at waist height and walk your feet back
+      - Sit the hips back and feel it down the side
+      - Breathe into that side
   - id: childs_pose
     name: "Child's pose"
     slot: stretch
@@ -984,8 +1021,11 @@ exercises:
     measure: seconds
     rep_range: [30, 30]
     load_increment_lb: 0
-    tags: [upper, core, full]
-    cues: [Knees wide, Reach the arms long, Relax the shoulders]
+    tags: [upper, core, full, cooldown/back]
+    cues:
+      - Kneel with your knees wide and sit back on your heels
+      - Reach long and feel the back and lats lengthen
+      - Breathe into your back and sink with each breath out
   - id: cross_body_shoulder
     name: Cross-body shoulder stretch
     slot: stretch
@@ -996,8 +1036,11 @@ exercises:
     measure: seconds
     rep_range: [30, 30]
     load_increment_lb: 0
-    tags: [upper]
-    cues: [Arm across the chest, Pull gently, Shoulder stays down]
+    tags: [upper, cooldown/shoulders]
+    cues:
+      - Bring one arm across your chest and hold it above the elbow
+      - Feel the back of the shoulder, with the shoulder down
+      - Breathe out slowly as you draw it closer
   - id: hip_flexor_stretch
     name: Hip flexor stretch
     slot: stretch
@@ -1008,8 +1051,11 @@ exercises:
     measure: seconds
     rep_range: [30, 30]
     load_increment_lb: 0
-    tags: [lower, full, core]
-    cues: [Half kneeling, Tuck the hips under, Lean forward a little]
+    tags: [lower, full, core, cooldown/quads]
+    cues:
+      - Half kneel with one knee down and tuck the hips under
+      - Lean forward a little and feel the front of the back hip
+      - Breathe out slowly and stay tall
   - id: hamstring_stretch
     name: Hamstring stretch on the bench
     slot: stretch
@@ -1020,8 +1066,11 @@ exercises:
     measure: seconds
     rep_range: [30, 30]
     load_increment_lb: 0
-    tags: [lower, full]
-    cues: [Heel on the bench, Flat back, Hinge forward]
+    tags: [lower, full, cooldown/hamstrings]
+    cues:
+      - Heel on the bench, leg straight, hips square
+      - Hinge forward with a flat back until the back of the thigh pulls
+      - Breathe out slowly and ease a little further
   - id: figure_four_glute
     name: Figure-4 glute stretch
     slot: stretch
@@ -1032,8 +1081,11 @@ exercises:
     measure: seconds
     rep_range: [30, 30]
     load_increment_lb: 0
-    tags: [lower, full]
-    cues: [Ankle over the knee, Pull the leg in, Relax]
+    tags: [lower, full, cooldown/glutes]
+    cues:
+      - Lie on your back with one ankle over the other knee
+      - Pull the leg in and feel the outside of the hip
+      - Breathe out slowly and relax the shoulders
   - id: quad_stretch
     name: Quad stretch
     slot: stretch
@@ -1044,8 +1096,11 @@ exercises:
     measure: seconds
     rep_range: [30, 30]
     load_increment_lb: 0
-    tags: [lower]
-    cues: [Heel to the glute, Knees together, Hold something for balance]
+    tags: [lower, cooldown/quads, reset/hips]
+    cues:
+      - Hold something for balance and bring one heel to the glute
+      - Knees together, hips forward, and feel the front of the thigh
+      - Breathe slowly and stand tall
   - id: cobra
     name: Cobra
     slot: stretch
@@ -1055,8 +1110,11 @@ exercises:
     measure: seconds
     rep_range: [30, 30]
     load_increment_lb: 0
-    tags: [core]
-    cues: [Hands under the shoulders, Hips stay down, Lift the chest gently]
+    tags: [core, cooldown/core]
+    cues:
+      - Lie face down with your hands under your shoulders
+      - Lift the chest gently and feel the front of the belly
+      - Breathe slowly and keep the hips down
   - id: thread_the_needle
     name: Thread the needle
     slot: stretch
@@ -1067,8 +1125,11 @@ exercises:
     measure: seconds
     rep_range: [30, 30]
     load_increment_lb: 0
-    tags: [upper, core]
-    cues: [On all fours, Slide the arm under, Let the shoulder sink]
+    tags: [upper, core, cooldown/back]
+    cues:
+      - On all fours, slide one arm under your chest
+      - Let the shoulder sink and feel it between the shoulder blades
+      - Breathe out as you settle
   - id: overhead_triceps_stretch
     name: Overhead triceps stretch
     slot: stretch
@@ -1079,8 +1140,11 @@ exercises:
     measure: seconds
     rep_range: [30, 30]
     load_increment_lb: 0
-    tags: [upper]
-    cues: [Hand down the back, Elbow up, Gentle pull]
+    tags: [upper, cooldown/shoulders]
+    cues:
+      - Hand down your back, elbow pointing up
+      - Pull the elbow gently and feel the back of the arm
+      - Breathe slowly and keep the ribs down
 
   # ---- travel: bodyweight (room only) and resistance bands, tagged `travel` so home plans
   # keep to the home gym. Station floor, so they never count toward the circuit's two-station
@@ -1154,7 +1218,7 @@ exercises:
     equipment: []
     rep_range: [8, 12]
     load_increment_lb: 0
-    tags: [travel]
+    tags: [travel, burst]
     cues: [Quarter squat, Jump tall, Land soft and quiet]
   - id: single_leg_rdl_bodyweight
     name: Single-leg RDL (bodyweight)
@@ -1325,3 +1389,630 @@ exercises:
     load_increment_lb: 0
     tags: [travel]
     cues: [Band under the feet, around the neck, Hips back, Snap tall]
+
+  # ---- short sessions only (Quick 10 and Stretch 5). Their tags say where they're used: <style>/<region> for a
+  # stretch, `finish` for the stretch that ends Quick 10, `burst` for the 20-second efforts. None has a focus tag,
+  # so the 20 to 60 minute sessions never pick them. Every primer, cooldown and reset move has three cues, in this
+  # order: how to set up, where to feel it, how to breathe.
+  - id: march_in_place
+    name: March in place
+    slot: warmup
+    pattern: warm-up
+    station: floor
+    equipment: []
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [primer/feet, reset/active]
+    cues:
+      - Stand tall with your arms loose
+      - Feel the hips warm as each knee comes up to hip height
+      - Breathe in an easy rhythm with the steps
+  - id: knee_circles
+    name: Knee circles
+    slot: warmup
+    pattern: warm-up
+    station: floor
+    equipment: []
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [primer/feet]
+    cues:
+      - Feet together, hands on slightly bent knees
+      - Feel the knees and ankles loosen with small circles
+      - Breathe easily and change direction halfway
+  - id: ankle_circles
+    name: Ankle circles
+    slot: warmup
+    pattern: warm-up
+    station: floor
+    equipment: []
+    unilateral: true
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [primer/feet]
+    cues:
+      - Stand on one leg, the other toe lightly on the floor
+      - Feel the ankle loosen through the full circle
+      - Breathe easily and keep the circles slow
+  - id: elbow_circles
+    name: Elbow circles
+    slot: warmup
+    pattern: warm-up
+    station: floor
+    equipment: []
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [primer/shoulders]
+    cues:
+      - Fingertips on your shoulders, elbows out
+      - Feel the shoulder blades glide as the elbows circle
+      - Breathe steadily and change direction halfway
+  - id: arm_swings
+    name: Arm swings
+    slot: warmup
+    pattern: warm-up
+    station: floor
+    equipment: []
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [primer/upper_back, reset/active]
+    cues:
+      - Stand tall with both arms out in front
+      - Feel the chest open as the arms swing wide
+      - Breathe in as they open and out as they cross
+  - id: overhead_arm_swings
+    name: Overhead arm swings
+    slot: warmup
+    pattern: warm-up
+    station: floor
+    equipment: []
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [primer/upper_back]
+    cues:
+      - Stand tall with your arms behind you
+      - Swing both arms up and feel the upper back and sides reach
+      - Breathe in as the arms rise
+  - id: crossover_lunge
+    name: Reverse lunge with a turn
+    slot: warmup
+    pattern: warm-up
+    station: floor
+    equipment: []
+    unilateral: true
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [primer/legs]
+    cues:
+      - Step one foot back into a lunge
+      - Turn over the front leg and feel the hips and waist
+      - Breathe out as you turn
+  - id: alternating_lunge
+    name: Alternating lunge
+    slot: warmup
+    pattern: warm-up
+    station: floor
+    equipment: []
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [primer/legs]
+    cues:
+      - Hands on your hips, one knee up
+      - Step into a lunge and feel the front thigh, then change legs
+      - Breathe in as you sink and out as you stand
+  - id: all_fours_leg_raise
+    name: All-fours leg raise
+    slot: warmup
+    pattern: warm-up
+    station: floor
+    equipment: []
+    unilateral: true
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [primer/hinge]
+    cues:
+      - Hands under the shoulders, knees under the hips
+      - Lift one straight leg behind you and feel the glute
+      - Breathe out as it lifts and keep the back still
+  - id: groiner
+    name: Frog step-in
+    slot: warmup
+    pattern: warm-up
+    station: floor
+    equipment: []
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [primer/hips]
+    cues:
+      - Start in a push-up position
+      - Step or hop both feet up by your hands and feel the hips open
+      - Breathe out as the feet come in
+  - id: desk_push_up
+    name: Desk push-up
+    slot: warmup
+    pattern: warm-up
+    station: floor
+    equipment: []
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [reset/active]
+    cues:
+      - Hands on the edge of a solid desk, feet back
+      - Lower your chest to the edge and feel the chest and arms work
+      - Breathe in going down and out as you push
+  - id: elbows_back
+    name: Elbows-back chest stretch
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/chest, reset/chest, finish]
+    cues:
+      - Stand tall with your hands on your lower back
+      - Draw the elbows together and feel the chest open
+      - Breathe in deeply and lift the breastbone
+  - id: clasped_hands_chest
+    name: Clasped-hands chest stretch
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/chest, reset/chest, finish]
+    cues:
+      - Clasp your hands behind your back, arms straight
+      - Lift the hands a little and feel the chest and upper arms
+      - Breathe slowly and keep the shoulders down
+  - id: wall_chest_stretch
+    name: Wall chest stretch
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/chest, reset/chest]
+    cues:
+      - Forearm on a wall or door frame, elbow at shoulder height
+      - Turn away until the front of the chest pulls gently
+      - Breathe out slowly and let the shoulder drop
+  - id: overhead_reach
+    name: Overhead reach
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/shoulders, finish]
+    cues:
+      - Interlace your fingers and turn the palms up overhead
+      - Reach tall and feel the shoulders and sides
+      - Breathe in as you grow taller and out as you hold
+  - id: wall_lat_stretch
+    name: Wall lat stretch
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/back]
+    cues:
+      - Bent arm high on a wall, feet a step away
+      - Lean toward the arm and feel it down the side of the back
+      - Breathe into that side
+  - id: upper_back_reach
+    name: Upper-back reach
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/back, reset/back, finish]
+    cues:
+      - Clasp your hands and reach them straight ahead
+      - Round the upper back and feel the shoulder blades spread
+      - Breathe into the space between them
+  - id: all_fours_quad_stretch
+    name: All-fours quad stretch
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/quads]
+    cues:
+      - On all fours, reach one hand back for that foot
+      - Draw the heel in and feel the front of the thigh
+      - Breathe slowly and keep the hips level
+  - id: side_lying_quad_stretch
+    name: Side-lying quad stretch
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/quads]
+    cues:
+      - Lie on your side and hold the top foot behind you
+      - Draw the heel in, knees together, and feel the front of the thigh
+      - Breathe slowly and relax the neck
+  - id: lying_hamstring_stretch
+    name: Lying hamstring stretch
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/hamstrings]
+    cues:
+      - Lie on your back and hold one leg behind the thigh
+      - Straighten the knee until the back of the thigh pulls
+      - Breathe out slowly and let the leg come closer
+  - id: standing_hamstring_stretch
+    name: Standing hamstring stretch
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/hamstrings, reset/hips]
+    cues:
+      - One heel a step in front, that leg straight, toes up
+      - Hinge over it and feel the back of the thigh
+      - Breathe out slowly and keep the back long
+  - id: seated_hamstring_stretch
+    name: Seated hamstring stretch
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/hamstrings]
+    cues:
+      - Sit with one leg straight and the other foot at its thigh
+      - Lean forward from the hips and feel the back of the thigh
+      - Breathe out slowly and reach a little further
+  - id: toe_touch_hold
+    name: Toe-touch hold
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [finish]
+    cues:
+      - Feet together, knees soft
+      - Fold from the hips, let the arms hang, and feel the back of the legs
+      - Breathe out slowly and let the head go heavy
+  - id: knee_to_chest
+    name: Knee to chest
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/glutes]
+    cues:
+      - Lie on your back with one leg long
+      - Hug the other knee in and feel the glute and low back
+      - Breathe out as you draw it closer
+  - id: knee_across_body
+    name: Knee across the body
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/glutes]
+    cues:
+      - Lie on your back and bring one knee across
+      - Both shoulders stay down; feel the outside of the hip
+      - Breathe out and let the knee sink
+  - id: wall_calf_stretch
+    name: Wall calf stretch
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/calves]
+    cues:
+      - Hands on a wall, one foot back, that heel down
+      - Lean in with the back leg straight and feel the upper calf
+      - Breathe slowly and press the heel down
+  - id: soleus_stretch
+    name: Bent-knee calf stretch
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/calves]
+    cues:
+      - One foot a step behind the other, both heels down
+      - Bend both knees and feel it low in the back calf
+      - Breathe slowly and stay upright
+  - id: seated_calf_stretch
+    name: Seated calf stretch
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/calves]
+    cues:
+      - Sit with one leg straight and the other knee bent
+      - Reach for the toes, draw them toward you, and feel the calf
+      - Breathe out slowly and keep the knee straight
+  - id: knees_to_chest
+    name: Knees to chest
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/core]
+    cues:
+      - Lie on your back and hug both knees
+      - Feel the low back lengthen into the floor
+      - Breathe into your belly and let the back widen
+  - id: seated_twist
+    name: Seated twist
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/core]
+    cues:
+      - Sit with one leg long and cross the other foot over it
+      - Turn toward the bent knee and feel the waist and back
+      - Breathe in to sit tall and out to turn
+  - id: standing_side_bend
+    name: Standing side bend
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [cooldown/core, reset/back]
+    cues:
+      - Stand tall with one hand behind your head
+      - Lean to the other side and feel it along the ribs
+      - Breathe into the open side
+  - id: side_neck_stretch
+    name: Side neck stretch
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [reset/neck]
+    cues:
+      - Sit or stand tall and tip one ear to that shoulder
+      - Rest a hand on your head and feel the other side of the neck
+      - Breathe out and let the far shoulder drop
+  - id: shoulder_rolls
+    name: Shoulder rolls
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [reset/neck]
+    cues:
+      - Sit or stand tall with your arms loose
+      - Roll the shoulders up, back and down and feel the neck let go
+      - Breathe in as they rise and out as they drop
+  - id: shoulder_shrugs
+    name: Shoulder shrugs
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [reset/neck]
+    cues:
+      - Sit or stand tall with your arms loose
+      - Lift the shoulders to your ears, hold, and feel them drop
+      - Breathe in as you lift and sigh out as you let go
+  - id: chair_side_reach
+    name: Chair side reach
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [reset/back]
+    cues:
+      - Sit tall and hold the seat with one hand
+      - Reach the other arm up and over and feel that side open
+      - Breathe into the long side
+  - id: chair_forward_fold
+    name: Chair forward fold
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [reset/back]
+    cues:
+      - Sit on the edge of a chair that won’t roll and hold its back
+      - Lean forward with straight arms and feel the upper back and shoulders
+      - Breathe out slowly as you lean
+  - id: chair_twist
+    name: Chair twist
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [reset/back]
+    cues:
+      - Sit tall with your fingers behind your head
+      - Turn and bring the elbow toward the opposite knee; feel the mid back
+      - Breathe out as you turn
+  - id: standing_hip_flexor
+    name: Standing hip flexor stretch
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [reset/hips]
+    cues:
+      - One foot a long step back, that heel up
+      - Tuck the hips, bend the front knee, and feel the front of the back hip
+      - Breathe slowly and stay tall
+  - id: chair_leg_extension
+    name: Chair leg stretch
+    slot: stretch
+    pattern: stretch
+    station: floor
+    equipment: []
+    unilateral: true
+    measure: seconds
+    rep_range: [30, 30]
+    load_increment_lb: 0
+    tags: [reset/hips]
+    cues:
+      - Sit tall and hold the sides of the seat
+      - Straighten one leg, pull the toes back, and feel the thigh and calf
+      - Breathe out as the leg lifts
+  - id: burpee
+    name: Burpee
+    slot: burst
+    pattern: burst
+    station: floor
+    equipment: []
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [burst]
+    cues:
+      - Hands down, jump the feet back
+      - Chest up as the feet come in
+      - Jump and reach
+  - id: skater_jump
+    name: Skater jump
+    slot: burst
+    pattern: burst
+    station: floor
+    equipment: []
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [burst]
+    cues:
+      - Push off sideways
+      - Land softly on one leg
+      - Stay low and swing the arms
+  - id: mountain_climber
+    name: Mountain climber
+    slot: burst
+    pattern: burst
+    station: floor
+    equipment: []
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [burst]
+    cues:
+      - Hands under the shoulders
+      - Drive the knees fast
+      - Hips stay level
+  - id: star_jump
+    name: Star jump
+    slot: burst
+    pattern: burst
+    station: floor
+    equipment: []
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [burst]
+    cues:
+      - Start in a low squat
+      - Explode up, arms and legs wide
+      - Land softly with the feet together
+  - id: powerblock_thruster
+    name: PowerBlock thruster
+    slot: burst
+    pattern: burst
+    station: PowerBlock
+    equipment: [PowerBlock]
+    rep_range: [10, 10]
+    load_increment_lb: 0
+    tags: [burst]
+    cues:
+      - Light dumbbells at the shoulders
+      - Squat, then drive up
+      - Press overhead as you stand
