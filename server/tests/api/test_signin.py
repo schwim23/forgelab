@@ -156,3 +156,170 @@ def test_providers_say_whats_on(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "apple_bundle_id", "")
     assert client.get("/auth/providers").json()["apple"] is False
     assert client.post("/auth/apple", json={"identity_token": "x", "nonce": "x"}).status_code == 404
+
+
+# --------------------------------------------------------------------------- phone
+
+
+ANA = "(908) 555-0123"
+
+
+@pytest.fixture
+def texts():
+    from app.signin.sms import fake
+
+    fake.sent.clear()
+    return fake.sent
+
+
+def wait(db, seconds):
+    """Makes every code that much older."""
+    db.execute(text("update phone_codes set created_at = created_at - make_interval(secs => :s), "
+                    "expires_at = expires_at - make_interval(secs => :s)"), {"s": seconds})
+    db.commit()
+
+
+def ask(client, phone=ANA, code=None):
+    return client.post("/auth/phone/start", json={"phone": phone, "invite_code": code})
+
+
+def check(client, digits, phone=ANA, **kw):
+    return client.post("/auth/phone/verify", json={"phone": phone, "code": digits, **kw})
+
+
+def other(digits):
+    return f"{(int(digits) + 1) % 10**6:06d}"
+
+
+def test_phone_first_time_then_again(client, code, texts, db):
+    invite = code("Ana")
+    r = ask(client, code=invite)
+    assert r.status_code == 202 and r.json() == {"expires_in": 600}
+    to, message = texts[-1]
+    assert to == "+19085550123"
+    r = check(client, message[:6], invite_code=invite)
+    assert r.status_code == 200, r.text
+    assert r.json()["me"]["identities"] == [{"provider": "phone", "label": "ends in 0123"}]
+    wait(db, 60)
+    ask(client, "+1 908-555-0123")  # the same number, written another way, and no invite now
+    r = check(client, texts[-1][1][:6])
+    assert r.status_code == 200 and r.json()["me"]["id"] == 2
+
+
+def test_a_code_works_once(client, code, texts):
+    invite = code()
+    ask(client, code=invite)
+    digits = texts[-1][1][:6]
+    assert check(client, digits, invite_code=invite).status_code == 200
+    assert check(client, digits).status_code == 401
+
+
+def test_five_wrong_tries_and_the_right_code_is_no_good(client, code, texts):
+    invite = code()
+    ask(client, code=invite)
+    digits = texts[-1][1][:6]
+    for i in range(5):
+        r = check(client, other(digits), invite_code=invite)
+        assert r.status_code == 401
+        assert ("Too many tries" in r.json()["detail"]) == (i == 4)
+    assert check(client, digits, invite_code=invite).status_code == 401
+
+
+def test_four_wrong_tries_leave_one(client, code, texts):
+    invite = code()
+    ask(client, code=invite)
+    digits = texts[-1][1][:6]
+    for _ in range(4):
+        check(client, other(digits))
+    assert check(client, digits, invite_code=invite).status_code == 200
+
+
+def test_guesses_sent_all_at_once_still_count(client, code, texts):
+    from concurrent.futures import ThreadPoolExecutor
+
+    invite = code()
+    ask(client, code=invite)
+    digits = texts[-1][1][:6]
+    with ThreadPoolExecutor(8) as pool:
+        out = list(pool.map(lambda _: check(client, other(digits)).status_code, range(12)))
+    assert set(out) == {401}
+    with_right = check(client, digits, invite_code=invite)
+    assert with_right.status_code == 401 and "Too many tries" in with_right.json()["detail"]
+
+
+def test_a_code_runs_out_after_ten_minutes(client, code, texts, db):
+    invite = code()
+    ask(client, code=invite)
+    wait(db, 601)
+    assert check(client, texts[-1][1][:6], invite_code=invite).status_code == 401
+
+
+def test_a_new_code_replaces_the_old_one(client, code, texts, db):
+    invite = code()
+    ask(client, code=invite)
+    wait(db, 60)
+    ask(client, code=invite)
+    first, second = texts[0][1][:6], texts[1][1][:6]
+    if first != second:
+        assert check(client, first, invite_code=invite).status_code == 401
+    assert check(client, second, invite_code=invite).status_code == 200
+
+
+def test_strangers_get_no_text_and_no_hint(client, code, texts):
+    known = ask(client, code=code())
+    stranger = ask(client, "+44 20 7946 0958")
+    assert (known.status_code, known.json()) == (stranger.status_code, stranger.json())
+    assert [to for to, _ in texts] == ["+19085550123"]
+    assert check(client, "123456", "+442079460958").status_code == 401
+
+
+def test_a_right_code_with_no_invite_can_be_sent_again_with_one(client, code, texts):
+    invite = code()
+    ask(client, code=invite)
+    digits = texts[-1][1][:6]
+    assert check(client, digits).status_code == 403
+    assert check(client, digits, invite_code=invite).status_code == 200
+
+
+def test_codes_are_rationed(client, code, texts, db):
+    invite = code()
+    assert ask(client, code=invite).status_code == 202
+    assert ask(client, code=invite).status_code == 429  # straight away
+    for _ in range(4):
+        wait(db, 31)
+        assert ask(client, code=invite).status_code == 202
+    wait(db, 31)
+    r = ask(client, code=invite)
+    assert r.status_code == 429 and "hour" in r.json()["detail"]
+    assert ask(client, "908 555 0199", invite).status_code == 202  # another number isn't held up
+
+
+def test_the_code_is_stored_hashed(client, code, texts, db):
+    from app.models import PhoneCode
+
+    ask(client, code=code())
+    digits, row = texts[-1][1][:6], db.scalar(select(PhoneCode))
+    assert digits not in row.code_hash and len(row.code_hash) == 64
+    assert row.code_hash != sha256_hex(digits)
+
+
+@pytest.mark.parametrize("phone", ["", "12", "555-0123", "not a phone", "+1", "+" + "9" * 16])
+def test_numbers_that_are_not(client, phone):
+    assert ask(client, phone).status_code == 422
+
+
+def test_phone_can_be_turned_off(client, monkeypatch):
+    from app.config import get_settings
+
+    p = client.get("/auth/providers").json()
+    assert p["phone"] and p["phone_codes_in_log"]
+    monkeypatch.setattr(get_settings(), "sms_sender", "off")
+    p = client.get("/auth/providers").json()
+    assert not p["phone"] and not p["phone_codes_in_log"]
+    assert ask(client).status_code == 404 and check(client, "123456").status_code == 404
+
+
+def test_a_member_adds_their_number(client, auth, texts):
+    assert client.post("/auth/phone/start", headers=auth, json={"phone": ANA}).status_code == 202
+    r = client.post("/auth/phone/verify", headers=auth, json={"phone": ANA, "code": texts[-1][1][:6], "link": True})
+    assert r.status_code == 200 and r.json()["me"]["id"] == 1

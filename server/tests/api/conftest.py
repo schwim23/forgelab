@@ -38,7 +38,7 @@ else:
 
     TABLES = ("set_logs", "run_segments", "hr_summaries", "sessions", "plans", "exercise_prefs",
               "outside_sessions", "device_tokens", "settings", "exercises", "body_weights",
-              "coach_reviews", "equipment_profiles", "invites", "auth_sessions", "auth_identities", "auth_nonces", "users")
+              "coach_reviews", "equipment_profiles", "invites", "auth_sessions", "auth_identities", "auth_nonces", "phone_codes", "users")
 
     @pytest.fixture(autouse=True)
     def clean_db():

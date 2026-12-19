@@ -6,9 +6,13 @@ from sqlalchemy.orm import Session
 from ..auth import SignedIn, maybe_signed_in
 from ..config import get_settings
 from ..db import get_db
-from ..schemas import AppleIn, NonceOut, Providers, SignInBase, SignInOut
+from ..schemas import (
+    AppleIn, NonceOut, PhoneStart, PhoneStarted, PhoneVerify, Providers, SignInBase, SignInOut,
+)
+from ..signin import phone as phones
 from ..signin.door import enter
 from ..signin.oidc import APPLE, make_nonce, spend_nonce
+from ..signin.sms import SmsSender, get_sender
 from .account import me_out
 
 router = APIRouter(prefix="/auth", tags=["sign in"])
@@ -17,7 +21,8 @@ router = APIRouter(prefix="/auth", tags=["sign in"])
 @router.get("/providers", response_model=Providers, summary="Which ways to sign in this server has")
 def providers() -> Providers:
     s = get_settings()
-    return Providers(apple=bool(s.apple_bundle_id))
+    return Providers(apple=bool(s.apple_bundle_id), phone=get_sender() is not None,
+                     phone_codes_in_log=s.sms_sender == "fake")
 
 
 @router.post("/nonce", response_model=NonceOut, status_code=201,
@@ -45,3 +50,26 @@ def apple(body: AppleIn, db: Session = Depends(get_db),
     subject = APPLE.subject(body.identity_token, bundle_id, body.nonce)
     spend_nonce(db, body.nonce)
     return _enter(db, "apple", subject, body, who)
+
+
+def _sender() -> SmsSender:
+    sender = get_sender()
+    if sender is None:
+        raise HTTPException(404, "Signing in by phone is off on this server")
+    return sender
+
+
+@router.post("/phone/start", response_model=PhoneStarted, status_code=202,
+             summary="Text a 6-digit code to a phone")
+def phone_start(body: PhoneStart, sender: SmsSender = Depends(_sender),
+                db: Session = Depends(get_db), who: SignedIn | None = Depends(maybe_signed_in)) -> PhoneStarted:
+    """Always the same answer. A text goes out only to a member's number, with a good invite code, or
+    to someone signed in who is adding their number."""
+    phones.start(db, sender, body.phone, body.invite_code, signed_in=who is not None)
+    return PhoneStarted(expires_in=phones.CODE_MINUTES * 60)
+
+
+@router.post("/phone/verify", response_model=SignInOut, summary="Sign in with the code from the text")
+def phone_verify(body: PhoneVerify, _: SmsSender = Depends(_sender), db: Session = Depends(get_db),
+                 who: SignedIn | None = Depends(maybe_signed_in)) -> SignInOut:
+    return _enter(db, "phone", phones.verify(db, body.phone, body.code), body, who)

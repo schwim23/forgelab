@@ -45,6 +45,8 @@ class Providers(BaseModel):
     """The ways to sign in that this server has on."""
 
     apple: bool
+    phone: bool
+    phone_codes_in_log: bool = Field(description="No text service is set up: the code is in the server's log")
 
 
 class NonceOut(BaseModel):
@@ -64,6 +66,22 @@ class SignInBase(BaseModel):
 class AppleIn(SignInBase):
     identity_token: str = Field(max_length=8192)
     nonce: str = Field(max_length=128)
+
+
+class PhoneStart(BaseModel):
+    phone: str = Field(max_length=32, description="US, or with + and the country code")
+    invite_code: str | None = Field(None, max_length=40, description="For a number that's new here")
+
+
+class PhoneStarted(BaseModel):
+    """The same answer for every number, known or not."""
+
+    expires_in: int = Field(description="Seconds the code lasts, if one was sent")
+
+
+class PhoneVerify(SignInBase):
+    phone: str = Field(max_length=32)
+    code: str = Field(pattern=r"^\d{6}$")
 
 
 class SignInOut(BaseModel):

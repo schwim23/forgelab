@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from datetime import date, datetime
 from functools import lru_cache
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import AliasChoices, Field
@@ -30,6 +31,9 @@ class Settings(BaseSettings):
 
     # Signing in. Apple's token has to be for this app; "" turns Sign in with Apple off.
     apple_bundle_id: str = "com.schwim23.forgelab.app"
+
+    # Who texts the phone codes: "fake" writes them to the server's log, "off" turns phone sign-in off.
+    sms_sender: Literal["fake", "off"] = "fake"
 
     @property
     def coach_model_id(self) -> str:
