@@ -54,6 +54,7 @@ ROUTES = {
     ("POST", "/profiles/describe"): NO_DATA,
     ("GET", "/me"): ACCOUNT,
     ("PATCH", "/me"): ACCOUNT,
+    ("DELETE", "/me/identities/{identity_id}"): ACCOUNT,
     ("GET", "/me/sessions"): ACCOUNT,
     ("DELETE", "/me/sessions/{session_id}"): ACCOUNT,
     ("POST", "/auth/sign-out"): ACCOUNT,
@@ -121,7 +122,7 @@ def test_every_signed_in_route_needs_a_token(client):
         url = path.replace("{session_id}", "1" if path.startswith("/me") else str(uuid.uuid4()))
         for part in ("plan_id",):
             url = url.replace("{%s}" % part, str(uuid.uuid4()))
-        for part in ("review_id", "index", "invite_id", "user_id", "profile_id"):
+        for part in ("review_id", "index", "invite_id", "user_id", "profile_id", "identity_id"):
             url = url.replace("{%s}" % part, "1")
         assert client.request(method, url).status_code == 401, (method, path)
 
@@ -328,6 +329,28 @@ def test_every_kind_of_query_is_limited_to_the_user(client, member, owner_data):
         with pytest.raises(NoUser):
             db.flush()
     assert rows_of(1) == owner_data["rows"]
+
+
+def test_bare_tables_and_giving_rows_away_are_refused(client, owner_data):
+    with new_session(1) as db:
+        for q in (select(SetLog.__table__), update(OutsideSession.__table__).values(notes="x")):
+            with pytest.raises(NoUser):
+                db.execute(q)
+        db.scalars(select(OutsideSession)).first().user_id = 2
+        with pytest.raises(NoUser):
+            db.flush()
+
+
+def test_the_same_start_sent_twice_at_once_is_one_session(client, auth):
+    """The app drops a start that gets a 404, so its own repeat must not look like someone else's."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    plan = client.post("/plans", headers=auth, json={"focus": "upper", "minutes": 30}).json()["id"]
+    for _ in range(5):
+        body = {"plan_id": plan, "id": str(uuid.uuid4())}
+        with ThreadPoolExecutor(4) as pool:
+            out = list(pool.map(lambda _: client.post("/sessions", headers=auth, json=body), range(4)))
+        assert {r.status_code for r in out} == {201} and {r.json()["id"] for r in out} == {body["id"]}
 
 
 def test_new_members_start_with_gentler_speeds(client, auth, member):

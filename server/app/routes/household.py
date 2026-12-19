@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 
 from ..auth import now, require_owner
 from ..db import get_db
-from ..models import AuthIdentity, AuthSession, Invite, User
+from ..models import AuthIdentity, Invite, User
 from ..schemas import HouseholdOut, InviteCreate, InviteMade, InviteOut, Member
-from ..signin.door import make_invite
+from ..signin.door import lock_user, make_invite, sign_out_everywhere
 
 router = APIRouter(prefix="/household", tags=["household"])
 
@@ -40,11 +40,11 @@ def invite(body: InviteCreate, owner: User = Depends(require_owner), db: Session
 
 @router.delete("/invites/{invite_id}", status_code=204, summary="Cancel an unused invite (owner only)")
 def cancel_invite(invite_id: int, _: User = Depends(require_owner), db: Session = Depends(get_db)) -> Response:
-    row = db.get(Invite, invite_id)
-    if not row or row.used_at:
-        raise HTTPException(404, "No such invite")
-    row.revoked_at = row.revoked_at or now()
+    done = db.execute(update(Invite).where(Invite.id == invite_id, Invite.used_at.is_(None))
+                      .values(revoked_at=now()).returning(Invite.id)).first()
     db.commit()
+    if not done:
+        raise HTTPException(404, "No such invite, or someone has used it")
     return Response(status_code=204)
 
 
@@ -53,11 +53,10 @@ def cancel_invite(invite_id: int, _: User = Depends(require_owner), db: Session 
 def remove_member(user_id: int, owner: User = Depends(require_owner), db: Session = Depends(get_db)) -> Response:
     if user_id == owner.id:
         raise HTTPException(409, "The owner can't be removed")
-    user = db.get(User, user_id)
+    user = lock_user(db, user_id)
     if not user or user.disabled_at:
         raise HTTPException(404, "No such member")
     user.disabled_at = now()
-    db.execute(update(AuthSession).where(AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None))
-               .values(revoked_at=now()))
+    sign_out_everywhere(db, user.id)
     db.commit()
     return Response(status_code=204)

@@ -374,6 +374,47 @@
         ]
       }
     },
+    "/me/identities/{identity_id}": {
+      "delete": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Remove a way you sign in, and sign your other phones out",
+        "description": "If someone else got it added, their phone goes too. Your only way back in can't be removed.",
+        "operationId": "remove_identity_me_identities__identity_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "identity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Identity Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me/sessions": {
       "get": {
         "tags": [
@@ -2797,6 +2838,15 @@
       },
       "IdentityOut": {
         "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
           "provider": {
             "type": "string",
             "enum": [
@@ -2822,6 +2872,8 @@
         },
         "type": "object",
         "required": [
+          "id",
+          "created_at",
           "provider",
           "label"
         ],
@@ -3385,6 +3437,11 @@
       },
       "PhoneStarted": {
         "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "Send it back with the code"
+          },
           "expires_in": {
             "type": "integer",
             "title": "Expires In",
@@ -3393,6 +3450,7 @@
         },
         "type": "object",
         "required": [
+          "request_id",
           "expires_in"
         ],
         "title": "PhoneStarted",
@@ -3444,15 +3502,21 @@
             "maxLength": 32,
             "title": "Phone"
           },
+          "request_id": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Request Id"
+          },
           "code": {
             "type": "string",
-            "pattern": "^\\d{6}$",
+            "pattern": "^[0-9]{6}$",
             "title": "Code"
           }
         },
         "type": "object",
         "required": [
           "phone",
+          "request_id",
           "code"
         ],
         "title": "PhoneVerify"

@@ -88,6 +88,7 @@ class PhoneCode(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     phone: Mapped[str] = mapped_column(String(16), index=True)
+    request_hash: Mapped[str] = mapped_column(String(64), unique=True)  # who asked for it
     salt: Mapped[str] = mapped_column(String(32))
     code_hash: Mapped[str] = mapped_column(String(64))
     tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

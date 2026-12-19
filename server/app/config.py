@@ -6,7 +6,7 @@ from functools import lru_cache
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from . import __version__
@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     auth_dev_login: bool = False
     # Who texts the phone codes: "fake" writes them to the server's log, "off" turns phone sign-in off.
     sms_sender: Literal["fake", "off"] = "fake"
+
+    @field_validator("sms_sender", "auth_dev_login", mode="before")
+    @classmethod
+    def _empty_is_default(cls, v: object, info: ValidationInfo) -> object:
+        return cls.model_fields[info.field_name].default if v == "" else v
 
     @property
     def coach_model_id(self) -> str:

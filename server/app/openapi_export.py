@@ -16,7 +16,8 @@ API_NOTES = """
   `python -m app.tokens create <name>` on Prometheus signs in as the owner. Both are stored hashed.
 - **Signing in.** `GET /auth/providers` says what's on. Apple and Google: get a nonce from
   `POST /auth/nonce`, give Apple its SHA-256 (hex) or Google the value itself, and send the provider's
-  token back with the nonce. Phone: `POST /auth/phone/start`, then `/auth/phone/verify`. Someone new
+  token back with the nonce. Phone: `POST /auth/phone/start`, then
+  `/auth/phone/verify` with the code and the `request_id` that start answered. Someone new
   gets `403` without a good `invite_code`; the same token or code can be sent again with one. `link:
   true` with a bearer token adds that way of signing in to the account you're in.
 - **Whose data.** Everything is the signed-in person's own, except equipment profiles and the

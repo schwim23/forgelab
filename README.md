@@ -44,7 +44,44 @@ docker compose exec api python -m app.tokens revoke iphone
 ```
 
 Tokens are random, sent as `Authorization: Bearer <token>`, and stored only as a SHA-256
-hash. Every endpoint except `GET /health` needs one; an unknown token gets a 401.
+hash. A token made here signs in as the owner; everyone else signs in from the app (below).
+Every endpoint except `GET /health` and signing in needs a token; an unknown one gets a 401.
+
+### The household
+
+Each person has their own workouts, weights, settings, reviews and coaching. Equipment profiles
+and the exercise catalog are shared. The owner (Mike, made by migration 0005, which gave him every
+row that was there) invites the others:
+
+1. In the app, Settings > Household > make an invite. The code is shown once, works once, and lasts
+   7 days.
+2. They install the app, and Tailscale signed in to a tailnet that reaches Prometheus (Tailscale's
+   admin console can invite a user, or share just this machine).
+3. They sign in with Apple or a phone number and type the code. Next time they need no code.
+
+Removing someone in Settings > Household signs them out everywhere and keeps their data; a new
+invite brings them back to it.
+
+| Way in | On when | How it's checked |
+| --- | --- | --- |
+| Apple | `APPLE_BUNDLE_ID` is set (default) | Apple's signature, this app's bundle id, a single-use nonce |
+| Phone | `SMS_SENDER=fake` (default) | 6-digit code: 10 minutes, 5 tries; for a number, 5 codes an hour and 15 wrong tries a day |
+| Google | `GOOGLE_CLIENT_ID` is set | Google's signature, this client id, a single-use nonce |
+| Test login | `AUTH_DEV_LOGIN=true` | Nothing. Only for tests on your own computer |
+
+There's no text service (they cost money), so `fake` writes the code to the api's log instead of
+sending it: the owner runs `make logs` and reads it out. `SMS_SENDER=off` turns phone sign-in off.
+
+The owner's own phone keeps working on its device token after the update. To sign in with Apple
+instead, add it in Settings while signed in: it joins the same account, with all its history.
+
+If a phone or token is lost: Settings lists your phones and the ways you sign in. Removing a way to sign
+in also signs your other phones out. `python -m app.tokens revoke <name>` stops a device token.
+
+**Keeping data apart.** `app/db.py` limits every ORM query on a personal table to the signed-in
+person, and raises an error if code touches one without saying whose. A new personal table only
+has to be `UserOwned`. `tests/api/test_isolation.py` lists every route and how it's checked, and
+fails if one is missing. It can't see inside raw SQL, so don't use `text()` on those tables.
 
 ### Reach it from the iPhone
 
@@ -77,6 +114,9 @@ make test        # everything: planner tests plus API tests on a throwaway forge
 make test-unit   # planner only, no database
 ```
 
+`tests/api/test_migration.py` runs migration 0005 on a database like the one from before users and
+checks that every table has the rows it had.
+
 The planner suite includes a property test: 500 plans over a fake 8-week history, each
 checked against every rule (time budget, 7-day and 2-week variety, station limit, cut order,
 48 hours between leg-heavy days, no intervals before Alpha Fit, sprints weekly, speeds inside
@@ -100,6 +140,21 @@ immediately. To restore a dump into the running database:
 ```sh
 docker compose exec -T db pg_restore -U forgelab -d forgelab --clean --if-exists < backups/forgelab_YYYY-MM-DD_HHMM.dump
 ```
+
+That works for a dump taken at the same version. A dump from before an update leaves the newer tables
+behind, and the next start fails on them, so empty the database first (this deletes what's in it now):
+
+```sh
+make backup-now && docker compose stop api
+docker compose exec -T db psql -U forgelab forgelab -c "drop schema public cascade; create schema public"
+docker compose exec -T db pg_restore -U forgelab -d forgelab < backups/forgelab_YYYY-MM-DD_HHMM.dump
+make up                            # migrates it forward again; to stay on the old version, check that out first
+```
+
+**Updating to the household version (migrations 0005 to 0007):** run `make backup-now` first, and not
+around 03:15, when the nightly dump holds the tables. To go back while there's still one user, run
+`docker compose run --rm api alembic downgrade 0004` with the new version, then check the old one out.
+Once someone has joined, `downgrade` refuses (it would mix their data): restore the dump as above.
 
 Safer: restore into a scratch database first and compare row counts before touching
 the live one (`createdb -U forgelab forgelab_restore_test`, restore with
@@ -175,6 +230,7 @@ for the bucket and the same two encryption passwords, and run the same `copy`.
 | `TZ` | America/New_York | "Today" for plans and recommendations |
 | `BACKUP_AT`, `BACKUP_KEEP_DAYS` | 03:15, 14 | Nightly dump time and retention |
 | `OFFSITE_AT`, `OFFSITE_KEEP_DAYS` | 03:45, 60 | Daily encrypted copy to S3 and how long it is kept there |
+| `APPLE_BUNDLE_ID`, `GOOGLE_CLIENT_ID`, `SMS_SENDER`, `AUTH_DEV_LOGIN` | the app's id, none, fake, false | Ways to sign in; see "The household" |
 | `RECAP_ENABLED`, `RECAP_MODEL`, `ANTHROPIC_API_KEY` | off | Optional Claude API recap, built in M6; `POST /sessions/{id}/recap` is a 501 stub until then |
 
 Only `.env.example` is committed; `.env`, `backups/`, `rclone/` and `restore/` are ignored by git.

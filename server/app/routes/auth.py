@@ -1,6 +1,6 @@
 """Signing in. These routes work without a token; each answers with one, shown only then."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from ..auth import SignedIn, maybe_signed_in
@@ -75,18 +75,20 @@ def _sender() -> SmsSender:
 
 @router.post("/phone/start", response_model=PhoneStarted, status_code=202,
              summary="Text a 6-digit code to a phone")
-def phone_start(body: PhoneStart, sender: SmsSender = Depends(_sender),
+def phone_start(body: PhoneStart, tasks: BackgroundTasks, sender: SmsSender = Depends(_sender),
                 db: Session = Depends(get_db), who: SignedIn | None = Depends(maybe_signed_in)) -> PhoneStarted:
     """Always the same answer. A text goes out only to a member's number, with a good invite code, or
     to someone signed in who is adding their number."""
-    phones.start(db, sender, body.phone, body.invite_code, signed_in=who is not None)
-    return PhoneStarted(expires_in=phones.CODE_MINUTES * 60)
+    phone, request_id, text = phones.start(db, body.phone, body.invite_code, signed_in=who is not None)
+    if text:  # after the answer, so how long it takes says nothing
+        tasks.add_task(sender.send, phone, text)
+    return PhoneStarted(request_id=request_id, expires_in=phones.CODE_MINUTES * 60)
 
 
 @router.post("/phone/verify", response_model=SignInOut, summary="Sign in with the code from the text")
 def phone_verify(body: PhoneVerify, _: SmsSender = Depends(_sender), db: Session = Depends(get_db),
                  who: SignedIn | None = Depends(maybe_signed_in)) -> SignInOut:
-    return _enter(db, "phone", phones.verify(db, body.phone, body.code), body, who)
+    return _enter(db, "phone", phones.verify(db, body.phone, body.request_id, body.code), body, who)
 
 
 @router.post("/dev", response_model=SignInOut, summary="Test login, only with AUTH_DEV_LOGIN=true")

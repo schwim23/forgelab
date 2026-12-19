@@ -42,25 +42,32 @@ def _session(db: Session, session_id: uuid.UUID, lock: bool = False) -> SessionR
     return row
 
 
+def _same_session(db: Session, body: SessionCreate) -> SessionOut | None:
+    """The session this start already made, when the phone sends it again."""
+    row = db.get(SessionRow, body.id)
+    if row is None:
+        return None
+    if row.plan_id != body.plan_id:
+        raise HTTPException(409, "That session id belongs to another plan")
+    return SessionOut(id=row.id, plan_id=row.plan_id, started_at=row.started_at, status=row.status)
+
+
 @router.post("/sessions", response_model=SessionOut, status_code=201,
              summary="Start a session from a plan; returns the session id")
 def start_session(body: SessionCreate, db: Session = Depends(get_db)) -> SessionOut:
     if not db.get(PlanRow, body.plan_id):
         raise HTTPException(404, "No such plan")
-    if body.id:
-        existing = db.get(SessionRow, body.id)
-        if existing:
-            if existing.plan_id != body.plan_id:
-                raise HTTPException(409, "That session id belongs to another plan")
-            return SessionOut(id=existing.id, plan_id=existing.plan_id,
-                              started_at=existing.started_at, status=existing.status)
+    if body.id and (existing := _same_session(db, body)):
+        return existing
     row = SessionRow(id=body.id or uuid.uuid4(), plan_id=body.plan_id,
                      started_at=body.started_at or _now(), status="active", sore=[], notes=[])
     db.add(row)
     try:
         db.commit()
-    except IntegrityError as exc:  # the id is someone else's session
+    except IntegrityError as exc:  # sent twice at once, or the id is someone else's session
         db.rollback()
+        if existing := _same_session(db, body):
+            return existing
         raise HTTPException(404, "No such session") from exc
     return SessionOut(id=row.id, plan_id=row.plan_id, started_at=row.started_at, status=row.status)
 

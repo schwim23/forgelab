@@ -17,6 +17,7 @@ def upgrade() -> None:
         'phone_codes',
         sa.Column('id', sa.Integer(), primary_key=True),
         sa.Column('phone', sa.String(16), nullable=False),
+        sa.Column('request_hash', sa.String(64), nullable=False, unique=True),
         sa.Column('salt', sa.String(32), nullable=False),
         sa.Column('code_hash', sa.String(64), nullable=False),
         sa.Column('tries', sa.Integer(), server_default='0', nullable=False),

@@ -7,6 +7,9 @@ Every table that holds someone's own data is a `UserOwned` model. A session work
   can't forget to, and someone else's id simply isn't found (a 404);
 - new rows are stamped with that user;
 - touching those tables with no user set is an error, never everyone's rows.
+
+It can't see inside raw SQL: text(), and insert(Model).values(...), which has to name the user. Don't
+use text() on these tables in the app.
 """
 
 from __future__ import annotations
@@ -59,12 +62,20 @@ def _only_their_rows(state: ORMExecuteState) -> None:
     if not (state.is_select or state.is_update or state.is_delete):
         return
     uid = state.session.info.get("user_id")
+    owned, through_models = set(), set()
+    for el in visitors.iterate(state.statement):
+        if el.__visit_name__ == "table":
+            owned.add(el.name)
+        if mapper := el._annotations.get("parentmapper"):
+            through_models.add(mapper.local_table.name)
+    owned &= _owned_tables()
     if uid is None:
-        touched = {getattr(el, "name", None) for el in visitors.iterate(state.statement)
-                   if el.__visit_name__ == "table"}
-        if owned := touched & _owned_tables():
+        if owned:
             raise NoUser(f"no user set on this session for {', '.join(sorted(owned))}")
         return
+    # The filter below works on models, not on bare tables.
+    if bare := owned - through_models:
+        raise NoUser(f"use the model, not the table, for {', '.join(sorted(bare))}")
     state.statement = state.statement.options(
         with_loader_criteria(UserOwned, lambda cls: cls.user_id == uid, include_aliases=True))
 
@@ -78,6 +89,9 @@ def _stamp_new_rows(session: Session, _context, _instances) -> None:
                 row.user_id = uid
             elif row.user_id != uid:
                 raise NoUser(f"a row for user {row.user_id} in user {uid}'s session")
+    for row in session.dirty:
+        if isinstance(row, UserOwned) and row.user_id != session.info.get("user_id"):
+            raise NoUser(f"a row given to user {row.user_id}")
 
 
 @lru_cache

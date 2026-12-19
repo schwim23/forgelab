@@ -30,8 +30,9 @@ def test_an_invite_lets_one_person_in_once(client, auth, invite):
     made = invite("Ana")
     assert len(made["code"]) == 11 and made["code"][5] == "-"
     uid, ana = come_in("ana", made["code"].lower().replace("-", " "), name="ignored")  # typed any old way
-    assert client.get("/me", headers=ana).json() == {
-        "id": uid, "name": "Ana", "is_owner": False, "identities": [{"provider": "dev", "label": None}]}
+    me = client.get("/me", headers=ana).json()
+    assert (me["id"], me["name"], me["is_owner"]) == (uid, "Ana", False)
+    assert [i["provider"] for i in me["identities"]] == ["dev"]
     with pytest.raises(HTTPException) as no:
         come_in("ben", made["code"])
     assert no.value.status_code == 403 and "used already" in no.value.detail
@@ -148,7 +149,7 @@ def test_the_owner_links_a_sign_in_to_their_own_account(client, auth, token, inv
     user, new = link(token, "mikes-apple-id")
     assert user.id == 1
     me = client.get("/me", headers={"Authorization": f"Bearer {new}"}).json()
-    assert me["is_owner"] and me["identities"] == [{"provider": "dev", "label": None}]
+    assert me["is_owner"] and [i["provider"] for i in me["identities"]] == ["dev"]
     assert come_in("mikes-apple-id")[0] == 1  # from now on it signs in by itself, no invite
     # linking from a signed-in phone replaces its token
     _, newer = link(new, "another")
@@ -163,7 +164,8 @@ def test_the_owner_links_a_sign_in_to_their_own_account(client, auth, token, inv
 def test_rename(client, member):
     ana = member()
     assert client.patch("/me", headers=ana, json={"name": "  Ana B "}).json()["name"] == "Ana B"
-    assert client.patch("/me", headers=ana, json={"name": "  "}).status_code == 422
+    for bad in ("  ", "A\x00na", "Ana\nBen"):
+        assert client.patch("/me", headers=ana, json={"name": bad}).status_code == 422
 
 
 def test_a_disabled_user_cannot_use_a_session_made_before(client, db):
@@ -174,3 +176,90 @@ def test_a_disabled_user_cannot_use_a_session_made_before(client, db):
     user.disabled_at = user.created_at
     db.commit()
     assert client.get("/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+
+
+def test_old_phones_stay_signed_out_when_someone_is_invited_back(client, auth, invite, db):
+    """Even a session that slipped in while they were being removed."""
+    uid, _ = come_in("ana", invite()["code"])
+    client.delete(f"/household/members/{uid}", headers=auth)
+    late = open_session(db, db.get(User, uid), "slipped in")
+    db.commit()
+    come_in("ana", invite()["code"])
+    assert client.get("/me", headers={"Authorization": f"Bearer {late}"}).status_code == 401
+
+
+def test_removing_and_signing_in_take_turns(client, auth, invite):
+    """Signing in waits for a removal under way, then is refused."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from app.signin.door import lock_user, sign_out_everywhere
+
+    uid, _ = come_in("ana", invite()["code"])
+    with ThreadPoolExecutor(1) as pool, new_session() as removing:
+        user = lock_user(removing, uid)
+        attempt = pool.submit(come_in, "ana")
+        with pytest.raises(TimeoutError):
+            attempt.result(timeout=0.5)
+        user.disabled_at = user.created_at
+        sign_out_everywhere(removing, uid)
+        removing.commit()
+        with pytest.raises(HTTPException) as no:
+            attempt.result(timeout=5)
+    assert no.value.status_code == 403
+
+
+def test_a_phone_signed_out_meanwhile_cannot_link(client, invite):
+    from app.auth import _find
+
+    _, ana = come_in("ana", invite()["code"])
+    with new_session() as db:
+        who = _find(db, ana["Authorization"].removeprefix("Bearer "))
+        assert client.post("/auth/sign-out", headers=ana).status_code == 204
+        with pytest.raises(HTTPException) as no:
+            enter(db, "dev", "another", link_to=who)
+    assert no.value.status_code == 401
+
+
+def test_remove_a_way_to_sign_in_and_whoever_used_it(client, auth, token, invite, member):
+    """A stolen token could add a stranger's sign-in; this takes it out again, with their phone."""
+    from app.auth import _find
+
+    with new_session() as db:
+        _, strangers = enter(db, "dev", "stranger", link_to=_find(db, token))
+    strangers = {"Authorization": f"Bearer {strangers}"}
+    assert client.get("/me", headers=strangers).json()["is_owner"]
+    added = client.get("/me", headers=auth).json()["identities"][0]["id"]
+    assert client.delete(f"/me/identities/{added}", headers=member()).status_code == 404
+    assert client.delete(f"/me/identities/{added}", headers=auth).status_code == 204
+    assert client.get("/me", headers=strangers).status_code == 401
+    with pytest.raises(HTTPException):
+        come_in("stranger")
+
+
+def test_your_only_way_in_stays(client, invite):
+    _, ana = come_in("ana", invite()["code"])
+    only = client.get("/me", headers=ana).json()["identities"][0]["id"]
+    assert client.delete(f"/me/identities/{only}", headers=ana).status_code == 409
+    assert client.get("/me", headers=ana).status_code == 200
+
+
+def test_a_used_invite_cannot_be_cancelled(client, auth, invite):
+    made = invite()
+    come_in("ana", made["code"])
+    assert client.delete(f"/household/invites/{made['id']}", headers=auth).status_code == 404
+
+
+def test_eight_people_with_one_code(invite):
+    from concurrent.futures import ThreadPoolExecutor
+
+    code = invite()["code"]
+
+    def attempt(i):
+        try:
+            return come_in(f"person-{i}", code)[0]
+        except HTTPException as no:
+            return no.status_code
+
+    with ThreadPoolExecutor(8) as pool:
+        out = list(pool.map(attempt, range(8)))
+    assert out.count(403) == 7

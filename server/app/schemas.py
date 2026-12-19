@@ -7,7 +7,7 @@ from datetime import date as Date
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator
 
 from .planner.types import ZONES, Focus, Intensity, Plan, Step, Zone
 
@@ -22,10 +22,20 @@ class Health(BaseModel):
 
 # --------------------------------------------------------------------------- account, household
 
-PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+def _no_control_characters(text: str) -> str:
+    if any(ord(c) < 32 or ord(c) == 127 for c in text):
+        raise ValueError("no line breaks or control characters")
+    return text
+
+
+Plain = AfterValidator(_no_control_characters)
+PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80), Plain]
 
 
 class IdentityOut(BaseModel):
+    id: int
+    created_at: datetime
     provider: Literal["apple", "phone", "google", "dev"]
     label: str | None = Field(description="For a phone, its last digits; null otherwise")
 
@@ -59,8 +69,8 @@ class SignInBase(BaseModel):
     """What every way of signing in takes."""
 
     invite_code: str | None = Field(None, max_length=40, description="Needed the first time only")
-    name: str | None = Field(None, max_length=80, description="Used if the invite has no name on it")
-    device: str = Field("", max_length=64, description='e.g. "iPhone 17 Pro", for your list of phones')
+    name: Annotated[str, Plain] | None = Field(None, max_length=80, description="Used if the invite has no name on it")
+    device: Annotated[str, Plain] = Field("", max_length=64, description='e.g. "iPhone 17 Pro", for your list of phones')
     link: bool = Field(False, description="Add this way of signing in to the account you're signed in to, "
                                           "instead of signing in as someone else")
 
@@ -83,12 +93,14 @@ class PhoneStart(BaseModel):
 class PhoneStarted(BaseModel):
     """The same answer for every number, known or not."""
 
+    request_id: str = Field(description="Send it back with the code")
     expires_in: int = Field(description="Seconds the code lasts, if one was sent")
 
 
 class PhoneVerify(SignInBase):
     phone: str = Field(max_length=32)
-    code: str = Field(pattern=r"^\d{6}$")
+    request_id: str = Field(max_length=64)
+    code: str = Field(pattern=r"^[0-9]{6}$")
 
 
 class DevIn(SignInBase):

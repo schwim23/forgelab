@@ -16,6 +16,7 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
 | POST /auth/dev | Test login, only with AUTH_DEV_LOGIN=true |
 | GET /me | Who you're signed in as |
 | PATCH /me | Change your name |
+| DELETE /me/identities/{identity_id} | Remove a way you sign in, and sign your other phones out |
 | GET /me/sessions | Phones you're signed in on |
 | DELETE /me/sessions/{session_id} | Sign a phone out |
 | POST /auth/sign-out | Sign out: this token stops working |
@@ -57,7 +58,8 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
   `python -m app.tokens create <name>` on Prometheus signs in as the owner. Both are stored hashed.
 - **Signing in.** `GET /auth/providers` says what's on. Apple and Google: get a nonce from
   `POST /auth/nonce`, give Apple its SHA-256 (hex) or Google the value itself, and send the provider's
-  token back with the nonce. Phone: `POST /auth/phone/start`, then `/auth/phone/verify`. Someone new
+  token back with the nonce. Phone: `POST /auth/phone/start`, then
+  `/auth/phone/verify` with the code and the `request_id` that start answered. Someone new
   gets `403` without a good `invite_code`; the same token or code can be sent again with one. `link:
   true` with a bearer token adds that way of signing in to the account you're in.
 - **Whose data.** Everything is the signed-in person's own, except equipment profiles and the
