@@ -35,6 +35,29 @@ services:
     ports:
       - "127.0.0.1:${API_PORT:-8081}:8000"
 
+  # Read-only MCP server (README.md, "MCP server"). Only `make mcp-up` starts it, never `make up`.
+  # It gets its own database login and none of the rest of .env.
+  mcp:
+    profiles: [mcp]
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    image: forgelab-api
+    restart: unless-stopped
+    command: ["python", "-m", "app.mcp_server"]
+    environment:
+      MCP_DATABASE_URL: postgresql+psycopg://${POSTGRES_DB:-forgelab}_mcp:${MCP_DB_PASSWORD:-}@db:5432/${POSTGRES_DB:-forgelab}
+      MCP_KEYS: ${MCP_KEYS:-}
+      MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-127.0.0.1:*,localhost:*}
+      MCP_HOST: 0.0.0.0  # inside the container; the port below is on this computer only
+      MCP_PORT: 8000
+      TZ: ${TZ:-America/New_York}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${MCP_PORT:-8082}:8000"
+
   backup:
     image: postgres:17
     restart: unless-stopped

@@ -54,6 +54,7 @@ them back to it. For a lost phone, Settings > Phones signed in signs it out.
 | Restore a backup, or set up the encrypted off-site copies | [server/README.md](server/README.md), "Backups" |
 | Run the tests | `make test` in `server/`; [ios/README.md](ios/README.md), "Tests" |
 | Change an exercise | edit `shared/exercises.yaml`, then deploy |
+| Let an AI client read your training (local testing so far) | [server/README.md](server/README.md), "MCP server" |
 | Change the API | `make openapi` in `server/`, then `ios/generate-api.sh` |
 | Know why the planner did that | [docs/DESIGN.md](docs/DESIGN.md), and `server/app/planner/` |
 

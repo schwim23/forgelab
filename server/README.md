@@ -8,6 +8,7 @@ Everything runs in Docker; nothing is installed on the host. Run every command h
 | `db` | Postgres 17, in the `forgelab_pgdata` volume, with no published port |
 | `backup` | A nightly database dump into `backups/` |
 | `offsite` | A daily encrypted copy of the dumps to S3, once it's set up |
+| `mcp` | Read-only MCP server, only when you start it: see "MCP server" |
 
 Each time `api` starts it runs the database migrations and loads `shared/exercises.yaml`.
 
@@ -130,6 +131,51 @@ docker compose run --rm --entrypoint rclone -v "$PWD/restore:/restore" offsite \
 
 On a new machine, run `make offsite-setup` first, with the same bucket and the same two passwords.
 
+## MCP server
+
+A separate process that lets an AI client, later Claude Duet, read one person's training. It speaks MCP over Streamable
+HTTP at `/mcp` and can't change anything. `make up` doesn't start it.
+
+| Tool | What it reads |
+| --- | --- |
+| `get_profile` | Goals, program, equipment, recent body weight |
+| `list_workouts` | Recent workouts: exercises, sets, weights, and how they felt |
+| `get_week_summary` | A week's training load next to the one before, the streak, lifts going up or stalled |
+| `get_coach_notes` | The latest weekly review |
+
+**It's for local testing only so far.** Each person gets a temporary key that never runs out, so don't put it on the
+tailnet or the internet until it has OAuth.
+
+**Run it** next to a running stack:
+
+```sh
+# set MCP_DB_PASSWORD in .env (openssl rand -hex 24), then:
+make mcp-role                      # its own database login, which can only read what the tools need
+make mcp-key                       # the owner's key, shown once; make mcp-key FOR=2 for user 2
+# put the MCP_KEYS line it prints in .env, then:
+make mcp-up                        # http://127.0.0.1:8082/mcp
+make mcp-logs
+make mcp-down
+```
+
+To stop a key working, take it out of `MCP_KEYS` and run `make mcp-up`. Removing someone from the household stops theirs
+at once. Run `make mcp-role` again after changing the tables it reads, or after restoring onto a new machine, where the
+restore first complains that the login doesn't exist.
+
+**Try it from Claude Code** on the same computer, then take it out again (the key is kept in `~/.claude.json`):
+
+```sh
+claude mcp add --transport http forgelab http://127.0.0.1:8082/mcp --header "Authorization: Bearer <key>"
+claude mcp list                    # forgelab should say Connected
+claude mcp remove forgelab
+```
+
+Then ask Claude something like "how was my training this week?". `make test` covers the server itself
+(`tests/api/test_mcp.py`).
+
+The code is in `app/mcp_server/`. For OAuth, only `build_auth()` in `auth.py` changes; the tools don't know how
+someone signed in.
+
 ## Configuration
 
 Set in `.env`, then `make up`. Only `POSTGRES_PASSWORD` is required.
@@ -148,6 +194,9 @@ Set in `.env`, then `make up`. Only `POSTGRES_PASSWORD` is required.
 | `COACH_ENABLED`, `ANTHROPIC_API_KEY` | false, none | The AI coach needs both. Claude API calls cost money |
 | `COACH_MODEL` | claude-opus-5-5 | Which Claude model |
 | `COACH_EFFORT`, `COACH_TIMEOUT_S` | medium, 25 | How hard it thinks, and when to give up |
+| `MCP_DB_PASSWORD`, `MCP_KEYS` | none | The MCP server's database login, and its temporary keys |
+| `MCP_PORT` | 8082 | The MCP server's port on 127.0.0.1 |
+| `MCP_ALLOWED_HOSTS` | 127.0.0.1, localhost | Names the MCP server answers to, comma-separated; `:*` is any port |
 | `COACH_WEEKLY_HOUR` | 18 | The hour of Sunday's review; -1 turns it off |
 
 With the coach off, or when a call fails, the plain rules do its jobs. `GET /coach/status` says which and why;

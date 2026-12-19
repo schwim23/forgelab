@@ -9,9 +9,9 @@ from sqlalchemy.orm import Session
 
 from ..config import local_date, today
 from ..db import get_db
-from ..models import HrSummary, OutsideSession, RunSegment, SessionRow, SetLog
-from ..schemas import HistoryOut, HistorySession, MoveDay, MoveHistory, OutsideOut, SetOut
-from ..services import counted_sessions, load_library, load_person
+from ..models import OutsideSession, SessionRow, SetLog
+from ..schemas import HistoryOut, MoveDay, MoveHistory, OutsideOut, SetOut
+from ..services import load_library, load_person, session_summaries
 
 router = APIRouter(tags=["history"])
 
@@ -20,38 +20,10 @@ CSV_COLUMNS = ["date", "type", "focus", "minutes", "run_miles", "avg_hr", "calor
 FOCUS_NAMES = {"upper": "Upper", "lower": "Lower", "full": "Full body", "core": "Core and conditioning"}
 
 
-def _summaries(db: Session, days: int) -> list[HistorySession]:
-    since = today() - timedelta(days=days)
-    sessions = counted_sessions(db, since)
-    ids = [s.id for s, _ in sessions]
-    sets = defaultdict(lambda: [0, 0.0])
-    runs = defaultdict(float)
-    hrs = {}
-    if ids:
-        for log in db.scalars(select(SetLog).where(SetLog.session_id.in_(ids))):
-            sets[log.session_id][0] += 1
-            sets[log.session_id][1] += log.reps * (log.weight_lb or 0)
-        for seg in db.scalars(select(RunSegment).where(RunSegment.session_id.in_(ids))):
-            runs[seg.session_id] += seg.distance_mi
-        hrs = {h.session_id: h for h in db.scalars(select(HrSummary).where(HrSummary.session_id.in_(ids)))}
-    out = []
-    for s, p in sessions:
-        hr = hrs.get(s.id)
-        minutes = round((s.ended_at - s.started_at).total_seconds() / 60) if s.ended_at else None
-        out.append(HistorySession(
-            id=s.id, date=local_date(s.started_at), focus=p.focus, plan_minutes=p.minutes,
-            minutes=minutes, status=s.status, sets=sets[s.id][0],
-            total_weight_lb=round(sets[s.id][1], 1), run_mi=round(runs[s.id], 2),
-            avg_hr=hr.avg_hr if hr else None, kcal_active=hr.kcal_active if hr else None,
-            effort_rpe=s.effort_rpe, energy=s.energy,
-        ))
-    return out
-
-
 @router.get("/history", response_model=HistoryOut,
             summary="Recent sessions and per-move weight history")
 def history(days: int = Query(90, ge=1, le=3650), db: Session = Depends(get_db)) -> HistoryOut:
-    sessions = _summaries(db, days)[::-1]  # newest first, also within a day
+    sessions = session_summaries(db, today() - timedelta(days=days))[::-1]  # newest first, also within a day
     since = today() - timedelta(days=days)
     outside = [OutsideOut(id=o.id, date=o.date, kind=o.kind, minutes=o.minutes, notes=o.notes)
                for o in db.scalars(select(OutsideSession).where(OutsideSession.date >= since)
@@ -84,7 +56,7 @@ def export_csv(days: int = Query(3650, ge=1, le=3650), db: Session = Depends(get
     rows, person = [], load_person(db)
     notes_by_session = {s.id: "; ".join(n["text"] for n in (s.notes or []) if n.get("type") == "note")
                         for s in db.scalars(select(SessionRow))}
-    for h in _summaries(db, days):
+    for h in session_summaries(db, today() - timedelta(days=days)):
         rows.append({
             "date": h.date.isoformat(), "type": "Forge Lab", "focus": FOCUS_NAMES.get(h.focus, h.focus),
             "minutes": h.minutes if h.minutes is not None else h.plan_minutes,

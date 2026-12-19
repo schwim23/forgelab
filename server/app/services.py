@@ -15,13 +15,14 @@ from .exercise_library import to_exercise
 from .profiles import HOME, apply_profile, dumbbell_limits
 from .models import Exercise as ExerciseRow
 from .models import (
-    EquipmentProfile, ExercisePref, OutsideSession, PlanRow, RunSegment, SessionRow, SetLog, Setting,
+    EquipmentProfile, ExercisePref, HrSummary, OutsideSession, PlanRow, RunSegment, SessionRow, SetLog, Setting,
 )
 from .planner.builder import plan_moves
 from .planner.person import Person
 from .planner.types import (
     DayRecord, History, Library, PaceZones, Plan, PowerBlockLimits, SetRecord,
 )
+from .schemas import HistorySession
 
 HISTORY_DAYS = 63  # nine weeks covers the 7-day and 2-week rules with room to spare
 PROGRESSION_DAYS = 365
@@ -31,6 +32,10 @@ def get_settings_row(db: Session) -> Setting:
     """The current user's settings, made from the general defaults the first time they're asked for."""
     uid = current_user_id(db)
     row = db.get(Setting, uid)
+    if row is None and db.info.get("read_only"):  # the MCP server: the same defaults, not saved
+        fill = {c.name: c.default.arg(None) if c.default.is_callable else c.default.arg
+                for c in Setting.__table__.columns if c.default is not None}
+        return Setting(user_id=uid, pace_zones=PaceZones().as_dict(), **fill)
     if row is None:
         db.execute(insert(Setting).values(user_id=uid, pace_zones=PaceZones().as_dict(),
                                           units="imperial").on_conflict_do_nothing())
@@ -132,6 +137,34 @@ def counted_sessions(db: Session, since: date) -> list[tuple[SessionRow, PlanRow
         with_logs |= set(db.scalars(select(SetLog.session_id).where(SetLog.session_id.in_(ids))))
         with_logs |= set(db.scalars(select(RunSegment.session_id).where(RunSegment.session_id.in_(ids))))
     return [(s, p) for s, p in rows if s.status == "finished" or s.id in with_logs]
+
+
+def session_summaries(db: Session, since: date) -> list[HistorySession]:
+    """Each counted session's totals, oldest first."""
+    sessions = counted_sessions(db, since)
+    ids = [s.id for s, _ in sessions]
+    sets = defaultdict(lambda: [0, 0.0])
+    runs = defaultdict(float)
+    hrs = {}
+    if ids:
+        for log in db.scalars(select(SetLog).where(SetLog.session_id.in_(ids))):
+            sets[log.session_id][0] += 1
+            sets[log.session_id][1] += log.reps * (log.weight_lb or 0)
+        for seg in db.scalars(select(RunSegment).where(RunSegment.session_id.in_(ids))):
+            runs[seg.session_id] += seg.distance_mi
+        hrs = {h.session_id: h for h in db.scalars(select(HrSummary).where(HrSummary.session_id.in_(ids)))}
+    out = []
+    for s, p in sessions:
+        hr = hrs.get(s.id)
+        minutes = round((s.ended_at - s.started_at).total_seconds() / 60) if s.ended_at else None
+        out.append(HistorySession(
+            id=s.id, date=local_date(s.started_at), focus=p.focus, plan_minutes=p.minutes,
+            minutes=minutes, status=s.status, sets=sets[s.id][0],
+            total_weight_lb=round(sets[s.id][1], 1), run_mi=round(runs[s.id], 2),
+            avg_hr=hr.avg_hr if hr else None, kcal_active=hr.kcal_active if hr else None,
+            effort_rpe=s.effort_rpe, energy=s.energy,
+        ))
+    return out
 
 
 def load_history(db: Session, on: date, profile: str = HOME, lib: Library | None = None) -> History:
