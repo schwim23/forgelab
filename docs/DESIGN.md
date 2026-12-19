@@ -4,7 +4,7 @@ Dec 16, 2026 · @Mike Schwimmer
 
 This is the original design, written for one person. The goals, pace zones, class names and 12-week
 program below are now that person's settings, not part of the app; everyone in the house has their own
-(README, "The household").
+(server/README.md, "Working on the code").
 
 ## Summary
 

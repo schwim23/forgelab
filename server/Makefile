@@ -38,7 +38,7 @@ migrate:
 	$(COMPOSE) exec api alembic upgrade head
 
 revision:      ## make revision MSG="add something"
-	$(COMPOSE) run --rm -T api alembic revision --autogenerate -m "$(MSG)"
+	$(COMPOSE) run --rm -T -v "$(CURDIR)/migrations/versions:/app/migrations/versions" --user "$$(id -u):$$(id -g)" api alembic revision --autogenerate -m "$(MSG)"
 
 backup-now:
 	$(COMPOSE) exec backup /bin/bash /backup.sh --once

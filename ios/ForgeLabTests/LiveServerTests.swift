@@ -4,7 +4,7 @@ import Testing
 @testable import ForgeLab
 
 /// A whole 30-minute session against a real server: build, run it in simulated time, sync, read it back.
-/// Skipped unless you pass a server and token, e.g. a local copy of the stack (README, "iPhone app"):
+/// Skipped unless you pass a server and token, e.g. a local copy of the stack (ios/README.md, "Tests"):
 ///   TEST_RUNNER_FORGE_TEST_SERVER=http://127.0.0.1:8081 TEST_RUNNER_FORGE_TEST_TOKEN=… xcodebuild test …
 private let env = ProcessInfo.processInfo.environment
 private let server = env["FORGE_TEST_SERVER"].flatMap(URL.init(string:))

@@ -1,5 +1,5 @@
 # Forge Lab stack on Prometheus. The api listens on 127.0.0.1 only; reach it from the
-# tailnet with `tailscale serve` (see README). The database has no published port at all.
+# tailnet with `tailscale serve` (see README.md). The database has no published port at all.
 name: forgelab
 
 services:

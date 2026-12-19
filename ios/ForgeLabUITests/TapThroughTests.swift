@@ -1,7 +1,7 @@
 import XCTest
 
 /// M2's test, in the simulator: a whole session using only taps, against a real server.
-/// Skipped unless you pass one (a local copy of the stack; see the README):
+/// Skipped unless you pass one (a local copy of the stack; see ios/README.md):
 ///   TEST_RUNNER_FORGE_TEST_SERVER=http://127.0.0.1:8081 TEST_RUNNER_FORGE_TEST_TOKEN=… xcodebuild test …
 /// TEST_RUNNER_FORGE_SCREENSHOTS=<folder> also saves a screenshot of each screen there.
 final class TapThroughTests: XCTestCase {

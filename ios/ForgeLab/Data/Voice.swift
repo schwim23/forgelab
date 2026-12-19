@@ -3,7 +3,7 @@ import Observation
 import os
 import Speech
 
-/// `log stream --predicate 'subsystem == "com.schwim23.forgelab"'` on a Mac with the phone attached.
+/// Console on a Mac with the phone attached, filtered on the subsystem com.schwim23.forgelab.
 let voiceLog = Logger(subsystem: "com.schwim23.forgelab", category: "voice")
 
 /// The voice coach for a running workout: listens through the AirPods, or the phone's own mic when

@@ -1,0 +1,96 @@
+# Forge Lab for iPhone and Apple Watch
+
+SwiftUI, for iOS 26 and watchOS 26, built on a Mac with Xcode.
+
+```
+ForgeLab/         the iPhone app: Engine (the workout, voice), Data (sync, Watch, TV), Features (screens)
+ForgeLabWatch/    the Watch app
+ForgeLabWidgets/  the Live Activity
+Shared/           what the targets share
+Config/           the server's address and the Cast app ID
+Spikes/           an old test app, not part of Forge Lab
+```
+
+## Install it
+
+1. Make `ios/Team.xcconfig` (git-ignored) with one line: `DEVELOPMENT_TEAM = <your team ID>`. Sign in with
+   Apple needs a paid team.
+2. Check the server's address in `Config/Server.xcconfig`.
+3. Open `ForgeLab.xcodeproj`, pick the **ForgeLab** scheme and your iPhone, and Run. Xcode registers the app
+   and its capabilities the first time.
+4. On the phone, turn Tailscale on, then sign in with Apple. The first time you also need an invite code
+   (see the [main README](../README.md)).
+5. The first workout asks for Health, microphone and speech access. Allow Health on the Watch too.
+
+The project file is made from `project.yml`: after editing that, run `xcodegen` here.
+
+### On the Watch
+
+The Watch app installs with the iPhone app. If it doesn't, register the Watch once:
+
+1. With the iPhone on a cable and the Watch unlocked on your wrist, open Xcode > Window > Devices and
+   Simulators and wait for the Watch to show under the iPhone. Accept "Trust" on the Watch.
+2. On the Watch, turn on Settings > Privacy & Security > Developer Mode. It restarts.
+3. Run the **ForgeLabWatch** scheme with the Watch as the destination. From then on ForgeLab installs both.
+
+### On the TV
+
+- **Apple TV:** during a workout, open Control Center > Screen Mirroring and pick it. It gets its own
+  big-screen layout, not a copy of the phone.
+- **Chromecast or Google TV:** needs a one-time setup, in [cast/README.md](../cast/README.md).
+
+## How it works
+
+- **The workout runs on the phone.** The plan comes from the server and is saved, so losing Wi-Fi or closing
+  the app never loses a workout. Every set and run waits in a queue and is sent when the server answers;
+  sending it twice doesn't log it twice.
+- **Signing in:** the session is kept in the Keychain. The iPhone passes the person's account to the Watch,
+  which makes no calls to the server.
+- **Voice** is recognized on the phone; no audio leaves it. With AirPods, just speak: "ten at fifty", "swap
+  this", "how am I doing?". Without them, say "Coach" first, or change that in Settings > Voice.
+  `ForgeLab/Engine/VoiceGrammar.swift` has every command, and `ForgeLabTests/Fixtures/phrases.csv` tests
+  them: add phrases it got wrong there.
+- **The Watch** runs the workout that records heart rate and calories, and saves it to Apple Health. With no
+  Watch workout, the phone saves it without heart rate. A Watch workout ends with the phone's, with **End**
+  on the Watch, after 30 minutes without the iPhone if the phone started it, or after 3 hours.
+
+## When something's wrong
+
+- **Can't reach the server:** check that Tailscale is on, then Settings > Check the connection.
+- **No heart rate:** on the iPhone, Health > your picture > Apps > Forge Lab, allow reading Heart Rate and
+  Active Energy. Also check the Watch app > Privacy > Heart Rate.
+- **Voice does nothing:** the line under the top bar of the Workout screen shows the mic, how loud it hears
+  you, the words, and in orange what's stopping it. For more, open Console on the Mac, pick the iPhone and
+  filter on the subsystem `com.schwim23.forgelab`.
+
+## Tests
+
+```sh
+xcrun simctl list devices available     # pick an iPhone on iOS 26 or later
+xcodebuild test -project ForgeLab.xcodeproj -scheme ForgeLab -destination 'platform=iOS Simulator,id=<id>'
+```
+
+The tests that use a real server are skipped unless you name one. They write to it, so use a throwaway copy
+on this Mac, never the real one:
+
+```sh
+# in server/, with AUTH_DEV_LOGIN=true and COACH_ENABLED=false in this Mac's .env
+docker compose -p forgelab-mac up -d --build db api
+docker compose -p forgelab-mac exec api python -m app.owner_code
+curl -X POST http://127.0.0.1:8081/auth/dev -H 'Content-Type: application/json' \
+  -d '{"login":"owner","invite_code":"<code>"}'          # the answer has the token
+
+# in ios/
+TEST_RUNNER_FORGE_TEST_SERVER=http://127.0.0.1:8081 TEST_RUNNER_FORGE_TEST_TOKEN=<token> \
+  xcodebuild test -project ForgeLab.xcodeproj -scheme ForgeLab -destination 'platform=iOS Simulator,id=<id>'
+
+# afterwards, in server/: stop it and delete its data
+docker compose -p forgelab-mac down -v
+```
+
+`TEST_RUNNER_FORGE_SCREENSHOTS=<folder>` also saves a picture of each screen.
+
+## The API client
+
+`ForgeLab/Generated` is made from `shared/openapi.json`, never edited by hand. Run `./generate-api.sh` after
+the server's `make openapi` changes that file.

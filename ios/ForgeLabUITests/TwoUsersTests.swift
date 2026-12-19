@@ -1,7 +1,7 @@
 import XCTest
 
 /// Two people on one phone, one after the other, each with a short workout: neither sees the other's.
-/// Needs a test server with AUTH_DEV_LOGIN=true whose owner is the test login "owner" (README, "Tests").
+/// Needs a test server with AUTH_DEV_LOGIN=true whose owner is the test login "owner" (ios/README.md, "Tests").
 final class TwoUsersTests: XCTestCase {
     private let env = ProcessInfo.processInfo.environment
     private var app: XCUIApplication!
