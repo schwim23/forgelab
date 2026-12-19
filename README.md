@@ -263,7 +263,7 @@ docs/DESIGN.md for what the coach may change and what the rules keep.
 
 ### Travel mode
 
-`GET /profiles` lists Home (built in) and saved travel profiles. Save one with
+`GET /profiles` lists Home (the household's own gym) and saved travel profiles. Save one with
 `PUT /profiles/{id}` (a checklist: dumbbell range, cable, Smith, treadmill, bike, bench, bands),
 or get a draft from a description with `POST /profiles/describe`. Then pass `"profile": "<id>"`
 to `POST /plans` or `POST /coach/day`. Travel sessions count for recovery and variety but not
@@ -288,21 +288,15 @@ All rules are pure functions in `server/app/planner/` with no database access:
 - `progression.py`: double progression per move. PowerBlock suggestions snap to weights
   the handles can make and stop at the dumbbell max; at the max the target is more reps.
 
-### Home equipment and the PowerBlock config
+### Home equipment
 
-`shared/exercises.yaml` tags every move with its equipment (`PowerBlock`, `FT2 cable`,
-`FT2 Smith bar`, `FT2 lat bar`, `flat bench`, `adjustable bench`, `treadmill`) and a
-movement `pattern`. The Peloton is only logged as an outside class, never planned.
+The home gym is data, not code: the `home` equipment profile, shared by the household and changed by
+its owner with `PUT /profiles/home`. It lists the kit, what it is by name (`gear`), and the weights the
+dumbbells make (`steps_lb`, when they don't go up evenly). Suggestions for dumbbell moves snap to
+those weights and stop at `max_lb`; cable-stack and Smith plate weights are not snapped. With a
+treadmill in the profile, runs are on it and the bike is only for outside classes.
 
-```yaml
-powerblock:
-  max_lb: 70          # per dumbbell; raise it if the 70-90 kit is added
-  steps_lb: [5, 7.5, ..., 50, 55, 57.5, 60, 65, 67.5, 70]
-```
-
-The step list comes from PowerBlock's EXP listings; delete any weight your handles won't
-dial. FT2 cable-stack and Smith plate weights are not snapped. Restart the API (`make up`)
-after editing the yaml.
+`shared/exercises.yaml` tags every move with the equipment it touches and a movement `pattern`.
 
 The same options, history, date and seed always give the same plan.
 

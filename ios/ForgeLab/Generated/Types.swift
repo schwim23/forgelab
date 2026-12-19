@@ -132,7 +132,7 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /profiles/{profile_id}`.
     /// - Remark: Generated from `#/paths//profiles/{profile_id}/get(get_profile_profiles__profile_id__get)`.
     func getProfileProfilesProfileIdGet(_ input: Operations.GetProfileProfilesProfileIdGet.Input) async throws -> Operations.GetProfileProfilesProfileIdGet.Output
-    /// Save a travel profile from the checklist (create or replace)
+    /// Save a profile from the checklist (create or replace); `home` is the owner's to change
     ///
     /// - Remark: HTTP `PUT /profiles/{profile_id}`.
     /// - Remark: Generated from `#/paths//profiles/{profile_id}/put(put_profile_profiles__profile_id__put)`.
@@ -480,7 +480,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Save a travel profile from the checklist (create or replace)
+    /// Save a profile from the checklist (create or replace); `home` is the owner's to change
     ///
     /// - Remark: HTTP `PUT /profiles/{profile_id}`.
     /// - Remark: Generated from `#/paths//profiles/{profile_id}/put(put_profile_profiles__profile_id__put)`.

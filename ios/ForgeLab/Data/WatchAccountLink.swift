@@ -4,7 +4,7 @@ import WatchConnectivity
 /// Keeps the Watch told who's signed in. With no Watch, or no Forge Lab on it, nothing happens.
 @MainActor
 final class WatchAccountLink: NSObject {
-    private var latest: [String: Any]?
+    private(set) var latest: [String: Any]?
 
     func send(token: String?, me: Schemas.MeOut?) {
         latest = WatchAccount.context(token.map { .init(token: $0, userId: me?.id, name: me?.name) })

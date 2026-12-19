@@ -26,15 +26,15 @@ SLOTS: tuple[str, ...] = (
     "squat", "hinge", "single_leg", "glute", "core", "carry", "warmup", "stretch",
 )
 STATIONS: tuple[str, ...] = ("treadmill", "FT2", "PowerBlock", "bench", "floor")
-# The home gym: what a move can touch (exercises.yaml "equipment").
+# What a move can touch (exercises.yaml "equipment").
 EQUIPMENT: tuple[str, ...] = (
     "PowerBlock", "FT2 cable", "FT2 Smith bar", "FT2 lat bar", "flat bench", "adjustable bench",
     "treadmill", "bands",
 )
-# Generic kit a travel profile can have; bodyweight needs nothing. Home has all of it.
+# Generic kit a profile can have; bodyweight needs nothing.
 KIT: tuple[str, ...] = ("dumbbells", "cable", "smith", "bench", "adjustable_bench", "treadmill",
                         "bike", "bands")
-# What each home equipment tag needs elsewhere: any dumbbells stand in for the PowerBlocks, a
+# The kit each equipment tag needs: any dumbbells stand in for the PowerBlocks, a
 # cable machine with a bar for the FT2's pulleys and lat bar.
 EQUIPMENT_KIT: dict[str, str] = {
     "PowerBlock": "dumbbells", "FT2 cable": "cable", "FT2 lat bar": "cable", "FT2 Smith bar": "smith",
@@ -128,11 +128,8 @@ class Exercise:
 class PowerBlockLimits:
     """Weights the dumbbells can make (per hand) and the heaviest one."""
 
-    max_lb: float = 70.0
-    steps_lb: tuple[float, ...] = (
-        5, 7.5, 10, 12.5, 15, 17.5, 20, 22.5, 25, 27.5, 30, 32.5, 35, 37.5, 40, 42.5, 45, 47.5,
-        50, 55, 57.5, 60, 65, 67.5, 70,
-    )
+    max_lb: float = 50.0
+    steps_lb: tuple[float, ...] = (5, 10, 15, 20, 25, 30, 35, 40, 45, 50)  # a common rack, until a profile says
 
     @property
     def usable(self) -> tuple[float, ...]:
@@ -147,7 +144,7 @@ class Library:
     powerblock: PowerBlockLimits = PowerBlockLimits()
     # moves the AI coach asked for: chosen when the rules would allow them anyway
     prefer: frozenset[str] = frozenset()
-    # travel: the kit on hand (None = home, everything); moves needing more are left out
+    # the profile's kit (None = not known, so everything); moves needing more are left out
     kit: frozenset[str] | None = None
     away: bool = False  # a travel profile: `travel` moves allowed, PowerBlock named Dumbbell
 

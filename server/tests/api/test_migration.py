@@ -1,4 +1,4 @@
-"""Migrations 0005 to 0008 on a database like the one on Prometheus: everything goes to the owner, nothing is lost."""
+"""Migrations 0005 to 0009 on a database like the one on Prometheus: everything goes to the owner, nothing is lost."""
 
 import os
 
@@ -91,6 +91,10 @@ def test_every_row_goes_to_the_owner_and_none_is_lost(old):
     before, rows = counts(engine), content(engine)
     assert all(before.values())
     command.upgrade(config, "head")
+    with engine.begin() as c:  # the one new row: the home gym, as a saved profile
+        assert c.scalar(text("select items->'dumbbells'->>'max_lb' from equipment_profiles where id = 'home'")) == "70"
+        assert c.scalar(text("select equipment_profile from settings where user_id = 1")) == "home"
+        c.execute(text("delete from equipment_profiles where id = 'home'"))
     assert counts(engine) == before
     assert content(engine) == rows
     with engine.connect() as c:
@@ -157,7 +161,7 @@ def test_it_goes_back_while_there_is_one_user_and_refuses_after(old):
         c.execute(text("insert into users (name) values ('Ana')"))
     with pytest.raises(RuntimeError, match="more than one user"):
         command.downgrade(config, "0004")
-    assert counts(engine) == before
+    assert counts(engine) == {**before, "equipment_profiles": before["equipment_profiles"] + 1}  # the home gym
 
 
 def test_models_match_the_migrations():

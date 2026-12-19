@@ -149,7 +149,7 @@ private func travelPlan(mode: String) throws -> Schemas.Plan {
         let json = """
         [{"id": "home", "name": "Home", "kind": "home", "items": null, "cardio": "treadmill", "coverage": {"row": 3}},
          {"id": "room", "name": "Room", "kind": "travel", "cardio": "bodyweight", "coverage": {"row": 0, "core": 5},
-          "items": {"dumbbells": null, "cable": false, "smith": false, "treadmill": false, "bike": false, "bench": "none", "bands": false}}]
+          "items": {"gear": [], "dumbbells": null, "cable": false, "smith": false, "treadmill": false, "bike": false, "bench": "none", "bands": false}}]
         """
         let profiles = try JSONDecoder().decode([Schemas.ProfileOut].self, from: Data(json.utf8))
         #expect(!profiles[0].isTravel && profiles[0].cardioName == "Treadmill runs")

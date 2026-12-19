@@ -25,6 +25,9 @@ struct SettingsView: View {
                     Button(checking ? "Checking…" : "Check the connection") { Task { await check() } }.disabled(checking)
                     if let result { Text(result) }
                 }
+                if let gear = app.profiles.first(where: { $0.id == ProfilePick.home })?.items?.gear, !gear.isEmpty {
+                    Section("Home gym") { ForEach(gear, id: \.self) { Text($0) } }
+                }
                 Section {
                     ForEach(app.profiles.filter(\.isTravel), id: \.id) { profile in
                         Button { editing = profile } label: {
@@ -51,7 +54,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Travel profiles")
                 } footer: {
-                    Text("Home is built in. Tap a profile to edit its checklist; swipe to delete it.")
+                    Text("Tap a profile to edit its checklist; swipe to delete it.")
                 }
                 Section {
                     Picker("Without AirPods", selection: $listenMode) {

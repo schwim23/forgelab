@@ -286,8 +286,8 @@ def test_double_progression(lib):
     assert next_target(bench, [(d, short)]).weight_lb == 95
     grinding = (SetRecord(10, 95, 0),)
     assert next_target(bench, [(d, grinding)]).weight_lb == 95
-    assert next_target(squat, [(d, (SetRecord(12, 50, 2),))]).weight_lb == 55
-    assert next_target(curl, [(d, (SetRecord(12, 25, 2),))]).weight_lb == 27.5
+    assert next_target(squat, [(d, (SetRecord(12, 50, 2),))], lib.powerblock).weight_lb == 55
+    assert next_target(curl, [(d, (SetRecord(12, 25, 2),))], lib.powerblock).weight_lb == 27.5
     assert next_target(bench, []).weight_lb is None
     # only the latest session counts, and only sets at the working weight
     old = (ON - timedelta(days=10), (SetRecord(10, 80, 3),))

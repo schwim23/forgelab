@@ -11,7 +11,7 @@ from ..planner.person import GOALS
 from ..planner.types import ZONES
 from ..profiles import HOME
 from ..schemas import PowerBlockOut, SettingsOut, SettingsUpdate
-from ..services import get_settings_row, powerblock_limits
+from ..services import get_settings_row, home_dumbbells
 
 router = APIRouter(tags=["settings"])
 # Settings where null means nothing, so it's ignored; the others can be cleared.
@@ -23,7 +23,7 @@ def _out(db: Session) -> SettingsOut:
     prefs = db.scalars(select(ExercisePref).order_by(ExercisePref.exercise_id)).all()
     equipment = sorted({e for row in db.scalars(select(Exercise.equipment).where(Exercise.active))
                         for e in row} | {"treadmill"})
-    limits = powerblock_limits()
+    limits = home_dumbbells(db)
     pick = row.equipment_profile
     return SettingsOut(
         goals=[g for g in GOALS if g in row.goals], goals_set=bool(row.goals), program=row.program,

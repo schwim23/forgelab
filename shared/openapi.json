@@ -808,7 +808,7 @@
         "tags": [
           "profiles"
         ],
-        "summary": "Save a travel profile from the checklist (create or replace)",
+        "summary": "Save a profile from the checklist (create or replace); `home` is the owner's to change",
         "operationId": "put_profile_profiles__profile_id__put",
         "security": [
           {
@@ -2352,6 +2352,23 @@
             ],
             "title": "Step Lb",
             "default": 5
+          },
+          "steps_lb": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array",
+                "maxItems": 60,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps Lb",
+            "description": "The exact weights, for dumbbells that don't go up evenly; used instead of step_lb"
           }
         },
         "type": "object",
@@ -3742,7 +3759,7 @@
           "steps_lb"
         ],
         "title": "PowerBlockOut",
-        "description": "Read only; set in shared/exercises.yaml under `powerblock:`."
+        "description": "Read only: the dumbbells of the `home` equipment profile."
       },
       "ProfileIn": {
         "properties": {
@@ -3765,6 +3782,17 @@
       },
       "ProfileItems": {
         "properties": {
+          "gear": {
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Gear",
+            "description": "What it is, by name; for reading, the planner uses the rest"
+          },
           "dumbbells": {
             "anyOf": [
               {
@@ -3844,7 +3872,7 @@
                 "type": "null"
               }
             ],
-            "description": "null for home (the full home gym)"
+            "description": "null only if home has never been saved: every move is used"
           },
           "cardio": {
             "type": "string",

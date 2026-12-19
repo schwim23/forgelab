@@ -45,7 +45,9 @@ def test_kit_and_dumbbell_steps():
 
 
 def test_home_keeps_the_home_gym(home):
-    assert not home.away
+    assert not home.away and cardio_mode(home.kit) == "treadmill"  # the bike is for whole classes
+    # its checklist covers every move in the catalog that isn't for travel: nothing was lost by writing it down
+    assert all(home.usable(e) for e in home.exercises.values() if "travel" not in e.tags)
     for slot in ("row", "horizontal_push", "accessory"):
         assert all("travel" not in e.tags and "bands" not in e.equipment for e in home.pool(slot))
 

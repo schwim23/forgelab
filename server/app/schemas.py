@@ -152,7 +152,7 @@ class HouseholdOut(BaseModel):
 
 
 class PowerBlockOut(BaseModel):
-    """Read only; set in shared/exercises.yaml under `powerblock:`."""
+    """Read only: the dumbbells of the `home` equipment profile."""
 
     max_lb: float = Field(description="Heaviest weight per dumbbell; suggestions never go above it")
     steps_lb: list[float] = Field(description="Weights the dumbbells can make, per dumbbell")
@@ -518,6 +518,8 @@ class DumbbellRange(BaseModel):
     min_lb: float = Field(5, ge=1, le=50)
     max_lb: float = Field(ge=5, le=150)
     step_lb: Literal[2.5, 5, 10] = 5
+    steps_lb: list[float] | None = Field(None, min_length=1, max_length=60, description=(
+        "The exact weights, for dumbbells that don't go up evenly; used instead of step_lb"))
 
     @field_validator("max_lb")
     @classmethod
@@ -527,10 +529,22 @@ class DumbbellRange(BaseModel):
             raise ValueError("max_lb must be at least min_lb")
         return v
 
+    @field_validator("steps_lb")
+    @classmethod
+    def _steps_in_range(cls, v, info):
+        if v is None:
+            return v
+        v, lo, hi = sorted(set(v)), info.data.get("min_lb"), info.data.get("max_lb")
+        if None not in (lo, hi) and (v[0] != lo or v[-1] != hi):
+            raise ValueError("steps_lb must run from min_lb to max_lb")
+        return v
+
 
 class ProfileItems(BaseModel):
     """The checklist. Bodyweight is always available."""
 
+    gear: list[Annotated[str, Field(min_length=1, max_length=120)]] = Field(
+        default_factory=list, max_length=20, description="What it is, by name; for reading, the planner uses the rest")
     dumbbells: DumbbellRange | None = None
     cable: bool = Field(False, description="Cable machine or functional trainer, with a bar")
     smith: bool = False
@@ -549,7 +563,7 @@ class ProfileOut(BaseModel):
     id: str
     name: str
     kind: Literal["home", "travel"]
-    items: ProfileItems | None = Field(description="null for home (the full home gym)")
+    items: ProfileItems | None = Field(description="null only if home has never been saved: every move is used")
     cardio: Literal["treadmill", "bike", "bodyweight"]
     coverage: dict[str, int] = Field(description="Usable moves per training slot; 0 = a gap")
 

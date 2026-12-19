@@ -437,25 +437,33 @@ extension Components {
             internal var maxLb: Swift.Double
             /// - Remark: Generated from `#/components/schemas/DumbbellRange/step_lb`.
             internal var stepLb: Swift.Double?
+            /// The exact weights, for dumbbells that don't go up evenly; used instead of step_lb
+            ///
+            /// - Remark: Generated from `#/components/schemas/DumbbellRange/steps_lb`.
+            internal var stepsLb: [Swift.Double]?
             /// Creates a new `DumbbellRange`.
             ///
             /// - Parameters:
             ///   - minLb:
             ///   - maxLb:
             ///   - stepLb:
+            ///   - stepsLb: The exact weights, for dumbbells that don't go up evenly; used instead of step_lb
             internal init(
                 minLb: Swift.Double? = nil,
                 maxLb: Swift.Double,
-                stepLb: Swift.Double? = nil
+                stepLb: Swift.Double? = nil,
+                stepsLb: [Swift.Double]? = nil
             ) {
                 self.minLb = minLb
                 self.maxLb = maxLb
                 self.stepLb = stepLb
+                self.stepsLb = stepsLb
             }
             internal enum CodingKeys: String, CodingKey {
                 case minLb = "min_lb"
                 case maxLb = "max_lb"
                 case stepLb = "step_lb"
+                case stepsLb = "steps_lb"
             }
         }
         /// - Remark: Generated from `#/components/schemas/EventsIn`.
@@ -1793,7 +1801,7 @@ extension Components {
                 case seed
             }
         }
-        /// Read only; set in shared/exercises.yaml under `powerblock:`.
+        /// Read only: the dumbbells of the `home` equipment profile.
         ///
         /// - Remark: Generated from `#/components/schemas/PowerBlockOut`.
         internal struct PowerBlockOut: Codable, Hashable, Sendable {
@@ -1849,6 +1857,10 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/schemas/ProfileItems`.
         internal struct ProfileItems: Codable, Hashable, Sendable {
+            /// What it is, by name; for reading, the planner uses the rest
+            ///
+            /// - Remark: Generated from `#/components/schemas/ProfileItems/gear`.
+            internal var gear: [Swift.String]?
             /// - Remark: Generated from `#/components/schemas/ProfileItems/dumbbells`.
             internal var dumbbells: Components.Schemas.DumbbellRange?
             /// Cable machine or functional trainer, with a bar
@@ -1876,6 +1888,7 @@ extension Components {
             /// Creates a new `ProfileItems`.
             ///
             /// - Parameters:
+            ///   - gear: What it is, by name; for reading, the planner uses the rest
             ///   - dumbbells:
             ///   - cable: Cable machine or functional trainer, with a bar
             ///   - smith:
@@ -1884,6 +1897,7 @@ extension Components {
             ///   - bench:
             ///   - bands:
             internal init(
+                gear: [Swift.String]? = nil,
                 dumbbells: Components.Schemas.DumbbellRange? = nil,
                 cable: Swift.Bool? = nil,
                 smith: Swift.Bool? = nil,
@@ -1892,6 +1906,7 @@ extension Components {
                 bench: Components.Schemas.ProfileItems.BenchPayload? = nil,
                 bands: Swift.Bool? = nil
             ) {
+                self.gear = gear
                 self.dumbbells = dumbbells
                 self.cable = cable
                 self.smith = smith
@@ -1901,6 +1916,7 @@ extension Components {
                 self.bands = bands
             }
             internal enum CodingKeys: String, CodingKey {
+                case gear
                 case dumbbells
                 case cable
                 case smith
@@ -1923,7 +1939,7 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/ProfileOut/kind`.
             internal var kind: Components.Schemas.ProfileOut.KindPayload
-            /// null for home (the full home gym)
+            /// null only if home has never been saved: every move is used
             ///
             /// - Remark: Generated from `#/components/schemas/ProfileOut/items`.
             internal var items: Components.Schemas.ProfileItems?
@@ -1965,7 +1981,7 @@ extension Components {
             ///   - id:
             ///   - name:
             ///   - kind:
-            ///   - items: null for home (the full home gym)
+            ///   - items: null only if home has never been saved: every move is used
             ///   - cardio:
             ///   - coverage: Usable moves per training slot; 0 = a gap
             internal init(

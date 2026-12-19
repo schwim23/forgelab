@@ -1,14 +1,9 @@
-# Forge Lab exercise library and home-equipment limits.
+# Forge Lab exercise library. What a gym has is in its equipment profile, not here.
 #
 # The server loads this file into the exercises table every time the api container starts,
 # so editing a move here and running `make up` is all it takes. A move removed from this
 # file is marked inactive (never deleted, so old logs keep their names). To stop seeing a
 # move without editing the file, ban it in Settings instead.
-#
-# Home gym: PowerBlock Sport EXP dumbbells on their stand, Inspire FT2 functional trainer
-# (dual adjustable pulleys, Smith bar, lat pulldown bar), flat and adjustable benches, the
-# Landice treadmill. The Peloton is used only for whole classes, logged with POST /outside;
-# it never appears inside a session.
 #
 # Fields
 #   id                 stable key; never rename one that has logs
@@ -24,7 +19,7 @@
 #   equipment          everything the move touches, from this list:
 #                      PowerBlock | FT2 cable | FT2 Smith bar | FT2 lat bar |
 #                      flat bench | adjustable bench | treadmill | bands
-#                      ([] = bodyweight). Travel profiles map these to generic kit:
+#                      ([] = bodyweight). Equipment profiles map these to generic kit:
 #                      PowerBlock -> any dumbbells, FT2 cable and lat bar -> cable machine,
 #                      FT2 Smith bar -> Smith machine, benches -> bench, bands -> bands.
 #   measure            reps (default) | seconds (holds, stretches) | steps (carries)
@@ -37,15 +32,6 @@
 #   tags               warmup and stretch: which focus days they suit; `travel` marks
 #                      moves used only away from home (bands, room-only bodyweight)
 #   active             false hides the move everywhere
-
-# Weight suggestions for PowerBlock moves snap to a weight the dumbbells can make and never
-# go above max_lb. Stage 1 makes 5 to 50 lb in 2.5 lb steps (with the adder weights); the
-# 50-70 kit adds 55, 57.5, 60, 65, 67.5 and 70 (no 52.5 or 62.5). That list comes from the
-# PowerBlock EXP and Elite EXP listings: if a weight below won't dial on your handles,
-# delete it, and the planner will skip it.
-powerblock:
-  max_lb: 70
-  steps_lb: [5, 7.5, 10, 12.5, 15, 17.5, 20, 22.5, 25, 27.5, 30, 32.5, 35, 37.5, 40, 42.5, 45, 47.5, 50, 55, 57.5, 60, 65, 67.5, 70]
 
 exercises:
   # ---------------------------------------------------------------- horizontal push (chest)

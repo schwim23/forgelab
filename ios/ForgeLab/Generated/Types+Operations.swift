@@ -2330,7 +2330,7 @@ internal enum Operations {
             }
         }
     }
-    /// Save a travel profile from the checklist (create or replace)
+    /// Save a profile from the checklist (create or replace); `home` is the owner's to change
     ///
     /// - Remark: HTTP `PUT /profiles/{profile_id}`.
     /// - Remark: Generated from `#/paths//profiles/{profile_id}/put(put_profile_profiles__profile_id__put)`.

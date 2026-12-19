@@ -28,7 +28,7 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
 | PUT /settings | Change any of the settings |
 | GET /profiles | Equipment profiles: Home first, then saved travel profiles |
 | GET /profiles/{profile_id} | One equipment profile |
-| PUT /profiles/{profile_id} | Save a travel profile from the checklist (create or replace) |
+| PUT /profiles/{profile_id} | Save a profile from the checklist (create or replace); `home` is the owner's to change |
 | DELETE /profiles/{profile_id} | Delete a travel profile |
 | POST /profiles/describe | Describe a gym in plain words; get a draft checklist to confirm |
 | GET /recommendation | Focus the planner suggests today and why |

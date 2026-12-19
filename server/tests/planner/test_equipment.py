@@ -5,16 +5,17 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.exercise_library import load_powerblock, load_rows
+from app.exercise_library import load_rows
 from app.planner.builder import build_plan
 from app.planner.progression import next_target, snap_powerblock
 from app.planner.types import EQUIPMENT, STATIONS, History, PlanOptions, PowerBlockLimits, SetRecord
-from tests.helpers import OWNER, library
+from app.profiles import dumbbell_limits
+from tests.helpers import OWNER, library, migration_0009
 
 ON = date(2026, 12, 21)
 Z = OWNER
 D = ON - timedelta(days=3)
-PB = PowerBlockLimits()
+PB = dumbbell_limits(migration_0009().HOME)
 
 
 @pytest.fixture(scope="module")
@@ -66,18 +67,10 @@ def test_non_powerblock_moves_keep_plain_rounding(lib):
     assert next_target(bench, [(D, (SetRecord(10, 135, 2),) * 3)], PB).weight_lb == 140
 
 
-def test_powerblock_config_comes_from_the_yaml(tmp_path):
-    cfg = load_powerblock()
-    assert cfg.max_lb == 70 and cfg.usable[0] == 5 and cfg.usable[-1] == 70
-    assert 52.5 not in cfg.usable and 62.5 not in cfg.usable
-    f = tmp_path / "x.yaml"
-    f.write_text("powerblock:\n  max_lb: 90\n  steps_lb: [5, 10, 90]\n")
-    assert load_powerblock(f).usable == (5.0, 10.0, 90.0)
-    f.write_text("exercises: []\n")
-    assert load_powerblock(f) == PowerBlockLimits()
-    f.write_text("powerblock:\n  max_lb: 2\n  steps_lb: [5]\n")
-    with pytest.raises(ValueError):
-        load_powerblock(f)
+def test_the_home_dumbbells_come_from_the_profile(lib):
+    assert lib.powerblock == PB and PB.max_lb == 70 and PB.usable[0] == 5 and PB.usable[-1] == 70
+    assert 52.5 not in PB.usable and 62.5 not in PB.usable
+    assert PowerBlockLimits().max_lb < 70               # nobody else starts with them
 
 
 def test_plans_only_suggest_dialable_weights(lib):

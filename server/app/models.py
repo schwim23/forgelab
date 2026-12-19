@@ -275,7 +275,7 @@ class CoachReview(UserOwned, Base):
 
 
 class EquipmentProfile(Base):
-    """A travel equipment profile (hotel gym, room only ...). Home is built in, not a row."""
+    """An equipment profile: `home`, the household's own gym, or a travel one (hotel gym, room only ...)."""
 
     __tablename__ = "equipment_profiles"
 

@@ -152,6 +152,21 @@ def test_the_owner_adds_apple_to_the_account_they_have(client, auth, nonce):
     assert r.json()["me"]["id"] == 1
 
 
+def test_the_old_device_token_can_go_once_apple_is_added(client, auth, nonce):
+    """The phone and the Watch have the session by then, and it doesn't lean on the token."""
+    from app.tokens import main
+
+    n = nonce()
+    new = bearer(client.post("/auth/apple", headers=auth, json={"identity_token": apple_token(n, sub="001.mike"), "nonce": n, "link": True}))
+    assert new != auth and main(["revoke", "test-phone"]) == 0
+    assert client.get("/me", headers=auth).status_code == 401
+    me = client.get("/me", headers=new).json()
+    assert me["is_owner"] and client.get("/settings", headers=new).status_code == 200
+    assert [p["current"] for p in client.get("/me/sessions", headers=new).json()] == [True]
+    # Apple is the only way back in now, so it can't be taken off by mistake
+    assert client.delete(f"/me/identities/{me['identities'][0]['id']}", headers=new).status_code == 409
+
+
 def test_a_stray_token_does_not_link_by_accident(client, auth, nonce):
     n = nonce()
     r = client.post("/auth/apple", headers=auth, json={"identity_token": apple_token(n), "nonce": n})

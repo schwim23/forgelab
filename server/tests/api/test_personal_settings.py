@@ -187,7 +187,8 @@ def test_none_of_the_owners_numbers_are_in_the_source():
     assert len(files) > 25 and any(p.name == "exercises.yaml" for p in files)
     pairs = [rf"{lo:g}(\.0)?\s*(,|to|-|–)\s*{hi:g}(\.0)?(?![\d.])" for lo, hi in M.PACE_ZONES.values()]
     his = re.compile("|".join([r"alpha fit", r"\bmike\b", r"schwimmer", r"12[- ]week", r"to march", r"2027-03", r"2026-12",
-                               r"three point five", r"eight percent", r"\b20[345](\.\d)?\s*lb", *pairs]), re.I)
+                               r"three point five", r"eight percent", r"landice", r"l890", r"inspire", r"sport exp",
+                               r"\b20[345](\.\d)?\s*lb", *pairs]), re.I)
     found = [f"{p.relative_to(root)}:{n}: {line.strip()}" for p in files
              for n, line in enumerate(p.read_text().splitlines(), 1) if his.search(line)]
     assert found == []

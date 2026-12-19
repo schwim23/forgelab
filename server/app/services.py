@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
-from functools import lru_cache
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -12,8 +11,8 @@ from sqlalchemy.orm import Session
 
 from .config import local_date, local_tz, today
 from .db import current_user_id
-from .exercise_library import load_powerblock, to_exercise
-from .profiles import HOME, apply_profile
+from .exercise_library import to_exercise
+from .profiles import HOME, apply_profile, dumbbell_limits
 from .models import Exercise as ExerciseRow
 from .models import (
     EquipmentProfile, ExercisePref, OutsideSession, PlanRow, RunSegment, SessionRow, SetLog, Setting,
@@ -55,11 +54,11 @@ def coach_preferred(db: Session, on: date | None = None) -> frozenset[str]:
 
 
 def profile_items(db: Session, profile: str) -> dict | None:
-    """The checklist of a travel profile; None for home. LookupError if there's no such one."""
-    if profile == HOME:
-        return None
+    """A profile's checklist; None for a home that hasn't been filled in. LookupError if there's no such one."""
     row = db.get(EquipmentProfile, profile)
     if not row:
+        if profile == HOME:
+            return None
         raise LookupError(f"No equipment profile '{profile}'")
     return row.items
 
@@ -82,16 +81,15 @@ def load_library(db: Session, profile: str = HOME) -> Library:
         exercises=exercises,
         favorites=frozenset(p.exercise_id for p in prefs if p.state == "favorite"),
         banned=frozenset(p.exercise_id for p in prefs if p.state == "banned") | resting_moves(db),
-        powerblock=powerblock_limits(),
         prefer=coach_preferred(db),
     )
-    return apply_profile(lib, items)
+    return apply_profile(lib, items, away=profile != HOME)
 
 
-@lru_cache
-def powerblock_limits() -> PowerBlockLimits:
-    """From the `powerblock:` block of exercises.yaml, read once per process."""
-    return load_powerblock()
+def home_dumbbells(db: Session) -> PowerBlockLimits:
+    """The weights the home gym's dumbbells make."""
+    items = profile_items(db, HOME)
+    return dumbbell_limits(items) if items and items.get("dumbbells") else PowerBlockLimits()
 
 
 def load_person(db: Session) -> Person:

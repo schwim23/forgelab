@@ -1,7 +1,6 @@
-"""Equipment profiles: Home (the PowerBlocks, FT2, benches and treadmill) plus saved travel
-profiles. A profile is a checklist of generic kit; the planner only uses moves whose kit the
-profile has, keeps the same session structure, and swaps the treadmill for a bike or
-bodyweight intervals when there isn't one."""
+"""Equipment profiles: `home`, the household's own gym, and saved travel profiles. A profile is a
+checklist of generic kit; the planner only uses moves whose kit the profile has, keeps the same
+session structure, and swaps the treadmill for a bike or bodyweight intervals when there isn't one."""
 
 from __future__ import annotations
 
@@ -30,8 +29,10 @@ def items_to_kit(items: dict) -> frozenset[str]:
 
 
 def dumbbell_limits(items: dict) -> PowerBlockLimits:
-    """The profile's dumbbells as snapping steps: min to max in step_lb increments."""
+    """The profile's dumbbells as snapping steps: the weights it lists, or min to max in step_lb increments."""
     d = items.get("dumbbells") or {}
+    if d.get("steps_lb"):
+        return PowerBlockLimits(max_lb=float(d["max_lb"]), steps_lb=tuple(float(w) for w in d["steps_lb"]))
     lo, hi, step = float(d.get("min_lb", 5)), float(d.get("max_lb", 50)), float(d.get("step_lb", 5))
     n = int(round((hi - lo) / step))
     steps = tuple(round(lo + i * step, 2) for i in range(n + 1))
@@ -46,13 +47,13 @@ def cardio_mode(kit: frozenset[str] | None) -> str:
     return "bike" if "bike" in kit else "bodyweight"
 
 
-def apply_profile(lib: Library, items: dict | None) -> Library:
-    """The library as seen from a travel profile (None items = home, unchanged)."""
+def apply_profile(lib: Library, items: dict | None, away: bool = True) -> Library:
+    """The library as seen from a profile. No items (a home gym nobody has filled in) leaves every move in."""
     if items is None:
         return lib
     kit = items_to_kit(items)
     limits = dumbbell_limits(items) if "dumbbells" in kit else lib.powerblock
-    return replace(lib, kit=kit, powerblock=limits, away=True)
+    return replace(lib, kit=kit, powerblock=limits, away=away)
 
 
 def coverage(lib: Library) -> dict[str, int]:

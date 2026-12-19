@@ -134,11 +134,11 @@ struct ProfileEditor: View {
     }
 
     private func dumbbell(_ key: WritableKeyPath<Schemas.DumbbellRange, Double>) -> Binding<Double> {
-        Binding(get: { items.dumbbells?[keyPath: key] ?? 0 }, set: { items.dumbbells?[keyPath: key] = $0 })
+        Binding(get: { items.dumbbells?[keyPath: key] ?? 0 }, set: { items.dumbbells?[keyPath: key] = $0; items.dumbbells?.stepsLb = nil })
     }
 
     private func dumbbell(_ key: WritableKeyPath<Schemas.DumbbellRange, Double?>, default value: Double) -> Binding<Double> {
-        Binding(get: { items.dumbbells?[keyPath: key] ?? value }, set: { items.dumbbells?[keyPath: key] = $0 })
+        Binding(get: { items.dumbbells?[keyPath: key] ?? value }, set: { items.dumbbells?[keyPath: key] = $0; items.dumbbells?.stepsLb = nil })
     }
 
     private var canSave: Bool { !name.trimmed.isEmpty && items.dumbbellProblem == nil }

@@ -277,6 +277,13 @@ private let history = #"{"days":90,"sessions":[],"outside":[],"moves":[]}"#
             let body = try #require(JSONSerialization.jsonObject(with: sent.body) as? [String: Any])
             #expect(sent.token == "device" && body["link"] as? Bool == true)
 
+            // From here the device token is used by nothing: not the next request, the Watch, or the next launch.
+            guard case .signedIn(let watch) = WatchAccount.read(app.watchAccount.latest ?? [:]) else { Issue.record("The Watch wasn't told"); return }
+            #expect(watch.token == "session")
+            try await app.loadHistory()
+            #expect(await phone.server.asked("/history").last?.token == "session")
+            #expect(phone.launch().token == "session")
+
             await phone.server.answer("/me/identities/3", .json(409, #"{"detail":"It's your only way in."}"#))
             await #expect(throws: APIError.refused(409, "It's your only way in.")) { try await app.removeIdentity(3) }
         }

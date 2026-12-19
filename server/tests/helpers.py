@@ -13,13 +13,23 @@ from app.exercise_library import load_rows, to_exercise
 from app.planner.builder import build_plan, plan_moves
 from app.planner.recovery import recommend
 from app.planner.person import Person
+from app.profiles import apply_profile
 from app.planner.types import DayRecord, History, Library, PaceZones, PlanOptions, SetRecord
 
 
 def migration_0008():
     """The migration that moved the owner's numbers out of the code: the one place they're written."""
-    path = Path(__file__).parents[1] / "migrations" / "versions" / "0008_personal_settings.py"
-    spec = importlib.util.spec_from_file_location("m0008", path)
+    return _migration("0008_personal_settings")
+
+
+def migration_0009():
+    """The same for the home gym."""
+    return _migration("0009_home_gym")
+
+
+def _migration(name: str):
+    path = Path(__file__).parents[1] / "migrations" / "versions" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"m{name}", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -39,7 +49,8 @@ OWNER = owner_person()
 
 
 def library(**kw) -> Library:
-    return Library({r["id"]: to_exercise(r) for r in load_rows()}, **kw)
+    """The catalog as the owner's home gym sees it."""
+    return apply_profile(Library({r["id"]: to_exercise(r) for r in load_rows()}, **kw), migration_0009().HOME, away=False)
 
 
 def as_of(full: History, on: date) -> History:
