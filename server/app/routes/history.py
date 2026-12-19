@@ -51,7 +51,7 @@ def _summaries(db: Session, days: int) -> list[HistorySession]:
 @router.get("/history", response_model=HistoryOut,
             summary="Recent sessions and per-move weight history")
 def history(days: int = Query(90, ge=1, le=3650), db: Session = Depends(get_db)) -> HistoryOut:
-    sessions = sorted(_summaries(db, days), key=lambda h: h.date, reverse=True)
+    sessions = _summaries(db, days)[::-1]  # newest first, also within a day
     since = today() - timedelta(days=days)
     outside = [OutsideOut(id=o.id, date=o.date, kind=o.kind, minutes=o.minutes, notes=o.notes)
                for o in db.scalars(select(OutsideSession).where(OutsideSession.date >= since)

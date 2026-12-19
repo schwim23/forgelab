@@ -329,3 +329,14 @@ def test_seed_retires_moves_removed_from_the_yaml(db):
     assert db.get(Exercise, "arnold_press").active is False
     seed(db)
     assert db.get(Exercise, "arnold_press").active is True
+
+
+def test_history_is_newest_first_within_a_day_too(client, auth):
+    day = (today() - timedelta(days=1)).isoformat()
+    made = []
+    for hour in (9, 12, 15):
+        plan = client.post("/plans", headers=auth, json={"focus": "upper", "minutes": 30}).json()["id"]
+        s = client.post("/sessions", headers=auth, json={"plan_id": plan, "started_at": f"{day}T{hour:02}:00:00-05:00"}).json()
+        client.post(f"/sessions/{s['id']}/finish", headers=auth, json={})
+        made.append(s["id"])
+    assert [s["id"] for s in client.get("/history", headers=auth).json()["sessions"]] == made[::-1]

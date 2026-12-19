@@ -126,7 +126,7 @@ def counted_sessions(db: Session, since: date) -> list[tuple[SessionRow, PlanRow
     rows = db.execute(
         select(SessionRow, PlanRow).join(PlanRow, SessionRow.plan_id == PlanRow.id)
         .where(SessionRow.started_at >= start_of(since), SessionRow.status != "abandoned")
-        .order_by(SessionRow.started_at)
+        .order_by(SessionRow.started_at, SessionRow.id)
     ).all()
     ids = [s.id for s, _ in rows]
     with_logs = set()
