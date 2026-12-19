@@ -133,8 +133,8 @@ On a new machine, run `make offsite-setup` first, with the same bucket and the s
 
 ## MCP server
 
-A separate process that lets an AI client, later Claude Duet, read one person's training. It speaks MCP over Streamable
-HTTP at `/mcp` and can't change anything. `make up` doesn't start it.
+A separate process that lets an AI client, such as Claude Duet, read one person's training. It speaks MCP over
+Streamable HTTP at `/mcp` and can't change any training. `make up` doesn't start it.
 
 | Tool | What it reads |
 | --- | --- |
@@ -143,38 +143,46 @@ HTTP at `/mcp` and can't change anything. `make up` doesn't start it.
 | `get_week_summary` | A week's training load next to the one before, the streak, lifts going up or stalled |
 | `get_coach_notes` | The latest weekly review |
 
-**It's for local testing only so far.** Each person gets a temporary key that never runs out, so don't put it on the
-tailnet or the internet until it has OAuth.
+**Signing in** is OAuth 2.1, as the MCP spec asks: Claude sends the person to a page here that says who's asking, then
+to Sign in with Apple, and gets tokens for that one person. It only lets in people who already use the app; nobody can
+join from here.
 
-**Run it** next to a running stack:
+- An access token lasts 30 minutes. A refresh token works once and gives a new pair; if an old one turns up again, the
+  connection is cut. After 30 days unused, they sign in again. Only hashes are stored.
+- Claude says who it is with the document it publishes on claude.ai, or registers itself. Either way it can only send
+  people back to `MCP_REDIRECT_URIS`.
+- Removing someone from the household cuts their connections at once.
+- `make mcp-connections` lists who has connected what; `make mcp-disconnect ID=3` cuts one off, `ID=all` all of them.
+- Requests are limited per address. `make mcp-logs` shows each request and tool call: who, which tool, how long, and
+  whether it worked. Never what was asked, the answer, or a token.
+
+It has two database logins of its own (`app/mcp_server/role.py`): `forgelab_mcp` reads what the tools need and changes
+nothing, and `forgelab_oauth` keeps the sign-ins and can't see any training. It won't start on a login that can do more.
+
+**Set it up:**
+
+1. In the Apple developer account, make a Services ID with Sign in with Apple, grouped with the app's App ID, with the
+   return URL `<MCP_PUBLIC_URL>/oauth/apple/callback`. Make a Sign in with Apple key for the same App ID.
+2. Fill in the `MCP_` lines of `.env` (`.env.example` says how). Keep the `.p8` file out of the repo.
+3. Run:
 
 ```sh
-# set MCP_DB_PASSWORD in .env (openssl rand -hex 24), then:
-make mcp-role                      # its own database login, which can only read what the tools need
-make mcp-key                       # the owner's key, shown once; make mcp-key FOR=2 for user 2
-# put the MCP_KEYS line it prints in .env, then:
+make backup-now
+make up                            # makes the tables
+make mcp-role                      # the two logins
 make mcp-up                        # http://127.0.0.1:8082/mcp
 make mcp-logs
-make mcp-down
 ```
 
-To stop a key working, take it out of `MCP_KEYS` and run `make mcp-up`. Removing someone from the household stops theirs
-at once. Run `make mcp-role` again after changing the tables it reads, or after restoring onto a new machine, where the
-restore first complains that the login doesn't exist.
+Claude needs to reach it on the internet, on port 443. Give **only this port** to Tailscale Funnel, never the API's.
+Sign-in works at exactly `MCP_PUBLIC_URL`, so a change of address means changing it at Apple too.
 
-**Try it from Claude Code** on the same computer, then take it out again (the key is kept in `~/.claude.json`):
+Run `make mcp-role` again after changing the tables the logins use, or after restoring onto a new machine, where the
+restore first complains that they don't exist. `make mcp-down` stops it. Run only one at a time: sign-ins under way are
+kept in memory.
 
-```sh
-claude mcp add --transport http forgelab http://127.0.0.1:8082/mcp --header "Authorization: Bearer <key>"
-claude mcp list                    # forgelab should say Connected
-claude mcp remove forgelab
-```
-
-Then ask Claude something like "how was my training this week?". `make test` covers the server itself
-(`tests/api/test_mcp.py`).
-
-The code is in `app/mcp_server/`. For OAuth, only `build_auth()` in `auth.py` changes; the tools don't know how
-someone signed in.
+The code is in `app/mcp_server/`; `build_auth()` in `auth.py` is where the sign-in plugs in, and the tools don't know
+how someone signed in. The tests (`tests/api/test_mcp.py`, `test_mcp_oauth.py`) stand in for Apple and claude.ai.
 
 ## Configuration
 
@@ -194,9 +202,11 @@ Set in `.env`, then `make up`. Only `POSTGRES_PASSWORD` is required.
 | `COACH_ENABLED`, `ANTHROPIC_API_KEY` | false, none | The AI coach needs both. Claude API calls cost money |
 | `COACH_MODEL` | claude-opus-5-5 | Which Claude model |
 | `COACH_EFFORT`, `COACH_TIMEOUT_S` | medium, 25 | How hard it thinks, and when to give up |
-| `MCP_DB_PASSWORD`, `MCP_KEYS` | none | The MCP server's database login, and its temporary keys |
+| `MCP_DB_PASSWORD`, `MCP_OAUTH_DB_PASSWORD` | none | The MCP server's two database logins |
 | `MCP_PORT` | 8082 | The MCP server's port on 127.0.0.1 |
-| `MCP_ALLOWED_HOSTS` | 127.0.0.1, localhost | Names the MCP server answers to, comma-separated; `:*` is any port |
+| `MCP_PUBLIC_URL` | http://127.0.0.1:8082 | Its address for the world: https, no path. It answers to no other name |
+| `MCP_REDIRECT_URIS` | Claude's | Where a sign-in may send someone back to, comma-separated and exact |
+| `MCP_APPLE_SERVICES_ID`, `MCP_APPLE_TEAM_ID`, `MCP_APPLE_KEY_ID`, `MCP_APPLE_KEY` | none | Sign in with Apple on the web |
 | `COACH_WEEKLY_HOUR` | 18 | The hour of Sunday's review; -1 turns it off |
 
 With the coach off, or when a call fails, the plain rules do its jobs. `GET /coach/status` says which and why;

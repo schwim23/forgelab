@@ -1,7 +1,6 @@
 """The MCP server: over HTTP as a client sees it, on its own read-only database login."""
 
 import json
-import secrets
 from datetime import timedelta
 
 import pytest
@@ -10,61 +9,43 @@ from sqlalchemy.exc import DBAPIError
 from starlette.testclient import TestClient
 
 from app import db as app_db
-from app.auth import hash_token, now
+from app.auth import now
 from app.config import today
 from app.db import NoUser, UserOwned, new_session
-from app.mcp_server import auth as mcp_auth
-from app.mcp_server import config, data, reader, role
-from app.mcp_server.keys import main as make_key
+from app.mcp_server import data, reader, role, store
 from app.mcp_server.server import build_app
-from app.models import BodyWeight, SetLog, Setting, User
+from app.models import BodyWeight, OAuthToken, SetLog, Setting, User
 from tests.api.test_isolation import MARK, owner_data, rows_of, workout  # noqa: F401
 
 TOOLS = ("get_profile", "list_workouts", "get_week_summary", "get_coach_notes")
-OWNER_KEY, ANA_KEY = "flmcp_owner", "flmcp_ana"
-PASSWORD = secrets.token_hex(16)
-
-
-@pytest.fixture(scope="module")
-def login():
-    """The read-only login's URL. The login is gone again afterwards."""
-    engine = app_db.get_engine()
-    name = role.make_role(engine, PASSWORD)
-    role.make_role(engine, PASSWORD)  # again: it has to be safe to repeat
-    yield engine.url.set(username=name, password=PASSWORD).render_as_string(hide_password=False)
-    with engine.begin() as conn:
-        conn.execute(text(f'drop owned by "{name}"'))
-        conn.execute(text(f'drop role "{name}"'))
+URL = "https://forge.example"
+OWNER, ANA = 1, 2
 
 
 @pytest.fixture
-def settings(login, monkeypatch):
-    def use(**env):
-        for k, v in {"DATABASE_URL": login, "KEYS": f"1:{hash_token(OWNER_KEY)},2:{hash_token(ANA_KEY)}", **env}.items():
-            monkeypatch.setenv(f"MCP_{k}", v)
-        config.get_mcp_settings.cache_clear()
-        reader.get_engine.cache_clear()
-    use()
-    yield use
-    reader.get_engine().dispose()
-    config.get_mcp_settings.cache_clear()
-    reader.get_engine.cache_clear()
+def settings(mcp_settings):
+    return mcp_settings
 
 
 @pytest.fixture
 def mcp(settings):
-    with TestClient(build_app(), base_url="http://127.0.0.1:8082") as c:
+    with TestClient(build_app(), base_url=URL) as c:
         yield c
 
 
-def rpc(c, method, params=None, key=OWNER_KEY, **headers):
+def key_for(user_id, scopes=("forgelab:read",), resource=f"{URL}/mcp"):
+    """A token as signing in gives one. test_mcp_oauth.py has the signing in."""
+    return store.open_grant(user_id, "https://claude.ai/oauth/x", "Claude", list(scopes), resource).access
+
+
+def rpc(c, method, params=None, key=OWNER, **headers):
     headers = {"Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-06-18", **headers}
     if key:
-        headers["Authorization"] = f"Bearer {key}"
+        headers["Authorization"] = f"Bearer {key_for(key) if isinstance(key, int) else key}"
     return c.post("/mcp", headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}})
 
 
-def call(c, tool, key=OWNER_KEY, **args):
+def call(c, tool, key=OWNER, **args):
     r = rpc(c, "tools/call", {"name": tool, "arguments": args}, key)
     assert r.status_code == 200, r.text
     result = r.json()["result"]
@@ -94,73 +75,47 @@ def test_it_starts_a_conversation(mcp):
 # ------------------------------------------------------------------ who may ask
 
 
-@pytest.mark.parametrize("key", [None, "flmcp_wrong", "flabs_wrong", hash_token(OWNER_KEY)])
-def test_no_key_or_a_wrong_one_is_a_401(mcp, key):
+@pytest.mark.parametrize("key", [None, "flma_wrong", "flmcp_old-key", "flabs_wrong"])
+def test_no_token_or_a_wrong_one_is_a_401_that_says_where_to_sign_in(mcp, key):
     r = rpc(mcp, "tools/list", key=key)
-    assert r.status_code == 401 and r.headers["www-authenticate"].startswith("Bearer")
+    said = r.headers["www-authenticate"]
+    assert r.status_code == 401 and said.startswith("Bearer") and 'scope="forgelab:read"' in said
+    assert f'resource_metadata="{URL}/.well-known/oauth-protected-resource/mcp"' in said
 
 
-def test_the_phones_session_token_is_not_a_key(mcp, token):
+def test_the_phones_session_token_is_no_good_here(mcp, token):
     assert rpc(mcp, "tools/list", key=token).status_code == 401
 
 
-def test_nobody_gets_in_with_no_keys_set(settings):
-    settings(KEYS="")
-    with TestClient(build_app(), base_url="http://127.0.0.1:8082") as c:
-        assert rpc(c, "tools/list").status_code == 401
+def test_a_token_is_for_this_address_and_for_reading(mcp):
+    assert rpc(mcp, "tools/list", key=key_for(OWNER, resource="https://other.example/mcp")).status_code == 401
+    assert rpc(mcp, "tools/list", key=key_for(OWNER, scopes=["offline_access"])).status_code == 403
 
 
-def test_someone_removed_from_the_household_is_out_at_once(mcp, member):
-    member()
-    assert rpc(mcp, "tools/list", key=ANA_KEY).status_code == 200
+def test_a_token_runs_out(mcp):
+    key = key_for(OWNER)
+    assert rpc(mcp, "tools/list", key=key).status_code == 200
     with new_session() as db:
-        db.execute(update(User).where(User.id == 2).values(disabled_at=now()))
+        db.execute(update(OAuthToken).values(expires_at=now()))
         db.commit()
-    assert rpc(mcp, "tools/list", key=ANA_KEY).status_code == 401
+    assert rpc(mcp, "tools/list", key=key).status_code == 401
+
+
+def test_someone_removed_from_the_household_is_out_at_once(client, auth, mcp, member):
+    member()
+    key = key_for(ANA)
+    assert rpc(mcp, "tools/list", key=key).status_code == 200
+    assert client.delete("/household/members/2", headers=auth).status_code < 300
+    assert rpc(mcp, "tools/list", key=key).status_code == 401
+    with new_session() as db:  # and asking them back doesn't bring the connection back
+        db.execute(update(User).where(User.id == 2).values(disabled_at=None))
+        db.commit()
+    assert rpc(mcp, "tools/list", key=key).status_code == 401
 
 
 def test_other_hosts_and_origins_are_refused(mcp):
     assert rpc(mcp, "tools/list", Host="evil.example").status_code == 421
     assert rpc(mcp, "tools/list", Origin="https://evil.example").status_code == 403
-
-
-@pytest.mark.parametrize("bad", ["1", "1:abc", "ana:" + "0" * 64, f"1:{'0' * 64},2:{'0' * 64}"])
-def test_malformed_keys_stop_it_starting(bad):
-    with pytest.raises(ValueError):
-        mcp_auth.parse_keys(bad)
-
-
-def test_making_a_key(settings, capsys):
-    assert make_key([]) == 0
-    out = capsys.readouterr().out
-    key = next(w for w in out.split() if w.startswith("flmcp_"))
-    settings(KEYS=out.split("MCP_KEYS=")[1].strip())
-    with TestClient(build_app(), base_url="http://127.0.0.1:8082") as c:
-        assert call(c, "get_profile", key)["name"] == "Mike"
-    assert make_key(["99"]) == 1
-
-
-def test_another_verifier_works_with_the_same_tools(settings, member):
-    """What OAuth will do: only `Auth` changes."""
-    from mcp.server.auth.provider import AccessToken
-    from mcp.server.auth.settings import AuthSettings
-    member()
-    url = "https://forge.example/mcp"
-
-    class Tokens:
-        async def verify_token(self, token):
-            aud = {"good": url, "elsewhere": "https://other.example/mcp"}.get(token)
-            return aud and AccessToken(token=token, client_id="claude", scopes=[mcp_auth.SCOPE], subject="2", resource=aud)
-
-    oauth = mcp_auth.Auth(Tokens(), AuthSettings(
-        issuer_url="https://forge.example", resource_server_url=url, validate_token_resource=True,
-        required_scopes=[mcp_auth.SCOPE]))
-    with TestClient(build_app(oauth), base_url="http://127.0.0.1:8082") as c:
-        assert call(c, "get_profile", "good")["name"] == "Ana"
-        r = rpc(c, "tools/list", key="elsewhere")
-        assert r.status_code == 401 and "resource_metadata=" in r.headers["www-authenticate"]
-        meta = c.get("/.well-known/oauth-protected-resource/mcp").json()
-        assert meta["resource"] == url and meta["authorization_servers"] == ["https://forge.example"]
 
 
 # ------------------------------------------------------------------ whose data
@@ -170,7 +125,7 @@ def test_each_person_sees_only_their_own(client, mcp, owner_data, member):  # no
     ana = member()
     workout(client, ana, 15, "hers", prefix="ana")
     client.post("/body-weight", headers=ana, json={"client_id": "a", "date": today().isoformat(), "lb": 140})
-    his, hers = ({t: json.dumps(call(mcp, t, key)) for t in TOOLS} for key in (OWNER_KEY, ANA_KEY))
+    his, hers = ({t: json.dumps(call(mcp, t, key)) for t in TOOLS} for key in (OWNER, ANA))
     for t in TOOLS:
         assert [w for w in (MARK, "205.5", "Mike", "Alpha Fit") if w in hers[t]] == [], t
         assert [w for w in ("hers", "Ana", '"lb": 140') if w in his[t]] == [], t
@@ -179,14 +134,14 @@ def test_each_person_sees_only_their_own(client, mcp, owner_data, member):  # no
     for tool, theirs, not_theirs in (("list_workouts", '"weight_lb": 15.0', '"weight_lb": 50.0'),
                                      ("get_week_summary", '"last_lb": 15.0', '"last_lb": 50.0')):
         assert theirs in hers[tool] and not_theirs not in hers[tool] and not_theirs in his[tool]
-    assert call(mcp, "get_coach_notes", ANA_KEY)["review"] is None
+    assert call(mcp, "get_coach_notes", ANA)["review"] is None
 
 
 def test_someone_new_gets_the_defaults_and_nothing_is_saved(mcp, member):
     member()
-    assert call(mcp, "get_profile", ANA_KEY)["goals"] == []
-    assert call(mcp, "list_workouts", ANA_KEY)["workouts"] == []
-    week = call(mcp, "get_week_summary", ANA_KEY)
+    assert call(mcp, "get_profile", ANA)["goals"] == []
+    assert call(mcp, "list_workouts", ANA)["workouts"] == []
+    week = call(mcp, "get_week_summary", ANA)
     assert week["this_week"]["workouts"] == 0 and week["streak"]["weeks"] == 0
     with new_session(2) as db:
         assert db.get(Setting, 2) is None
@@ -206,11 +161,12 @@ def test_the_reader_needs_a_person(settings):
 # ------------------------------------------------------------------ the database login
 
 
-def test_the_login_can_read_only_what_the_tools_need(settings, login):
+def test_the_login_can_read_only_what_the_tools_need(settings):
     engine = reader.get_engine()
     with app_db.get_engine().connect() as conn:
         tables = set(conn.execute(text("select tablename from pg_tables where schemaname = 'public'")).scalars())
-    assert {"auth_sessions", "auth_identities", "auth_nonces", "invites"} <= tables - set(role.GRANTS)
+    assert {"auth_sessions", "auth_identities", "auth_nonces", "invites",
+            "oauth_clients", "oauth_grants", "oauth_tokens"} <= tables - set(role.GRANTS)
     for t in tables:
         with engine.connect() as conn:
             if t in role.GRANTS:
@@ -246,6 +202,22 @@ def test_it_will_not_start_on_the_apps_own_login_or_on_none(settings):
     with pytest.raises(RuntimeError, match="MCP_DATABASE_URL"):
         reader.check_read_only()
     settings()
+
+
+def test_the_sign_in_login_sees_and_changes_only_sign_ins(settings):
+    store.check_login()
+    with app_db.get_engine().connect() as conn:
+        tables = set(conn.execute(text("select tablename from pg_tables where schemaname = 'public'")).scalars())
+    for t in tables - set(role.OAUTH_WRITES) - set(role.OAUTH_READS):
+        with store.get_engine().connect() as conn, pytest.raises(DBAPIError, match="permission denied"):
+            conn.execute(text(f"select * from {t} limit 1"))
+    for change in ("update users set name = 'x'", "insert into auth_identities (user_id, provider, subject) values (1, 'apple', 'x')",
+                   "delete from set_logs", "select is_owner from users", "create table mine (id int)"):
+        with store.get_engine().connect() as conn, pytest.raises(DBAPIError, match="permission denied"):
+            conn.execute(text(change))
+    settings(OAUTH_DATABASE_URL=app_db.get_engine().url.render_as_string(hide_password=False))
+    with pytest.raises(RuntimeError, match="too much"):
+        store.check_login()
 
 
 def test_every_personal_table_is_one_the_tools_may_read():

@@ -13,12 +13,13 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp_types import ToolAnnotations
 from pydantic import Field
-from starlette.applications import Starlette
+from starlette.types import ASGIApp
 
 from .. import __version__
 from . import data
 from .auth import Auth, build_auth, current_user_id
 from .config import get_mcp_settings
+from .gate import Gate, log_tool_calls
 from .reader import reader
 
 INSTRUCTIONS = (
@@ -32,7 +33,7 @@ READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempot
 def build_server(auth: Auth | None = None) -> MCPServer:
     auth = auth or build_auth()
     server = MCPServer("forge-lab", title="Forge Lab", version=__version__, instructions=INSTRUCTIONS,
-                       token_verifier=auth.verifier, auth=auth.settings)
+                       token_verifier=auth.verifier, auth=auth.settings, middleware=[log_tool_calls])
 
     @server.tool(title="Training profile", annotations=READ_ONLY)
     def get_profile() -> data.Profile:
@@ -70,10 +71,12 @@ def build_server(auth: Auth | None = None) -> MCPServer:
     return server
 
 
-def build_app(auth: Auth | None = None) -> Starlette:
-    hosts = [h.strip() for h in get_mcp_settings().allowed_hosts.split(",") if h.strip()]
+def build_app(auth: Auth | None = None) -> ASGIApp:
+    auth, public = auth or build_auth(), get_mcp_settings().public_url
     # Stateless: every request stands alone with its own token, so one person's can't carry over to another.
-    return build_server(auth).streamable_http_app(
+    app = build_server(auth).streamable_http_app(
         streamable_http_path="/mcp", stateless_http=True, json_response=True,
         transport_security=TransportSecuritySettings(
-            allowed_hosts=hosts, allowed_origins=[f"http://{h}" for h in hosts]))
+            allowed_hosts=[public.split("://")[1]], allowed_origins=[public]))
+    app.router.routes.extend(auth.routes)
+    return Gate(app)

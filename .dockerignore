@@ -8,3 +8,5 @@ server/backups
 server/rclone
 server/restore
 ios
+**/*.p8
+**/*.pem

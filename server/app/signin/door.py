@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..auth import hash_token, now, open_session
-from ..models import AuthIdentity, AuthSession, Invite, User
+from ..models import AuthIdentity, AuthSession, Invite, OAuthGrant, User
 
 INVITE_DAYS = 7
 OWNER_CODE_DAYS = 1
@@ -65,8 +65,9 @@ def lock_user(db: Session, user_id: int) -> User | None:
 
 
 def sign_out_everywhere(db: Session, user_id: int) -> None:
-    db.execute(update(AuthSession).where(AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None))
-               .values(revoked_at=now()))
+    """Their phones, and any AI client they connected."""
+    for kind in (AuthSession, OAuthGrant):
+        db.execute(update(kind).where(kind.user_id == user_id, kind.revoked_at.is_(None)).values(revoked_at=now()))
 
 
 def enter(db: Session, provider: str, subject: str, *, invite_code: str | None = None, name: str | None = None,

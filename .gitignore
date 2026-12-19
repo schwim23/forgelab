@@ -21,3 +21,6 @@ ios/Tools/.build/
 .swiftpm/
 server/rclone/
 server/restore/
+# Apple and other private keys
+*.p8
+*.pem

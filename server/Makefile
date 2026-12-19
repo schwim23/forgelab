@@ -1,7 +1,7 @@
 # Run from server/. Everything runs in Docker; nothing is installed on the host.
 COMPOSE := docker compose
 
-.PHONY: up down restart logs ps build test test-unit openapi owner-code migrate revision backup-now offsite-now offsite-setup offsite-list psql mcp-role mcp-key mcp-up mcp-down mcp-logs
+.PHONY: up down restart logs ps build test test-unit openapi owner-code migrate revision backup-now offsite-now offsite-setup offsite-list psql mcp-role mcp-connections mcp-disconnect mcp-up mcp-down mcp-logs
 
 up:            ## build and start the stack
 	$(COMPOSE) up -d --build
@@ -34,11 +34,14 @@ openapi: build ## export shared/openapi.json and docs/api.md
 owner-code:    ## a one-time code that makes your Sign in with Apple the owner's
 	$(COMPOSE) exec api python -m app.owner_code
 
-mcp-role:      ## make or update the MCP server's read-only database login
+mcp-role:      ## make or update the MCP server's two database logins
 	$(COMPOSE) run --rm -T api python -m app.mcp_server.role
 
-mcp-key:       ## a temporary MCP key for local testing: the owner's, or make mcp-key FOR=<user id>
-	$(COMPOSE) run --rm -T api python -m app.mcp_server.keys $(FOR)
+mcp-connections:  ## which AI clients are connected, and as whom
+	$(COMPOSE) run --rm -T api python -m app.mcp_server.connections
+
+mcp-disconnect:   ## cut one off: make mcp-disconnect ID=<number>, or ID=all
+	$(COMPOSE) run --rm -T api python -m app.mcp_server.connections off $(ID)
 
 mcp-up:        ## build and start the MCP server on 127.0.0.1
 	$(COMPOSE) --profile mcp up -d --build mcp
