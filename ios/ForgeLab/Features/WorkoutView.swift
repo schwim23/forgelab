@@ -77,14 +77,7 @@ struct WorkoutView: View {
             .labelStyle(.iconOnly).font(.title2)
             .foregroundStyle(app.voice.on ? Color.ember : Color.ash)
             if app.cast.available { CastButton().frame(width: 28, height: 28).accessibilityLabel("Cast to a TV") }
-            Menu {
-                Button("Show on an Apple TV", systemImage: "airplayvideo") { tvHelp = true }
-                Button("Add a note", systemImage: "note.text") { noting = true }
-                Button("End the workout", systemImage: "stop.fill", role: .destructive) { ending = true }
-            } label: {
-                Image(systemName: "ellipsis.circle").font(.title2)
-            }
-            .accessibilityLabel("More")
+            MoreMenu(tvHelp: $tvHelp, noting: $noting, ending: $ending)
         }
         .padding(.top, 8)
     }
@@ -333,5 +326,24 @@ private struct MicLevel: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// Its own view, so the Workout screen's clock (four redraws a second) doesn't rebuild the menu while
+/// it's open: a menu rebuilt as it opens can stay up and ignore taps.
+private struct MoreMenu: View {
+    @Binding var tvHelp: Bool
+    @Binding var noting: Bool
+    @Binding var ending: Bool
+
+    var body: some View {
+        Menu {
+            Button("Show on an Apple TV", systemImage: "airplayvideo") { tvHelp = true }
+            Button("Add a note", systemImage: "note.text") { noting = true }
+            Button("End the workout", systemImage: "stop.fill", role: .destructive) { ending = true }
+        } label: {
+            Image(systemName: "ellipsis.circle").font(.title2)
+        }
+        .accessibilityLabel("More")
     }
 }
