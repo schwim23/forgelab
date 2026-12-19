@@ -26,6 +26,8 @@ final class AppModel {
     var person: Int { me?.id ?? 0 }
     /// Goes up whenever someone signs in or out, so an answer to an older question can be dropped.
     private(set) var visit = 0
+    /// Just signed in, and their settings are on the way.
+    private(set) var settingUp = false
     /// Said once on the sign-in screen: why you're there, or what's still waiting to be sent.
     var signInNote: String?
     private let defaults: UserDefaults
@@ -108,8 +110,8 @@ final class AppModel {
 
     var client: Client? { token == nil ? nil : client(token: token) }
 
-    func client(token: String?, timeout: TimeInterval = 15) -> Client? {
-        Server.client(token: token, timeout: timeout, transport: transport) { [weak self] refused in await self?.refused(refused) }
+    func client(token: String?, timeout: TimeInterval = 15, nulls: [Clearable] = []) -> Client? {
+        Server.client(token: token, timeout: timeout, transport: transport, nulls: nulls) { [weak self] refused in await self?.refused(refused) }
     }
 
     /// For calls that wait on the coach: day shaping, gym descriptions, reviews.
@@ -138,7 +140,12 @@ final class AppModel {
         self.token = token
         signInNote = nil
         become(me)
-        Task { await queue.flush() }
+        settingUp = settings == nil
+        Task {
+            try? await loadSettings()  // the goals question comes before the first screen
+            settingUp = false
+            await queue.flush()
+        }
     }
 
     private func become(_ new: Schemas.MeOut?) {
@@ -254,7 +261,11 @@ final class AppModel {
         coachStatus = nil
         tab = .today
         request = Self.newRequest
-        request.profile = ProfilePick.resolve(.load(defaults, person: person), available: profiles.map(\.id), now: Date())
+        request.profile = startProfile
+    }
+
+    private var startProfile: String {
+        Self.startProfile(settings, .load(defaults, person: person), available: profiles.map(\.id))
     }
 
     /// Throws if someone signed in or out since `visit`: the answer belongs to whoever asked.
@@ -344,7 +355,8 @@ final class AppModel {
         planProfile = profile
         save("plan", plan)
         save("planProfile", planProfile)
-        ProfilePick(id: profile, lastUsed: Date()).save(defaults, person: person)
+        ProfilePick(id: profile, lastUsed: Date(), sent: settings?.equipmentProfile == profile).save(defaults, person: person)
+        Task { await keepProfile(profile) }
     }
 
     // MARK: Profiles
@@ -524,10 +536,55 @@ final class AppModel {
         case .ok(let ok):
             let new = try ok.body.json
             try still(visit)
-            settings = new
-            save("settings", settings)
+            take(new)
+            await sendPick()
         case .undocumented(let code, let payload): throw await APIError.from(code, payload)
         }
+    }
+
+    /// New settings from the server. Build moves to their equipment, unless something else is picked there.
+    func take(_ new: Schemas.SettingsOut) {
+        let before = startProfile
+        settings = new
+        save("settings", settings)
+        if request.profile == before { request.profile = startProfile }
+    }
+
+    /// A gym picked before the server kept them goes there once, unless it already has another.
+    private func sendPick() async {
+        guard let pick = ProfilePick.load(defaults, person: person), pick.sent != true else { return }
+        // Picked with no connection: it's the newest word, Home included.
+        if pick.sent == false { return await keepProfile(pick.id, lastUsed: pick.lastUsed) }
+        let id = ProfilePick.resolve(pick, available: profiles.map(\.id), now: Date())
+        if id == ProfilePick.home || settings?.equipmentProfile != ProfilePick.home {
+            ProfilePick(id: pick.id, lastUsed: pick.lastUsed, sent: true).save(defaults, person: person)
+            request.profile = startProfile
+            return
+        }
+        await keepProfile(id, lastUsed: pick.lastUsed)
+    }
+
+    /// Keeps the gym used in Build, here and on the server. With no connection it goes next time.
+    private func keepProfile(_ id: String, lastUsed: Date = Date()) async {
+        let start = visit
+        ProfilePick(id: id, lastUsed: lastUsed, sent: settings?.equipmentProfile == id).save(defaults, person: person)
+        guard settings != nil, settings?.equipmentProfile != id else { return }
+        do {
+            try await updateSettings(.init(equipmentProfile: id))
+            guard start == visit else { return }
+            ProfilePick(id: id, lastUsed: lastUsed, sent: true).save(defaults, person: person)
+        } catch let error as APIError where error.isPermanent && start == visit {
+            ProfilePick.clear(defaults, person: person)  // deleted since, say
+        } catch {}
+    }
+
+    /// The equipment chosen in Settings stays until it's changed, however long it goes unused.
+    func setEquipment(_ id: String) async throws {
+        let start = visit
+        try await updateSettings(.init(equipmentProfile: id))
+        guard start == visit else { return }
+        ProfilePick.clear(defaults, person: person)
+        request.profile = startProfile
     }
 
     func logOutside(_ kind: Schemas.OutsideKind, minutes: Int?) async throws {

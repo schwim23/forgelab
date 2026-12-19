@@ -177,7 +177,7 @@ struct SignInOptions: View {
                 Button("Another number, or a new code") { code = ""; flow.otherNumber() }.font(.footnote)
             } else {
                 HStack {
-                    TextField("(908) 555-0123", text: $number)
+                    TextField("Phone number", text: $number)
                         .keyboardType(.phonePad).textContentType(.telephoneNumber).textFieldStyle(.roundedBorder)
                     Button("Text me a code") { Task { await flow.sendCode(to: number) } }
                         .buttonStyle(.bordered).disabled(number.filter(\.isNumber).count < 8 || flow.busy)

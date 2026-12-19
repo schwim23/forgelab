@@ -15,6 +15,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 AccountSection()
+                TrainingSection()
                 Section("Server") {
                     Text(Server.url?.absoluteString ?? "None in this build").textSelection(.enabled)
                     Text("Set in ios/Config/Server.xcconfig. The iPhone needs the Tailscale app on.")
@@ -68,7 +69,10 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .toolbar { Button("Done") { dismiss() } }
-            .task { try? await app.loadProfiles() }
+            .task {
+                try? await app.loadProfiles()
+                try? await app.loadSettings()
+            }
             .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
                 if let editing { ProfileEditor(editing: editing) }
             }

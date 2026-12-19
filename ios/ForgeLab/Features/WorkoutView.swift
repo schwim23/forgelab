@@ -55,7 +55,7 @@ struct WorkoutView: View {
                  : "Open Control Center, tap Screen Mirroring and pick your Apple TV. The TV shows the workout big; the phone stays the controller.")
         }
         .alert("Note", isPresented: $noting) {
-            TextField("Shoulder feels tight", text: $noteText)
+            TextField("How it feels, or anything to remember", text: $noteText)
             Button("Save") { controller.note(noteText); noteText = "" }
             Button("Cancel", role: .cancel) { noteText = "" }
         }

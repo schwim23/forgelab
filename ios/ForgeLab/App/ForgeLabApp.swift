@@ -32,6 +32,10 @@ struct Root: View {
             // A workout that was running when the token stopped working carries on; signing in waits for its end.
             if app.token == nil && app.workout == nil {
                 SignInView(app: app)
+            } else if app.settingUp && app.workout == nil {
+                ProgressView("Getting your settings…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if app.needsGoals && app.workout == nil {
+                GoalsStep()
             } else {
                 tabs
             }
@@ -43,6 +47,7 @@ struct Root: View {
         .task {
             await app.checkHealth()
             try? await app.loadMe()
+            try? await app.loadSettings()
             await app.queue.flush()
         }
         // A tap on the Live Activity, or coming back to the app, goes to the running workout.
@@ -55,6 +60,7 @@ struct Root: View {
             Task {
                 await app.checkHealth()
                 try? await app.loadMe()
+                try? await app.loadSettings()
                 await app.queue.flush()
             }
         }

@@ -13,7 +13,7 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     if let health = app.health { Problem(text: health) }
                     recommendation
-                    Week(history: app.history)
+                    Week(history: app.history, names: app.classNames)
                     outside
                     SyncLine()
                 }
@@ -58,11 +58,11 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Done somewhere else").font(.headline)
             HStack {
-                Button("Log Alpha Fit") { log(.alphaFit, minutes: nil, "Alpha Fit") }
+                Button("Log \(app.classNames.title(.alphaFit))") { log(.alphaFit, minutes: nil) }
                     .buttonStyle(.bordered)
-                Menu("Log Peloton class") {
+                Menu("Log \(app.classNames.title(.peloton))") {
                     ForEach([20, 30, 45, 60], id: \.self) { m in
-                        Button("\(m) minutes") { log(.peloton, minutes: m, "a \(m)-minute Peloton class") }
+                        Button("\(m) minutes") { log(.peloton, minutes: m) }
                     }
                 }
                 .buttonStyle(.bordered)
@@ -71,11 +71,11 @@ struct TodayView: View {
         }
     }
 
-    private func log(_ kind: Schemas.OutsideKind, minutes: Int?, _ name: String) {
+    private func log(_ kind: Schemas.OutsideKind, minutes: Int?) {
         Task {
             do {
                 try await app.logOutside(kind, minutes: minutes)
-                logged = "Logged \(name) for today."
+                logged = app.classNames.logged(kind, minutes: minutes)
                 await refresh()
             } catch {
                 logged = describe(error)
@@ -98,6 +98,7 @@ struct TodayView: View {
 /// Monday to Sunday: a dot for each day with a session here, a ring for a class elsewhere.
 struct Week: View {
     let history: Schemas.HistoryOut?
+    let names: ClassNames
 
     var body: some View {
         let days = Self.thisWeek()
@@ -119,7 +120,7 @@ struct Week: View {
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide))): \(session ? "workout" : outside.map { $0.kind == .alphaFit ? "Alpha Fit" : "Peloton" } ?? "nothing")")
+                .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide))): \(session ? "workout" : outside.map { names.name($0.kind) } ?? "nothing")")
             }
         }
         .padding(.vertical, 4)

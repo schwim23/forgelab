@@ -18,7 +18,7 @@ struct HistoryView: View {
                         ForEach(history.sessions, id: \.id) { SessionRow(session: $0, travel: app.travelSessions[$0.id]) }
                         ForEach(history.outside, id: \.id) { outside in
                             HStack {
-                                Text(outside.kind == .alphaFit ? "Alpha Fit" : "Peloton class")
+                                Text(app.classNames.title(outside.kind))
                                 Spacer()
                                 Text([outside.minutes.map { "\($0) min" }, outside.date.shortDay].compactMap { $0 }.joined(separator: ", "))
                                     .foregroundStyle(Color.ash)

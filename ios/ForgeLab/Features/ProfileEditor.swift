@@ -45,7 +45,7 @@ struct ProfileEditor: View {
 
     @ViewBuilder private var describeSection: some View {
         Section {
-            TextField("Profile name, e.g. Marriott Austin", text: $name)
+            TextField("Profile name, e.g. Hotel gym", text: $name)
             TextField("Dumbbells 5 to 50, two treadmills, a spin bike, a cable crossover", text: $text, axis: .vertical)
                 .lineLimit(3...6)
             Button(working ? "Reading it…" : "Fill the checklist") { Task { await describe() } }
@@ -78,7 +78,7 @@ struct ProfileEditor: View {
 
     @ViewBuilder private var checklistSections: some View {
         Section("Name") {
-            TextField("Marriott Austin", text: $name)
+            TextField("Hotel gym", text: $name)
         }
         if let draft {
             Section {

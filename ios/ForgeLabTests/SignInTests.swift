@@ -12,10 +12,12 @@ private let history = #"{"days":90,"sessions":[],"outside":[],"moves":[]}"#
 
     /// Runs with an empty Keychain, and puts back what was there.
     private func clean(_ body: (TestPhone) async throws -> Void) async throws {
-        let before = Keychain.token
-        Keychain.save("")
-        defer { Keychain.save(before ?? "") }
-        try await body(TestPhone())
+        try await KeychainLock.shared.run {
+            let before = Keychain.token
+            Keychain.save("")
+            defer { Keychain.save(before ?? "") }
+            try await body(TestPhone())
+        }
     }
 
     private func cached(_ phone: TestPhone) -> [String] {

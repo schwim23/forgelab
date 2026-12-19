@@ -8,6 +8,8 @@ struct ProfilePick: Codable, Equatable, Sendable {
 
     var id: String
     var lastUsed: Date
+    /// The server has it too. Nil on a pick from before it was kept there.
+    var sent: Bool?
 
     /// The profile to start on. `available` is what GET /profiles last said; empty means not loaded yet.
     static func resolve(_ saved: ProfilePick?, available: [String], now: Date) -> String {

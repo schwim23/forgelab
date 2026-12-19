@@ -19,7 +19,8 @@ enum Server {
     /// `timeout` is longer for calls that wait on the coach (the server gives it up to 25 seconds).
     /// `refused` hears of a token the server no longer takes.
     static func client(token: String?, url: URL? = Server.url, timeout: TimeInterval = 15,
-                       transport: (any ClientTransport)? = nil, refused: @escaping @Sendable (String) async -> Void = { _ in }) -> Client? {
+                       transport: (any ClientTransport)? = nil, nulls: [Clearable] = [],
+                       refused: @escaping @Sendable (String) async -> Void = { _ in }) -> Client? {
         guard let url else { return nil }
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = timeout
@@ -27,7 +28,7 @@ enum Server {
             serverURL: url,
             configuration: .init(dateTranscoder: ServerDates()),
             transport: transport ?? URLSessionTransport(configuration: .init(session: URLSession(configuration: config))),
-            middlewares: [Bearer(token: token, refused: refused)]
+            middlewares: [Nulls(fields: nulls), Bearer(token: token, refused: refused)]
         )
     }
 }

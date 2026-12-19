@@ -63,3 +63,17 @@ final class TestPhone {
         #"{"id":\#(id),"name":"\#(name)","is_owner":\#(owner),"identities":[]}"#
     }
 }
+
+/// Tests that sign in share the simulator's one Keychain, so they take turns, across suites too.
+@MainActor
+final class KeychainLock {
+    static let shared = KeychainLock()
+    private var busy = false
+
+    func run(_ body: () async throws -> Void) async throws {
+        while busy { try await Task.sleep(for: .milliseconds(5)) }
+        busy = true
+        defer { busy = false }
+        try await body()
+    }
+}
