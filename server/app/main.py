@@ -72,6 +72,8 @@ async def weekly_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    if get_settings().auth_dev_login:
+        log.warning("AUTH_DEV_LOGIN is on: test logins work without any proof. Turn it off on a real server.")
     task = asyncio.create_task(weekly_loop())
     yield
     task.cancel()

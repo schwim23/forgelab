@@ -48,6 +48,7 @@ class Providers(BaseModel):
     google_client_id: str | None = Field(description="Null when Google sign-in is off")
     phone: bool
     phone_codes_in_log: bool = Field(description="No text service is set up: the code is in the server's log")
+    dev: bool = Field(description="Test logins are on: never on a real server")
 
 
 class NonceOut(BaseModel):
@@ -88,6 +89,10 @@ class PhoneStarted(BaseModel):
 class PhoneVerify(SignInBase):
     phone: str = Field(max_length=32)
     code: str = Field(pattern=r"^\d{6}$")
+
+
+class DevIn(SignInBase):
+    login: str = Field(min_length=1, max_length=40, pattern=r"^[a-z0-9-]+$")
 
 
 class SignInOut(BaseModel):

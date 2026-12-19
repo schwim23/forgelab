@@ -64,7 +64,7 @@ ROUTES = {
 }
 # Open without a token: they hold nobody's data (test_signin.py).
 OPEN = {("GET", "/health"), ("GET", "/auth/providers"), ("POST", "/auth/nonce"), ("POST", "/auth/apple"), ("POST", "/auth/google"),
-        ("POST", "/auth/phone/start"), ("POST", "/auth/phone/verify")}
+        ("POST", "/auth/phone/start"), ("POST", "/auth/phone/verify"), ("POST", "/auth/dev")}
 OWNED_TABLES = sorted(m.local_table.name for m in Base.registry.mappers if issubclass(m.class_, UserOwned))
 
 

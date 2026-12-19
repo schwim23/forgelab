@@ -7,6 +7,22 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
 | Method and path | What it does |
 | --- | --- |
 | GET /health | Liveness, database check, app version |
+| GET /auth/providers | Which ways to sign in this server has |
+| POST /auth/nonce | A single-use nonce for Apple or Google, good for 10 minutes |
+| POST /auth/apple | Sign in with Apple |
+| POST /auth/google | Sign in with Google |
+| POST /auth/phone/start | Text a 6-digit code to a phone |
+| POST /auth/phone/verify | Sign in with the code from the text |
+| POST /auth/dev | Test login, only with AUTH_DEV_LOGIN=true |
+| GET /me | Who you're signed in as |
+| PATCH /me | Change your name |
+| GET /me/sessions | Phones you're signed in on |
+| DELETE /me/sessions/{session_id} | Sign a phone out |
+| POST /auth/sign-out | Sign out: this token stops working |
+| GET /household | Members and open invites (owner only) |
+| POST /household/invites | A one-time invite code, shown once, good for 7 days (owner only) |
+| DELETE /household/invites/{invite_id} | Cancel an unused invite (owner only) |
+| DELETE /household/members/{user_id} | Remove a member: signed out everywhere, data kept (owner only) |
 | GET /settings | Pace zones, max heart rate, equipment, banned and favorite moves |
 | PUT /settings | Change any of the settings |
 | GET /profiles | Equipment profiles: Home first, then saved travel profiles |
@@ -36,9 +52,16 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
 
 ## Conventions
 
-- **Auth.** Every endpoint except `GET /health` needs `Authorization: Bearer <device token>`.
-  A missing or unknown token gets `401`. Tokens come from `python -m app.tokens create <name>`
-  on Prometheus and are stored hashed.
+- **Auth.** Every endpoint except `GET /health` and signing in needs `Authorization: Bearer <token>`.
+  A missing, unknown or revoked token gets `401`. Signing in gives a token; one from
+  `python -m app.tokens create <name>` on Prometheus signs in as the owner. Both are stored hashed.
+- **Signing in.** `GET /auth/providers` says what's on. Apple and Google: get a nonce from
+  `POST /auth/nonce`, give Apple its SHA-256 (hex) or Google the value itself, and send the provider's
+  token back with the nonce. Phone: `POST /auth/phone/start`, then `/auth/phone/verify`. Someone new
+  gets `403` without a good `invite_code`; the same token or code can be sent again with one. `link:
+  true` with a bearer token adds that way of signing in to the account you're in.
+- **Whose data.** Everything is the signed-in person's own, except equipment profiles and the
+  exercise catalog, which are the household's. Someone else's id is a `404`.
 - **Plan JSON.** `plan: focus, minutes, parts[]`; `part: kind, minutes, rounds, steps[]`;
   `step: type, exercise_id, name, cue, sets, reps_low, reps_high, weight_lb, seconds,
   distance_mi, zone, target_mph, swap_options[]`. Parts with no time are left out, so a

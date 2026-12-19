@@ -7,7 +7,7 @@ from ..auth import SignedIn, maybe_signed_in
 from ..config import get_settings
 from ..db import get_db
 from ..schemas import (
-    AppleIn, GoogleIn, NonceOut, PhoneStart, PhoneStarted, PhoneVerify, Providers, SignInBase, SignInOut,
+    AppleIn, DevIn, GoogleIn, NonceOut, PhoneStart, PhoneStarted, PhoneVerify, Providers, SignInBase, SignInOut,
 )
 from ..signin import phone as phones
 from ..signin.door import enter
@@ -22,7 +22,8 @@ router = APIRouter(prefix="/auth", tags=["sign in"])
 def providers() -> Providers:
     s = get_settings()
     return Providers(apple=bool(s.apple_bundle_id), google_client_id=s.google_client_id or None,
-                     phone=get_sender() is not None, phone_codes_in_log=s.sms_sender == "fake")
+                     phone=get_sender() is not None, phone_codes_in_log=s.sms_sender == "fake",
+                     dev=s.auth_dev_login)
 
 
 @router.post("/nonce", response_model=NonceOut, status_code=201,
@@ -86,3 +87,12 @@ def phone_start(body: PhoneStart, sender: SmsSender = Depends(_sender),
 def phone_verify(body: PhoneVerify, _: SmsSender = Depends(_sender), db: Session = Depends(get_db),
                  who: SignedIn | None = Depends(maybe_signed_in)) -> SignInOut:
     return _enter(db, "phone", phones.verify(db, body.phone, body.code), body, who)
+
+
+@router.post("/dev", response_model=SignInOut, summary="Test login, only with AUTH_DEV_LOGIN=true")
+def dev(body: DevIn, db: Session = Depends(get_db),
+        who: SignedIn | None = Depends(maybe_signed_in)) -> SignInOut:
+    """Nothing is proved, so it's off by default. New people still need an invite."""
+    if not get_settings().auth_dev_login:
+        raise HTTPException(404, "Test login is off on this server")
+    return _enter(db, "dev", body.login, body, who)

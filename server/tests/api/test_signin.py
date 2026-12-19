@@ -374,3 +374,25 @@ def test_the_same_id_at_two_providers_is_two_people(client, code, nonce, google_
     assert client.post("/auth/google", json=body).status_code == 403
     g = client.post("/auth/google", json={**body, "invite_code": code("G")})
     assert a.json()["me"]["id"] != g.json()["me"]["id"]
+
+
+# --------------------------------------------------------------------------- test login
+
+
+def test_dev_login_is_off_by_default(client, code):
+    from app.config import Settings
+
+    assert Settings.model_fields["auth_dev_login"].default is False
+    assert client.get("/auth/providers").json()["dev"] is False
+    assert client.post("/auth/dev", json={"login": "ana", "invite_code": code()}).status_code == 404
+
+
+def test_dev_login_still_needs_an_invite(client, code, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "auth_dev_login", True)
+    assert client.post("/auth/dev", json={"login": "ana"}).status_code == 403
+    r = client.post("/auth/dev", json={"login": "ana", "invite_code": code("Ana")})
+    assert r.status_code == 200 and r.json()["me"]["name"] == "Ana"
+    assert client.post("/auth/dev", json={"login": "ana"}).json()["me"]["id"] == r.json()["me"]["id"]
+    assert client.post("/auth/dev", json={"login": "mike", "invite_code": ""}).status_code == 403  # not the owner
