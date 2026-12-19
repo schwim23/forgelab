@@ -166,6 +166,7 @@ nothing, and `forgelab_oauth` keeps the sign-ins and can't see any training. It 
 1. In the Apple developer account, make a Services ID with Sign in with Apple, grouped with the app's App ID, with the
    return URL `<MCP_PUBLIC_URL>/oauth/apple/callback`. Make a Sign in with Apple key for the same App ID.
 2. Fill in the `MCP_` lines of `.env` (`.env.example` says how). Keep the `.p8` file out of the repo.
+   `scripts/mcp-env-check.sh` checks them, and `TS_AUTHKEY` below, without showing any.
 3. Run:
 
 ```sh
