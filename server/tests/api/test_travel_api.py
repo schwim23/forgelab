@@ -92,7 +92,7 @@ def test_travel_sets_do_not_move_home_progression(client, auth):
     from app.services import load_history, load_library  # noqa: F401
     from app.db import new_session
 
-    with new_session() as db:
+    with new_session(1) as db:
         home = load_history(db, today(), "home")
         hotel = load_history(db, today(), "hotel", load_library(db, "hotel"))
         assert [max(s.weight_lb for s in r[1]) for r in home.sets["goblet_squat"]] == [50]

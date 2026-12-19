@@ -1,6 +1,7 @@
 import logging
 import threading
 import uuid
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
@@ -56,7 +57,11 @@ def start_session(body: SessionCreate, db: Session = Depends(get_db)) -> Session
     row = SessionRow(id=body.id or uuid.uuid4(), plan_id=body.plan_id,
                      started_at=body.started_at or _now(), status="active", sore=[], notes=[])
     db.add(row)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:  # the id is someone else's session
+        db.rollback()
+        raise HTTPException(404, "No such session") from exc
     return SessionOut(id=row.id, plan_id=row.plan_id, started_at=row.started_at, status=row.status)
 
 
@@ -78,15 +83,15 @@ def post_events(session_id: uuid.UUID, body: EventsIn, db: Session = Depends(get
     for ev in body.events:
         if isinstance(ev, SetEvent):
             res = db.execute(insert(SetLog).values(
-                session_id=s.id, client_id=ev.client_id, exercise_id=ev.exercise_id,
+                user_id=s.user_id, session_id=s.id, client_id=ev.client_id, exercise_id=ev.exercise_id,
                 set_no=ev.set_no, reps=ev.reps, weight_lb=ev.weight_lb, rir=ev.rir,
                 logged_at=ev.at or _now(),
-            ).on_conflict_do_nothing(index_elements=["client_id"]).returning(SetLog.id))
+            ).on_conflict_do_nothing(index_elements=["user_id", "client_id"]).returning(SetLog.id))
         elif isinstance(ev, RunEvent):
             res = db.execute(insert(RunSegment).values(
-                session_id=s.id, client_id=ev.client_id, zone=ev.zone, distance_mi=ev.distance_mi,
+                user_id=s.user_id, session_id=s.id, client_id=ev.client_id, zone=ev.zone, distance_mi=ev.distance_mi,
                 target_mph=ev.target_mph, actual_mph=ev.actual_mph, seconds=ev.seconds,
-            ).on_conflict_do_nothing(index_elements=["client_id"]).returning(RunSegment.id))
+            ).on_conflict_do_nothing(index_elements=["user_id", "client_id"]).returning(RunSegment.id))
         else:
             if ev.client_id in seen_note_ids:
                 duplicates += 1
@@ -166,19 +171,20 @@ def finish(session_id: uuid.UUID, body: FinishIn, tasks: BackgroundTasks,
                                     reps_low=t.reps_low, reps_high=t.reps_high,
                                     progressed=t.progressed, at_max=t.at_max))
     db.commit()
-    tasks.add_task(write_session_review, s.id, coach)
+    tasks.add_task(write_session_review, s.user_id, s.id, coach)
     return FinishOut(session_id=s.id, new_bests=bests, next_weights=nexts)
 
 
 # The app may ask for the recap while the background task is still writing it. One at a time, so the
 # second finds the first's review instead of paying for another and hitting the one-per-session rule.
-_review_lock = threading.Lock()
+# One lock a person, so nobody waits for someone else's review.
+_review_locks: defaultdict[int, threading.Lock] = defaultdict(threading.Lock)
 
 
 def _session_review(db: Session, s: SessionRow, coach: Coach | None) -> CoachReview:
     find = select(CoachReview).where(CoachReview.session_id == s.id)
     session_id, day = s.id, local_date(s.started_at)
-    with _review_lock:
+    with _review_locks[s.user_id]:
         row = db.scalar(find)
         if row is None:
             try:
@@ -192,11 +198,11 @@ def _session_review(db: Session, s: SessionRow, coach: Coach | None) -> CoachRev
     return row
 
 
-def write_session_review(session_id: uuid.UUID, coach: Coach | None) -> None:
+def write_session_review(user_id: int, session_id: uuid.UUID, coach: Coach | None) -> None:
     """After a workout: the session's progress review, whose headline is the recap. Runs after
     the finish response is sent, in its own db session; a failure never touches the session."""
     try:
-        with new_session() as db:
+        with new_session(user_id) as db:
             _session_review(db, db.get(SessionRow, session_id), coach)
     except Exception:  # noqa: BLE001 - a review must never break finishing a workout
         log.exception("session review failed for %s", session_id)

@@ -7,7 +7,7 @@ from datetime import date as Date
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from .planner.types import ZONES, Focus, Intensity, Plan, Step, Zone
 
@@ -18,6 +18,63 @@ class Health(BaseModel):
     status: Literal["ok", "degraded"]
     db: Literal["ok", "error"]
     version: str
+
+
+# --------------------------------------------------------------------------- account, household
+
+PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+
+class IdentityOut(BaseModel):
+    provider: Literal["apple", "phone", "google", "dev"]
+    label: str | None = Field(description="For a phone, its last digits; null otherwise")
+
+
+class MeOut(BaseModel):
+    id: int
+    name: str
+    is_owner: bool
+    identities: list[IdentityOut]
+
+
+class MeUpdate(BaseModel):
+    name: PersonName
+
+
+class PhoneSession(BaseModel):
+    id: int
+    device: str
+    created_at: datetime
+    last_used_at: datetime
+    current: bool
+
+
+class Member(BaseModel):
+    id: int
+    name: str
+    is_owner: bool
+    joined: datetime
+    providers: list[str]
+
+
+class InviteCreate(BaseModel):
+    name: PersonName | None = Field(None, description="Who it's for; becomes their name in the app")
+
+
+class InviteOut(BaseModel):
+    id: int
+    name: str | None
+    created_at: datetime
+    expires_at: datetime
+
+
+class InviteMade(InviteOut):
+    code: str = Field(description="Shown only in this answer, e.g. K7QMB-X2RTN")
+
+
+class HouseholdOut(BaseModel):
+    members: list[Member]
+    invites: list[InviteOut] = Field(description="Unused and still good; codes are never shown again")
 
 
 # --------------------------------------------------------------------------- settings

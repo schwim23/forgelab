@@ -15,7 +15,7 @@ from ..coach.client import Coach, get_coach, off_reason
 from ..coach.review import apply_suggestion, write_review
 from ..coach.shape import DayInput, settle, shape_day
 from ..config import get_settings, today
-from ..db import get_db
+from ..db import current_user_id, get_db
 from ..models import BodyWeight, CoachReview, PlanRow
 from ..planner import recommend
 from ..schemas import (
@@ -129,8 +129,8 @@ def dismiss(review_id: int, index: int, db: Session = Depends(get_db)) -> Review
 @router.post("/body-weight", response_model=BodyWeightOut, status_code=201,
              summary="Log body weight (idempotent by client_id)")
 def add_body_weight(body: BodyWeightIn, db: Session = Depends(get_db)) -> BodyWeightOut:
-    db.execute(insert(BodyWeight).values(client_id=body.client_id, date=body.date, lb=body.lb)
-               .on_conflict_do_nothing(index_elements=["client_id"]))
+    db.execute(insert(BodyWeight).values(user_id=current_user_id(db), client_id=body.client_id, date=body.date, lb=body.lb)
+               .on_conflict_do_nothing(index_elements=["user_id", "client_id"]))
     db.commit()
     return BodyWeightOut(date=body.date, lb=body.lb)
 

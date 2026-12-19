@@ -7,14 +7,17 @@ from datetime import date, datetime, time, timedelta
 from functools import lru_cache
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from .config import local_date, local_tz, today
+from .db import current_user_id
 from .exercise_library import load_powerblock, to_exercise
 from .profiles import HOME, apply_profile
 from .models import Exercise as ExerciseRow
 from .models import (
     EquipmentProfile, ExercisePref, OutsideSession, PlanRow, RunSegment, SessionRow, SetLog, Setting,
+    User,
 )
 from .planner.builder import plan_moves
 from .planner.types import (
@@ -25,13 +28,22 @@ HISTORY_DAYS = 63  # nine weeks covers the 7-day and 2-week rules with room to s
 PROGRESSION_DAYS = 365
 
 
+# Where a new member's treadmill speeds start. PaceZones' own defaults are the owner's, which are
+# fast for someone new; everyone's are theirs to change in their settings.
+NEW_MEMBER_ZONES = PaceZones(walk=(3.0, 3.5), easy=(4.0, 5.0), moderate=(5.0, 6.0), hard=(6.0, 7.0),
+                             sprint=(7.0, 8.0))
+
+
 def get_settings_row(db: Session) -> Setting:
-    row = db.get(Setting, 1)
+    """The current user's settings, made the first time they're asked for."""
+    uid = current_user_id(db)
+    row = db.get(Setting, uid)
     if row is None:
-        row = Setting(id=1, pace_zones=PaceZones().as_dict(), max_hr=None, rest_weekday=6,
-                      units="imperial")
-        db.add(row)
+        zones = PaceZones() if db.get(User, uid).is_owner else NEW_MEMBER_ZONES
+        db.execute(insert(Setting).values(user_id=uid, pace_zones=zones.as_dict(), rest_weekday=6,
+                                          units="imperial").on_conflict_do_nothing())
         db.commit()
+        row = db.get(Setting, uid)
     return row
 
 

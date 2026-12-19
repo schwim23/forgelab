@@ -1,4 +1,4 @@
-"""Device token CLI, run on Prometheus:
+"""Device token CLI, run on Prometheus. A token made here signs in as the owner:
 
     docker compose exec api python -m app.tokens create iphone
     docker compose exec api python -m app.tokens list
@@ -15,7 +15,7 @@ from sqlalchemy import select
 
 from .auth import hash_token, new_token
 from .db import _sessionmaker
-from .models import DeviceToken
+from .models import DeviceToken, User
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -32,8 +32,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"A token named {args.name!r} already exists; revoke it or pick another name.",
                       file=sys.stderr)
                 return 1
+            owner = db.scalar(select(User.id).where(User.is_owner))
             token = new_token()
-            db.add(DeviceToken(name=args.name, token_hash=hash_token(token)))
+            db.add(DeviceToken(user_id=owner, name=args.name, token_hash=hash_token(token)))
             db.commit()
             print(token)
             print(f"Token for {args.name!r}. It is shown only this once; enter it in the app.",

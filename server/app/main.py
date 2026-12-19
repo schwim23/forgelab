@@ -1,4 +1,4 @@
-"""Forge Lab API. Every route needs a device token except GET /health."""
+"""Forge Lab API. Every route needs a signed-in person except GET /health and signing in."""
 
 import asyncio
 import logging
@@ -10,13 +10,13 @@ from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
 from . import __version__
-from .auth import require_token
+from .auth import require_user
 from .coach.client import get_coach, off_reason
 from .coach.review import latest_week, write_review
 from .config import get_settings, local_tz
 from .db import new_session
-from .models import CoachReview
-from .routes import coach, health, history, outside, plans, profiles, sessions, settings
+from .models import CoachReview, SessionRow, User
+from .routes import account, coach, health, history, household, outside, plans, profiles, sessions, settings
 
 log = logging.getLogger("forgelab")
 if not log.handlers:  # uvicorn configures only its own loggers; ours log plan paths at INFO
@@ -26,23 +26,37 @@ if not log.handlers:  # uvicorn configures only its own loggers; ours log plan p
     log.setLevel(logging.INFO)
 
 
-def weekly_review_due(now: datetime) -> bool:
-    """Sunday from COACH_WEEKLY_HOUR on, if this week has no weekly review yet."""
+def weekly_review_due(now: datetime) -> list[int]:
+    """Sunday from COACH_WEEKLY_HOUR on: who has no weekly review for this week yet. Members who
+    have never done a session are left out until they have."""
     s = get_settings()
     if s.coach_weekly_hour < 0 or now.weekday() != 6 or now.hour < s.coach_weekly_hour:
-        return False
+        return []
+    _, end = latest_week(now.date())
     with new_session() as db:
-        _, end = latest_week(now.date())
-        return db.scalar(select(CoachReview.id).where(
-            CoachReview.kind == "weekly", CoachReview.period_end == end)) is None
+        users = db.scalars(select(User).where(User.disabled_at.is_(None)).order_by(User.id)).all()
+    due = []
+    for user in users:
+        with new_session(user.id) as db:
+            if not user.is_owner and db.scalar(select(SessionRow.id).limit(1)) is None:
+                continue
+            if db.scalar(select(CoachReview.id).where(
+                    CoachReview.kind == "weekly", CoachReview.period_end == end).limit(1)) is None:
+                due.append(user.id)
+    return due
 
 
 def write_weekly(now: datetime) -> None:
+    """A weekly review for each person due one, from their own data. One failing leaves the others be."""
     start, end = latest_week(now.date())
     coach_ = get_coach()
-    with new_session() as db:
-        r = write_review(db, "weekly", start, end, coach_, off_reason="" if coach_ else off_reason())
-        log.info("weekly review %s written by %s", r.id, r.built_by)
+    for user_id in weekly_review_due(now):
+        try:
+            with new_session(user_id) as db:
+                r = write_review(db, "weekly", start, end, coach_, off_reason="" if coach_ else off_reason())
+                log.info("weekly review %s written by %s", r.id, r.built_by)
+        except Exception:  # noqa: BLE001 - the next check retries
+            log.exception("weekly review failed for user %s", user_id)
 
 
 async def weekly_loop() -> None:
@@ -73,8 +87,8 @@ def create_app() -> FastAPI:
         docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan,
     )
     app.include_router(health.router)
-    protected = [Depends(require_token)]
-    for module in (settings, profiles, plans, sessions, outside, history, coach):
+    protected = [Depends(require_user)]
+    for module in (account, household, settings, profiles, plans, sessions, outside, history, coach):
         app.include_router(module.router, dependencies=protected)
     return app
 

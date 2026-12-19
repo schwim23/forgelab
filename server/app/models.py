@@ -1,4 +1,5 @@
-"""Tables: the first build's ten (docs/PLAN.md, "Data model"), plus body weight and coach reviews."""
+"""Tables: the first build's ten (docs/PLAN.md, "Data model"), plus body weight, coach reviews, and
+the people who use the app and how they sign in."""
 
 from __future__ import annotations
 
@@ -6,13 +7,69 @@ import uuid
 from datetime import date, datetime
 
 from sqlalchemy import (
-    BigInteger, Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Integer, String,
-    Text, func,
+    BigInteger, Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Index, Integer, String,
+    Text, UniqueConstraint, func, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from .db import Base
+from .db import Base, UserOwned
+
+
+class User(Base):
+    """Someone in the household. The first is the owner, who invites the others."""
+
+    __tablename__ = "users"
+    __table_args__ = (Index("users_one_owner", "is_owner", unique=True, postgresql_where=text("is_owner")),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    is_owner: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AuthIdentity(Base):
+    """A way someone signs in: their Apple id, phone number, Google id, or a test login."""
+
+    __tablename__ = "auth_identities"
+    __table_args__ = (UniqueConstraint("provider", "subject", name="auth_identities_provider_subject"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    provider: Mapped[str] = mapped_column(String(16))   # apple | phone | google | dev
+    subject: Mapped[str] = mapped_column(String(255))   # the provider's own id for them
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AuthSession(Base):
+    """A signed-in phone. The token is stored only as a SHA-256 hash."""
+
+    __tablename__ = "auth_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    device: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Invite(Base):
+    """A one-time code from the owner that lets one new person in. Stored only as a hash."""
+
+    __tablename__ = "invites"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    name: Mapped[str | None] = mapped_column(String(80), nullable=True)  # who it's for
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    used_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Exercise(Base):
@@ -34,19 +91,19 @@ class Exercise(Base):
     compound: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
 
 
-class ExercisePref(Base):
+class ExercisePref(Base, UserOwned):
     __tablename__ = "exercise_prefs"
     __table_args__ = (CheckConstraint("state in ('favorite', 'banned')", name="exercise_prefs_state"),)
 
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     exercise_id: Mapped[str] = mapped_column(ForeignKey("exercises.id"), primary_key=True)
     state: Mapped[str] = mapped_column(String(16))
 
 
-class Setting(Base):
+class Setting(Base, UserOwned):
     __tablename__ = "settings"
-    __table_args__ = (CheckConstraint("id = 1", name="settings_single_row"),)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True, autoincrement=False)
     pace_zones: Mapped[dict] = mapped_column(JSONB)  # zone -> [low_mph, high_mph]
     max_hr: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rest_weekday: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 0 = Monday
@@ -57,7 +114,7 @@ class Setting(Base):
     coach_prefer: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")  # id -> until
 
 
-class PlanRow(Base):
+class PlanRow(UserOwned, Base):
     __tablename__ = "plans"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -73,7 +130,7 @@ class PlanRow(Base):
     coach: Mapped[dict | None] = mapped_column(JSONB, nullable=True)  # reason, dropped picks, fallback
 
 
-class SessionRow(Base):
+class SessionRow(UserOwned, Base):
     __tablename__ = "sessions"
     __table_args__ = (
         CheckConstraint("status in ('active', 'finished', 'abandoned')", name="sessions_status"),
@@ -91,12 +148,13 @@ class SessionRow(Base):
     notes: Mapped[list] = mapped_column(JSONB, default=list)
 
 
-class SetLog(Base):
+class SetLog(UserOwned, Base):
     __tablename__ = "set_logs"
+    __table_args__ = (UniqueConstraint("user_id", "client_id", name="set_logs_user_client"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sessions.id"), index=True)
-    client_id: Mapped[str] = mapped_column(String(64), unique=True)
+    client_id: Mapped[str] = mapped_column(String(64))
     exercise_id: Mapped[str] = mapped_column(ForeignKey("exercises.id"), index=True)
     set_no: Mapped[int] = mapped_column(Integer)
     reps: Mapped[int] = mapped_column(Integer)
@@ -105,12 +163,13 @@ class SetLog(Base):
     logged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
-class RunSegment(Base):
+class RunSegment(UserOwned, Base):
     __tablename__ = "run_segments"
+    __table_args__ = (UniqueConstraint("user_id", "client_id", name="run_segments_user_client"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sessions.id"), index=True)
-    client_id: Mapped[str] = mapped_column(String(64), unique=True)
+    client_id: Mapped[str] = mapped_column(String(64))
     zone: Mapped[str] = mapped_column(String(16))
     distance_mi: Mapped[float] = mapped_column(Float)
     target_mph: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -118,7 +177,7 @@ class RunSegment(Base):
     seconds: Mapped[int] = mapped_column(Integer)
 
 
-class HrSummary(Base):
+class HrSummary(UserOwned, Base):
     __tablename__ = "hr_summaries"
 
     session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sessions.id"), primary_key=True)
@@ -128,7 +187,7 @@ class HrSummary(Base):
     zone_seconds: Mapped[list] = mapped_column(JSONB, default=list)  # 5 values, zone 1..5
 
 
-class OutsideSession(Base):
+class OutsideSession(UserOwned, Base):
     __tablename__ = "outside_sessions"
     __table_args__ = (CheckConstraint("kind in ('alpha_fit', 'peloton')", name="outside_kind"),)
 
@@ -140,25 +199,29 @@ class OutsideSession(Base):
 
 
 class DeviceToken(Base):
+    """A token made on the server by hand (`make token`), from before sign-in. It still works, as its owner."""
+
     __tablename__ = "device_tokens"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     name: Mapped[str] = mapped_column(String(64), unique=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
-class BodyWeight(Base):
+class BodyWeight(UserOwned, Base):
     __tablename__ = "body_weights"
+    __table_args__ = (UniqueConstraint("user_id", "client_id", name="body_weights_user_client"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    client_id: Mapped[str] = mapped_column(String(64), unique=True)
+    client_id: Mapped[str] = mapped_column(String(64))
     date: Mapped[date] = mapped_column(Date, index=True)
     lb: Mapped[float] = mapped_column(Float)
 
 
-class CoachReview(Base):
+class CoachReview(UserOwned, Base):
     """A progress review: after a session (its headline is the M6 two-line recap) or weekly."""
 
     __tablename__ = "coach_reviews"
