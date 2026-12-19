@@ -92,7 +92,7 @@ internal struct Client: APIProtocol {
             }
         )
     }
-    /// Which ways to sign in this server has
+    /// Whether Sign in with Apple is on
     ///
     /// - Remark: HTTP `GET /auth/providers`.
     /// - Remark: Generated from `#/paths//auth/providers/get(providers_auth_providers_get)`.
@@ -152,7 +152,7 @@ internal struct Client: APIProtocol {
             }
         )
     }
-    /// A single-use nonce for Apple or Google, good for 10 minutes
+    /// A single-use nonce for Apple, good for 10 minutes
     ///
     /// - Remark: HTTP `POST /auth/nonce`.
     /// - Remark: Generated from `#/paths//auth/nonce/post(nonce_auth_nonce_post)`.
@@ -253,219 +253,6 @@ internal struct Client: APIProtocol {
                 case 200:
                     let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
                     let body: Operations.AppleAuthApplePost.Output.Ok.Body
-                    let chosenContentType = try converter.bestContentType(
-                        received: contentType,
-                        options: [
-                            "application/json"
-                        ]
-                    )
-                    switch chosenContentType {
-                    case "application/json":
-                        body = try await converter.getResponseBodyAsJSON(
-                            Components.Schemas.SignInOut.self,
-                            from: responseBody,
-                            transforming: { value in
-                                .json(value)
-                            }
-                        )
-                    default:
-                        preconditionFailure("bestContentType chose an invalid content type.")
-                    }
-                    return .ok(.init(body: body))
-                default:
-                    return .undocumented(
-                        statusCode: response.status.code,
-                        .init(
-                            headerFields: response.headerFields,
-                            body: responseBody
-                        )
-                    )
-                }
-            }
-        )
-    }
-    /// Sign in with Google
-    ///
-    /// Off unless GOOGLE_CLIENT_ID is set. The token must be signed by Google, for that client, and
-    /// hold a nonce from POST /auth/nonce.
-    ///
-    /// - Remark: HTTP `POST /auth/google`.
-    /// - Remark: Generated from `#/paths//auth/google/post(google_auth_google_post)`.
-    internal func googleAuthGooglePost(_ input: Operations.GoogleAuthGooglePost.Input) async throws -> Operations.GoogleAuthGooglePost.Output {
-        try await client.send(
-            input: input,
-            forOperation: Operations.GoogleAuthGooglePost.id,
-            serializer: { input in
-                let path = try converter.renderedPath(
-                    template: "/auth/google",
-                    parameters: []
-                )
-                var request: HTTPTypes.HTTPRequest = .init(
-                    soar_path: path,
-                    method: .post
-                )
-                suppressMutabilityWarning(&request)
-                converter.setAcceptHeader(
-                    in: &request.headerFields,
-                    contentTypes: input.headers.accept
-                )
-                let body: OpenAPIRuntime.HTTPBody?
-                switch input.body {
-                case let .json(value):
-                    body = try converter.setRequiredRequestBodyAsJSON(
-                        value,
-                        headerFields: &request.headerFields,
-                        contentType: "application/json; charset=utf-8"
-                    )
-                }
-                return (request, body)
-            },
-            deserializer: { response, responseBody in
-                switch response.status.code {
-                case 200:
-                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
-                    let body: Operations.GoogleAuthGooglePost.Output.Ok.Body
-                    let chosenContentType = try converter.bestContentType(
-                        received: contentType,
-                        options: [
-                            "application/json"
-                        ]
-                    )
-                    switch chosenContentType {
-                    case "application/json":
-                        body = try await converter.getResponseBodyAsJSON(
-                            Components.Schemas.SignInOut.self,
-                            from: responseBody,
-                            transforming: { value in
-                                .json(value)
-                            }
-                        )
-                    default:
-                        preconditionFailure("bestContentType chose an invalid content type.")
-                    }
-                    return .ok(.init(body: body))
-                default:
-                    return .undocumented(
-                        statusCode: response.status.code,
-                        .init(
-                            headerFields: response.headerFields,
-                            body: responseBody
-                        )
-                    )
-                }
-            }
-        )
-    }
-    /// Text a 6-digit code to a phone
-    ///
-    /// Always the same answer. A text goes out only to a member's number, with a good invite code, or
-    /// to someone signed in who is adding their number.
-    ///
-    /// - Remark: HTTP `POST /auth/phone/start`.
-    /// - Remark: Generated from `#/paths//auth/phone/start/post(phone_start_auth_phone_start_post)`.
-    internal func phoneStartAuthPhoneStartPost(_ input: Operations.PhoneStartAuthPhoneStartPost.Input) async throws -> Operations.PhoneStartAuthPhoneStartPost.Output {
-        try await client.send(
-            input: input,
-            forOperation: Operations.PhoneStartAuthPhoneStartPost.id,
-            serializer: { input in
-                let path = try converter.renderedPath(
-                    template: "/auth/phone/start",
-                    parameters: []
-                )
-                var request: HTTPTypes.HTTPRequest = .init(
-                    soar_path: path,
-                    method: .post
-                )
-                suppressMutabilityWarning(&request)
-                converter.setAcceptHeader(
-                    in: &request.headerFields,
-                    contentTypes: input.headers.accept
-                )
-                let body: OpenAPIRuntime.HTTPBody?
-                switch input.body {
-                case let .json(value):
-                    body = try converter.setRequiredRequestBodyAsJSON(
-                        value,
-                        headerFields: &request.headerFields,
-                        contentType: "application/json; charset=utf-8"
-                    )
-                }
-                return (request, body)
-            },
-            deserializer: { response, responseBody in
-                switch response.status.code {
-                case 202:
-                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
-                    let body: Operations.PhoneStartAuthPhoneStartPost.Output.Accepted.Body
-                    let chosenContentType = try converter.bestContentType(
-                        received: contentType,
-                        options: [
-                            "application/json"
-                        ]
-                    )
-                    switch chosenContentType {
-                    case "application/json":
-                        body = try await converter.getResponseBodyAsJSON(
-                            Components.Schemas.PhoneStarted.self,
-                            from: responseBody,
-                            transforming: { value in
-                                .json(value)
-                            }
-                        )
-                    default:
-                        preconditionFailure("bestContentType chose an invalid content type.")
-                    }
-                    return .accepted(.init(body: body))
-                default:
-                    return .undocumented(
-                        statusCode: response.status.code,
-                        .init(
-                            headerFields: response.headerFields,
-                            body: responseBody
-                        )
-                    )
-                }
-            }
-        )
-    }
-    /// Sign in with the code from the text
-    ///
-    /// - Remark: HTTP `POST /auth/phone/verify`.
-    /// - Remark: Generated from `#/paths//auth/phone/verify/post(phone_verify_auth_phone_verify_post)`.
-    internal func phoneVerifyAuthPhoneVerifyPost(_ input: Operations.PhoneVerifyAuthPhoneVerifyPost.Input) async throws -> Operations.PhoneVerifyAuthPhoneVerifyPost.Output {
-        try await client.send(
-            input: input,
-            forOperation: Operations.PhoneVerifyAuthPhoneVerifyPost.id,
-            serializer: { input in
-                let path = try converter.renderedPath(
-                    template: "/auth/phone/verify",
-                    parameters: []
-                )
-                var request: HTTPTypes.HTTPRequest = .init(
-                    soar_path: path,
-                    method: .post
-                )
-                suppressMutabilityWarning(&request)
-                converter.setAcceptHeader(
-                    in: &request.headerFields,
-                    contentTypes: input.headers.accept
-                )
-                let body: OpenAPIRuntime.HTTPBody?
-                switch input.body {
-                case let .json(value):
-                    body = try converter.setRequiredRequestBodyAsJSON(
-                        value,
-                        headerFields: &request.headerFields,
-                        contentType: "application/json; charset=utf-8"
-                    )
-                }
-                return (request, body)
-            },
-            deserializer: { response, responseBody in
-                switch response.status.code {
-                case 200:
-                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
-                    let body: Operations.PhoneVerifyAuthPhoneVerifyPost.Output.Ok.Body
                     let chosenContentType = try converter.bestContentType(
                         received: contentType,
                         options: [
@@ -697,46 +484,6 @@ internal struct Client: APIProtocol {
             }
         )
     }
-    /// Remove a way you sign in, and sign your other phones out
-    ///
-    /// If someone else got it added, their phone goes too. Your only way back in can't be removed.
-    ///
-    /// - Remark: HTTP `DELETE /me/identities/{identity_id}`.
-    /// - Remark: Generated from `#/paths//me/identities/{identity_id}/delete(remove_identity_me_identities__identity_id__delete)`.
-    internal func removeIdentityMeIdentitiesIdentityIdDelete(_ input: Operations.RemoveIdentityMeIdentitiesIdentityIdDelete.Input) async throws -> Operations.RemoveIdentityMeIdentitiesIdentityIdDelete.Output {
-        try await client.send(
-            input: input,
-            forOperation: Operations.RemoveIdentityMeIdentitiesIdentityIdDelete.id,
-            serializer: { input in
-                let path = try converter.renderedPath(
-                    template: "/me/identities/{}",
-                    parameters: [
-                        input.path.identityId
-                    ]
-                )
-                var request: HTTPTypes.HTTPRequest = .init(
-                    soar_path: path,
-                    method: .delete
-                )
-                suppressMutabilityWarning(&request)
-                return (request, nil)
-            },
-            deserializer: { response, responseBody in
-                switch response.status.code {
-                case 204:
-                    return .noContent(.init())
-                default:
-                    return .undocumented(
-                        statusCode: response.status.code,
-                        .init(
-                            headerFields: response.headerFields,
-                            body: responseBody
-                        )
-                    )
-                }
-            }
-        )
-    }
     /// Phones you're signed in on
     ///
     /// - Remark: HTTP `GET /me/sessions`.
@@ -836,8 +583,6 @@ internal struct Client: APIProtocol {
         )
     }
     /// Sign out: this token stops working
-    ///
-    /// A device token made on the server isn't touched; `make tokens` there manages those.
     ///
     /// - Remark: HTTP `POST /auth/sign-out`.
     /// - Remark: Generated from `#/paths//auth/sign-out/post(sign_out_auth_sign_out_post)`.

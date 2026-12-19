@@ -1,4 +1,3 @@
 // The Forge Lab server this build talks to: Prometheus over Tailscale (`tailscale serve` on 8443).
-// The device token is not here: it's typed once in the app's Settings and kept in the Keychain.
 // (The $() stops // starting a comment.)
 FORGE_SERVER = https:/$()/prometheus.tail76c495.ts.net:8443

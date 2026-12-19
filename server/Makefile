@@ -1,7 +1,7 @@
 # Run from server/. Everything runs in Docker; nothing is installed on the host.
 COMPOSE := docker compose
 
-.PHONY: up down restart logs ps build test test-unit openapi token tokens migrate revision backup-now offsite-now offsite-setup offsite-list psql
+.PHONY: up down restart logs ps build test test-unit openapi owner-code migrate revision backup-now offsite-now offsite-setup offsite-list psql
 
 up:            ## build and start the stack
 	$(COMPOSE) up -d --build
@@ -31,12 +31,8 @@ test-unit: build  ## planner tests only, no database
 openapi: build ## export shared/openapi.json and docs/api.md
 	$(COMPOSE) run --rm --no-deps -T -v "$(CURDIR)/..:/out" --user "$$(id -u):$$(id -g)" api python -m app.openapi_export /out
 
-token:         ## make token NAME=iphone
-	@test -n "$(NAME)" || (echo "usage: make token NAME=iphone" && exit 1)
-	$(COMPOSE) exec api python -m app.tokens create $(NAME)
-
-tokens:
-	$(COMPOSE) exec api python -m app.tokens list
+owner-code:    ## a one-time code that makes your Sign in with Apple the owner's
+	$(COMPOSE) exec api python -m app.owner_code
 
 migrate:
 	$(COMPOSE) exec api alembic upgrade head

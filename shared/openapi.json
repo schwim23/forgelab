@@ -33,7 +33,7 @@
         "tags": [
           "sign in"
         ],
-        "summary": "Which ways to sign in this server has",
+        "summary": "Whether Sign in with Apple is on",
         "operationId": "providers_auth_providers_get",
         "responses": {
           "200": {
@@ -54,7 +54,7 @@
         "tags": [
           "sign in"
         ],
-        "summary": "A single-use nonce for Apple or Google, good for 10 minutes",
+        "summary": "A single-use nonce for Apple, good for 10 minutes",
         "operationId": "nonce_auth_nonce_post",
         "responses": {
           "201": {
@@ -109,152 +109,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/auth/google": {
-      "post": {
-        "tags": [
-          "sign in"
-        ],
-        "summary": "Sign in with Google",
-        "description": "Off unless GOOGLE_CLIENT_ID is set. The token must be signed by Google, for that client, and\nhold a nonce from POST /auth/nonce.",
-        "operationId": "google_auth_google_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GoogleIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SignInOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/auth/phone/start": {
-      "post": {
-        "tags": [
-          "sign in"
-        ],
-        "summary": "Text a 6-digit code to a phone",
-        "description": "Always the same answer. A text goes out only to a member's number, with a good invite code, or\nto someone signed in who is adding their number.",
-        "operationId": "phone_start_auth_phone_start_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PhoneStart"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PhoneStarted"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/auth/phone/verify": {
-      "post": {
-        "tags": [
-          "sign in"
-        ],
-        "summary": "Sign in with the code from the text",
-        "operationId": "phone_verify_auth_phone_verify_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PhoneVerify"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SignInOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/auth/dev": {
@@ -296,12 +151,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/me": {
@@ -372,47 +222,6 @@
             "HTTPBearer": []
           }
         ]
-      }
-    },
-    "/me/identities/{identity_id}": {
-      "delete": {
-        "tags": [
-          "account"
-        ],
-        "summary": "Remove a way you sign in, and sign your other phones out",
-        "description": "If someone else got it added, their phone goes too. Your only way back in can't be removed.",
-        "operationId": "remove_identity_me_identities__identity_id__delete",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "identity_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Identity Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/me/sessions": {
@@ -491,7 +300,6 @@
           "account"
         ],
         "summary": "Sign out: this token stops working",
-        "description": "A device token made on the server isn't touched; `make tokens` there manages those.",
         "operationId": "sign_out_auth_sign_out_post",
         "responses": {
           "204": {
@@ -1951,12 +1759,6 @@
             "description": "e.g. \"iPhone 17 Pro\", for your list of phones",
             "default": ""
           },
-          "link": {
-            "type": "boolean",
-            "title": "Link",
-            "description": "Add this way of signing in to the account you're signed in to, instead of signing in as someone else",
-            "default": false
-          },
           "identity_token": {
             "type": "string",
             "maxLength": 8192,
@@ -2309,12 +2111,6 @@
             "description": "e.g. \"iPhone 17 Pro\", for your list of phones",
             "default": ""
           },
-          "link": {
-            "type": "boolean",
-            "title": "Link",
-            "description": "Add this way of signing in to the account you're signed in to, instead of signing in as someone else",
-            "default": false
-          },
           "login": {
             "type": "string",
             "maxLength": 40,
@@ -2528,65 +2324,6 @@
           "next_weights"
         ],
         "title": "FinishOut"
-      },
-      "GoogleIn": {
-        "properties": {
-          "invite_code": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 40
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Invite Code",
-            "description": "Needed the first time only"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 80
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name",
-            "description": "Used if the invite has no name on it"
-          },
-          "device": {
-            "type": "string",
-            "maxLength": 64,
-            "title": "Device",
-            "description": "e.g. \"iPhone 17 Pro\", for your list of phones",
-            "default": ""
-          },
-          "link": {
-            "type": "boolean",
-            "title": "Link",
-            "description": "Add this way of signing in to the account you're signed in to, instead of signing in as someone else",
-            "default": false
-          },
-          "id_token": {
-            "type": "string",
-            "maxLength": 8192,
-            "title": "Id Token"
-          },
-          "nonce": {
-            "type": "string",
-            "maxLength": 128,
-            "title": "Nonce"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id_token",
-          "nonce"
-        ],
-        "title": "GoogleIn"
       },
       "HTTPValidationError": {
         "properties": {
@@ -2868,31 +2605,16 @@
             "type": "string",
             "enum": [
               "apple",
-              "phone",
-              "google",
               "dev"
             ],
             "title": "Provider"
-          },
-          "label": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Label",
-            "description": "For a phone, its last digits; null otherwise"
           }
         },
         "type": "object",
         "required": [
           "id",
           "created_at",
-          "provider",
-          "label"
+          "provider"
         ],
         "title": "IdentityOut"
       },
@@ -3201,7 +2923,7 @@
           "nonce": {
             "type": "string",
             "title": "Nonce",
-            "description": "Give Apple its SHA-256 (hex), or Google the value itself; send the value back with the token"
+            "description": "Give Apple its SHA-256 (hex); send the value back with the token"
           }
         },
         "type": "object",
@@ -3425,120 +3147,6 @@
           "current"
         ],
         "title": "PhoneSession"
-      },
-      "PhoneStart": {
-        "properties": {
-          "phone": {
-            "type": "string",
-            "maxLength": 32,
-            "title": "Phone",
-            "description": "US, or with + and the country code"
-          },
-          "invite_code": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 40
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Invite Code",
-            "description": "For a number that's new here"
-          }
-        },
-        "type": "object",
-        "required": [
-          "phone"
-        ],
-        "title": "PhoneStart"
-      },
-      "PhoneStarted": {
-        "properties": {
-          "request_id": {
-            "type": "string",
-            "title": "Request Id",
-            "description": "Send it back with the code"
-          },
-          "expires_in": {
-            "type": "integer",
-            "title": "Expires In",
-            "description": "Seconds the code lasts, if one was sent"
-          }
-        },
-        "type": "object",
-        "required": [
-          "request_id",
-          "expires_in"
-        ],
-        "title": "PhoneStarted",
-        "description": "The same answer for every number, known or not."
-      },
-      "PhoneVerify": {
-        "properties": {
-          "invite_code": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 40
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Invite Code",
-            "description": "Needed the first time only"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 80
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name",
-            "description": "Used if the invite has no name on it"
-          },
-          "device": {
-            "type": "string",
-            "maxLength": 64,
-            "title": "Device",
-            "description": "e.g. \"iPhone 17 Pro\", for your list of phones",
-            "default": ""
-          },
-          "link": {
-            "type": "boolean",
-            "title": "Link",
-            "description": "Add this way of signing in to the account you're signed in to, instead of signing in as someone else",
-            "default": false
-          },
-          "phone": {
-            "type": "string",
-            "maxLength": 32,
-            "title": "Phone"
-          },
-          "request_id": {
-            "type": "string",
-            "maxLength": 64,
-            "title": "Request Id"
-          },
-          "code": {
-            "type": "string",
-            "pattern": "^[0-9]{6}$",
-            "title": "Code"
-          }
-        },
-        "type": "object",
-        "required": [
-          "phone",
-          "request_id",
-          "code"
-        ],
-        "title": "PhoneVerify"
       },
       "Plan": {
         "properties": {
@@ -3956,27 +3564,6 @@
             "type": "boolean",
             "title": "Apple"
           },
-          "google_client_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Google Client Id",
-            "description": "Null when Google sign-in is off"
-          },
-          "phone": {
-            "type": "boolean",
-            "title": "Phone"
-          },
-          "phone_codes_in_log": {
-            "type": "boolean",
-            "title": "Phone Codes In Log",
-            "description": "No text service is set up: the code is in the server's log"
-          },
           "dev": {
             "type": "boolean",
             "title": "Dev",
@@ -3986,13 +3573,9 @@
         "type": "object",
         "required": [
           "apple",
-          "google_client_id",
-          "phone",
-          "phone_codes_in_log",
           "dev"
         ],
-        "title": "Providers",
-        "description": "The ways to sign in that this server has on."
+        "title": "Providers"
       },
       "RecommendationOut": {
         "properties": {

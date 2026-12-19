@@ -132,7 +132,7 @@ final class AppModel {
 
     // MARK: Who's signed in
 
-    /// Signed in, with the server's word for who it is. The same person again (a link, or signing back in
+    /// Signed in, with the server's word for who it is. The same person again (signing back in
     /// after a 401) keeps what's on screen; anyone else starts from their own.
     func enter(token: String, me: Schemas.MeOut?) {
         visit += 1
@@ -151,7 +151,7 @@ final class AppModel {
     private func become(_ new: Schemas.MeOut?) {
         let (old, id) = (person, new?.id ?? 0)
         let wasSignedOut = old == 0 && recommendation == nil && history == nil && workout == nil
-        // What was kept before the app had users was the owner's: device tokens always were.
+        // What was kept before the app had users was the owner's.
         if let new, new.isOwner { adopt(new.id) }
         me = new
         defaults.set(new.flatMap { try? JSONEncoder.api.encode($0) }, forKey: "me")
@@ -191,7 +191,6 @@ final class AppModel {
             let new = try ok.body.json
             try still(visit)
             if new != me { become(new) }
-        case .undocumented(404, _): return  // a server from before sign-in: the device token still works
         case .undocumented(let code, let payload): throw await APIError.from(code, payload)
         }
     }

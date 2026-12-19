@@ -54,7 +54,6 @@ ROUTES = {
     ("POST", "/profiles/describe"): NO_DATA,
     ("GET", "/me"): ACCOUNT,
     ("PATCH", "/me"): ACCOUNT,
-    ("DELETE", "/me/identities/{identity_id}"): ACCOUNT,
     ("GET", "/me/sessions"): ACCOUNT,
     ("DELETE", "/me/sessions/{session_id}"): ACCOUNT,
     ("POST", "/auth/sign-out"): ACCOUNT,
@@ -64,8 +63,8 @@ ROUTES = {
     ("DELETE", "/household/members/{user_id}"): OWNER,
 }
 # Open without a token: they hold nobody's data (test_signin.py).
-OPEN = {("GET", "/health"), ("GET", "/auth/providers"), ("POST", "/auth/nonce"), ("POST", "/auth/apple"), ("POST", "/auth/google"),
-        ("POST", "/auth/phone/start"), ("POST", "/auth/phone/verify"), ("POST", "/auth/dev")}
+OPEN = {("GET", "/health"), ("GET", "/auth/providers"), ("POST", "/auth/nonce"), ("POST", "/auth/apple"),
+        ("POST", "/auth/dev")}
 OWNED_TABLES = sorted(m.local_table.name for m in Base.registry.mappers if issubclass(m.class_, UserOwned))
 
 
@@ -122,7 +121,7 @@ def test_every_signed_in_route_needs_a_token(client):
         url = path.replace("{session_id}", "1" if path.startswith("/me") else str(uuid.uuid4()))
         for part in ("plan_id",):
             url = url.replace("{%s}" % part, str(uuid.uuid4()))
-        for part in ("review_id", "index", "invite_id", "user_id", "profile_id", "identity_id"):
+        for part in ("review_id", "index", "invite_id", "user_id", "profile_id"):
             url = url.replace("{%s}" % part, "1")
         assert client.request(method, url).status_code == 401, (method, path)
 

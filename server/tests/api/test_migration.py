@@ -1,4 +1,4 @@
-"""Migrations 0005 to 0009 on a database like the one on Prometheus: everything goes to the owner, nothing is lost."""
+"""Migrations 0005 to 0010 on a database like the one on Prometheus: everything goes to the owner, nothing is lost."""
 
 import os
 
@@ -35,7 +35,7 @@ OLD = [
     "insert into equipment_profiles (id, name, items) values ('hotel', 'Hotel', '{}')",
 ]
 TABLES = ("exercises", "exercise_prefs", "settings", "plans", "sessions", "set_logs", "run_segments", "hr_summaries",
-          "outside_sessions", "body_weights", "coach_reviews", "device_tokens", "equipment_profiles")
+          "outside_sessions", "body_weights", "coach_reviews", "equipment_profiles")  # device_tokens goes, on purpose
 SHARED = ("exercises", "equipment_profiles")
 
 
@@ -106,9 +106,27 @@ def test_every_row_goes_to_the_owner_and_none_is_lost(old):
         for t in SHARED:
             assert not c.scalar(text("select count(*) from information_schema.columns "
                                      "where table_name = :t and column_name = 'user_id'"), {"t": t})
-        # the phone's token from before still signs in, as the owner
+
+
+def test_old_tokens_go_and_apple_sign_ins_stay(old):
+    """Signing in with the hand-made token, by phone and with Google ends; a session from Apple doesn't."""
+    engine, config = old
+    command.upgrade(config, "0009")
+    with engine.begin() as c:
         assert c.scalar(text("select u.name from device_tokens d join users u on u.id = d.user_id "
                              "where d.token_hash = :h"), {"h": hash_token("flab_phone")}) == "Mike"
+        c.execute(text("insert into auth_identities (user_id, provider, subject) values "
+                       "(1, 'apple', '001.mike'), (1, 'phone', '+19085550123'), (1, 'google', '1')"))
+        c.execute(text("insert into auth_sessions (user_id, token_hash) values (1, :h)"), {"h": hash_token("flabs_new")})
+    command.upgrade(config, "head")
+    with engine.connect() as c:
+        assert c.scalar(text("select to_regclass('device_tokens')")) is None
+        assert c.scalar(text("select to_regclass('phone_codes')")) is None
+        assert c.scalars(text("select provider from auth_identities")).all() == ["apple"]
+        assert c.scalar(text("select count(*) from auth_sessions where revoked_at is null")) == 1
+    command.downgrade(config, "0009")
+    with engine.connect() as c:
+        assert c.scalar(text("select count(*) from device_tokens")) == 0  # the old tokens don't come back
 
 
 def test_the_owner_keeps_the_numbers_the_code_had(old):

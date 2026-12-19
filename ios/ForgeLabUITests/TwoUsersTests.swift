@@ -1,7 +1,7 @@
 import XCTest
 
 /// Two people on one phone, one after the other, each with a short workout: neither sees the other's.
-/// Needs a test server with AUTH_DEV_LOGIN=true and its owner's device token, as TapThroughTests does.
+/// Needs a test server with AUTH_DEV_LOGIN=true whose owner is the test login "owner" (README, "Tests").
 final class TwoUsersTests: XCTestCase {
     private let env = ProcessInfo.processInfo.environment
     private var app: XCUIApplication!
@@ -20,10 +20,10 @@ final class TwoUsersTests: XCTestCase {
         let bo = try await call("POST", "/household/invites", token: token, ["name": "Bo"])["code"] as! String
         let ownersBefore = try await sessions(token)
 
-        // The owner, with the device token: never asked for goals, and the classes by their own names.
+        // The owner: never asked for goals, and the classes by their own names.
         launch(fresh: true)
         shot("mu-1-signin")
-        deviceToken(token)
+        signInAsOwner()
         let settings = try await call("GET", "/settings", token: token)
         let (fullBody, cardio) = (settings["full_body_class"] as! String, settings["cardio_class"] as! String)
         XCTAssertTrue(app.buttons["Log \(fullBody)"].waitForExistence(timeout: 10))
@@ -32,7 +32,7 @@ final class TwoUsersTests: XCTestCase {
         workout(focus: "Upper", someoneNew: false)
         review()
         shot("mu-3-owner-review")
-        signOut(deviceToken: true)
+        signOut()
 
         // Someone new. Without an invite: who they are is kept, and only the code is asked for.
         signIn("bo-\(run)")
@@ -61,9 +61,9 @@ final class TwoUsersTests: XCTestCase {
         signOut()
 
         // The owner again: their own history, and none of Bo's.
-        deviceToken(token)
+        signInAsOwner()
         onlyFirst("Upper")
-        signOut(deviceToken: true)
+        signOut()
 
         // Bo again, with no invite and no question about goals, also after a relaunch.
         signIn("bo-\(run)")
@@ -109,7 +109,7 @@ final class TwoUsersTests: XCTestCase {
         self.server = server
         continueAfterFailure = false
         launch(fresh: true)
-        deviceToken(token)
+        signInAsOwner()
         app.buttons["Settings"].tap()
         XCTAssertTrue(app.buttons["Household"].waitForExistence(timeout: 10))
         shot("mu-6-owner-settings")
@@ -134,7 +134,7 @@ final class TwoUsersTests: XCTestCase {
         if fresh { app.launchEnvironment["FORGE_FRESH"] = "1" }
         app.launchArguments += ["-voiceEnabled", "NO", "-watchEnabled", "NO"]
         app.launch()
-        XCTAssertTrue((fresh ? app.buttons["Use a device token"] : app.buttons["Today"]).waitForExistence(timeout: 10))
+        XCTAssertTrue((fresh ? app.textFields["devLogin"] : app.buttons["Today"]).waitForExistence(timeout: 10))
     }
 
     @MainActor private func type(_ text: String, into field: XCUIElement) {
@@ -150,10 +150,8 @@ final class TwoUsersTests: XCTestCase {
         app.buttons["Test sign-in"].tap()
     }
 
-    @MainActor private func deviceToken(_ token: String) {
-        app.buttons["Use a device token"].tap()
-        type(token, into: app.secureTextFields.firstMatch)
-        app.buttons["Sign in with the token"].tap()
+    @MainActor private func signInAsOwner() {
+        signIn("owner")
         XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 10))
     }
 
@@ -246,11 +244,8 @@ final class TwoUsersTests: XCTestCase {
         XCTAssertTrue(app.buttons["accountName"].label.contains(name))
         XCTAssertFalse(app.buttons["Household"].exists)  // the owner's only
         shot("mu-4-settings")
-        app.buttons["Add a way to sign in"].tap()
-        XCTAssertTrue(app.buttons["Test sign-in"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.textFields["invite"].exists)  // already in
-        shot("mu-4b-add")
-        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.staticTexts["Signed in with a test login"].exists)
+        XCTAssertFalse(app.buttons["Add a way to sign in"].exists)
         // What they picked is there, and can be changed.
         let goals = app.buttons["row-Goals"]
         while !goals.isHittable { app.swipeUp() }
@@ -289,7 +284,7 @@ final class TwoUsersTests: XCTestCase {
         app.buttons["Done"].tap()
     }
 
-    @MainActor private func signOut(deviceToken: Bool = false) {
+    @MainActor private func signOut() {
         app.buttons["Today"].tap()
         XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5))
         app.buttons["Settings"].tap()
@@ -298,10 +293,10 @@ final class TwoUsersTests: XCTestCase {
         while !out.isHittable { app.swipeUp() }
         out.tap()
         let sure = app.buttons.matching(identifier: "Sign out")
-        XCTAssertTrue(app.staticTexts[deviceToken ? "You'll need a device token to get back in, unless you add another way to sign in first." : "Your workouts stay on Prometheus."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Your workouts stay on Prometheus."].waitForExistence(timeout: 5))
         shot("mu-5b-signout")
         sure.allElementsBoundByIndex.first { $0.isHittable }?.tap()  // the dialog's; the one behind it can't be tapped
-        XCTAssertTrue(app.buttons["Use a device token"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.textFields["devLogin"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["History"].exists)
     }
 

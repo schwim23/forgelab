@@ -62,7 +62,7 @@ private let history = #"{"days":90,"sessions":[],"outside":[],"moves":[]}"#
 
     @Test func workFromBeforeUsersIsTheOwners() async throws {
         try await clean { phone in
-            Keychain.save("device")
+            Keychain.save("a")
             phone.container.mainContext.insert(Outbox(order: 1, sessionId: "old", kind: "event", payload: Data("{}".utf8), person: 0))
             phone.container.mainContext.insert(Cached(key: "history", data: Data(history.utf8)))
             try phone.container.mainContext.save()
@@ -214,7 +214,7 @@ private let history = #"{"days":90,"sessions":[],"outside":[],"moves":[]}"#
     @Test func aMissingInviteKeepsTheProof() async throws {
         try await clean { phone in
             let app = phone.launch()
-            await phone.server.answer("/auth/providers", .json(200, #"{"apple":true,"phone":true,"phone_codes_in_log":false,"dev":false}"#))
+            await phone.server.answer("/auth/providers", .json(200, #"{"apple":true,"dev":false}"#))
             await phone.server.answer("/auth/nonce", .json(201, #"{"nonce":"n1"}"#))
             await phone.server.answer("/auth/apple", .json(403, #"{"detail":"You need an invite code."}"#))
             let flow = SignInFlow(server: app)
@@ -238,61 +238,27 @@ private let history = #"{"days":90,"sessions":[],"outside":[],"moves":[]}"#
         }
     }
 
-    @Test func aPhoneCodeGoesBackWithItsRequestEvenAfterTheInvite() async throws {
+    @Test func aSessionFromTheLastVersionIsKeptAndAHandMadeTokenIsNot() async throws {
         try await clean { phone in
+            #expect(Keychain.add("flabs_apple", Keychain.oldAccount))
             let app = phone.launch()
-            let flow = SignInFlow(server: app)
-            await phone.server.answer("/auth/phone/start", .json(202, #"{"expires_in":600,"request_id":"r1"}"#))
-            await flow.sendCode(to: "9085550123")
-            #expect(flow.codeSent?.request == "r1")
-            await phone.server.answer("/auth/phone/verify", .json(401, #"{"detail":"That code isn't right."}"#))
-            await flow.send(.phone(request: "r1", number: "9085550123", code: "000000"))
-            #expect(flow.problem == "That code isn't right." && flow.codeSent != nil && flow.held == nil)  // try again
-            await phone.server.answer("/auth/phone/verify", .json(403, #"{"detail":"You need an invite code."}"#))
-            await flow.send(.phone(request: "r1", number: "9085550123", code: "123456"))
-            await phone.server.answer("/auth/phone/verify", .json(200, #"{"token":"new","me":\#(TestPhone.meJSON(9002, "Bo"))}"#))
-            flow.invite = "K7QMB-X2RTN"
-            await flow.sendAgain()
-            #expect(app.token == "new")
-            let sent = try #require(await phone.server.asked("/auth/phone/verify").last)
-            let body = try #require(JSONSerialization.jsonObject(with: sent.body) as? [String: Any])
-            #expect(body["request_id"] as? String == "r1" && body["code"] as? String == "123456" && body["invite_code"] as? String == "K7QMB-X2RTN")
-        }
-    }
-
-    @Test func addingAWayInSwapsTheTokenAndKeepsEverything() async throws {
-        try await clean { phone in
-            let app = phone.launch()
-            app.enter(token: "device", me: ana)
-            await phone.server.answer("/history", .json(200, history))
-            try await app.loadHistory()
-            let flow = SignInFlow(server: app, link: true)
-            await phone.server.answer("/auth/apple", .json(409, #"{"detail":"That Apple account is someone else's."}"#))
-            await flow.send(.apple(token: "jwt", nonce: "n", name: nil))
-            #expect(flow.problem == "That Apple account is someone else's." && app.token == "device")
-            await phone.server.answer("/auth/apple", .json(200, #"{"token":"session","me":\#(TestPhone.meJSON(9001, "Ana", owner: true))}"#))
-            await flow.send(.apple(token: "jwt", nonce: "n", name: nil))
-            #expect(flow.done && app.token == "session" && Keychain.token == "session" && app.history != nil)
-            let sent = try #require(await phone.server.asked("/auth/apple").last)
-            let body = try #require(JSONSerialization.jsonObject(with: sent.body) as? [String: Any])
-            #expect(sent.token == "device" && body["link"] as? Bool == true)
-
-            // From here the device token is used by nothing: not the next request, the Watch, or the next launch.
+            #expect(app.token == "flabs_apple" && phone.launch().token == "flabs_apple")  // moved, then read again
             guard case .signedIn(let watch) = WatchAccount.read(app.watchAccount.latest ?? [:]) else { Issue.record("The Watch wasn't told"); return }
-            #expect(watch.token == "session")
-            try await app.loadHistory()
-            #expect(await phone.server.asked("/history").last?.token == "session")
-            #expect(phone.launch().token == "session")
+            #expect(watch.token == "flabs_apple")
+            #expect(Keychain.add("flab_old", Keychain.oldAccount))  // the old place was emptied
+            Keychain.save("")
+            #expect(Keychain.token == nil)
 
-            await phone.server.answer("/me/identities/3", .json(409, #"{"detail":"It's your only way in."}"#))
-            await #expect(throws: APIError.refused(409, "It's your only way in.")) { try await app.removeIdentity(3) }
+            #expect(Keychain.add("flab_old", Keychain.oldAccount))
+            #expect(phone.launch().token == nil)
+            #expect(Keychain.add("flabs_x", Keychain.oldAccount))  // deleted, not just passed over
         }
     }
 
     @Test func aBadProofIsDroppedAndTheNonceRenewed() async throws {
         try await clean { phone in
             let app = phone.launch()
-            await phone.server.answer("/auth/providers", .json(200, #"{"apple":true,"phone":false,"phone_codes_in_log":false,"dev":false}"#))
+            await phone.server.answer("/auth/providers", .json(200, #"{"apple":true,"dev":false}"#))
             await phone.server.answer("/auth/nonce", .json(201, #"{"nonce":"n1"}"#))
             let flow = SignInFlow(server: app)
             await flow.load()
@@ -303,19 +269,6 @@ private let history = #"{"days":90,"sessions":[],"outside":[],"moves":[]}"#
         }
     }
 
-    @Test func aDeviceTokenIsCheckedFirst() async throws {
-        try await clean { phone in
-            let app = phone.launch()
-            let flow = SignInFlow(server: app)
-            await phone.server.answer("/me", .json(401, #"{"detail":"Not signed in"}"#))
-            await flow.useDeviceToken("wrong")
-            #expect(app.token == nil && flow.problem != nil && !flow.done)
-            await phone.server.answer("/me", .json(200, TestPhone.meJSON(9001, "Ana", owner: true)))
-            await flow.useDeviceToken(" right\n")
-            #expect(app.token == "right" && app.me?.isOwner == true && flow.done)
-        }
-    }
-
     @Test func anUnreachableOrOlderServerIsSaidPlainly() async throws {
         try await clean { phone in
             let flow = SignInFlow(server: phone.launch())
@@ -323,34 +276,14 @@ private let history = #"{"days":90,"sessions":[],"outside":[],"moves":[]}"#
             #expect(flow.providers == nil && flow.problem == "Can't reach Prometheus. Is Tailscale on?")
             await phone.server.answer("/auth/providers", .json(404, #"{"detail":"Not Found"}"#))
             await flow.load()
-            #expect(flow.problem?.contains("device token") == true)
+            #expect(flow.problem?.contains("too old") == true)
         }
     }
 
-    // MARK: Nonce and PKCE
+    // MARK: The nonce
 
     @Test func theNonceIsHashedForApple() {
         #expect("abc".sha256Hex == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
-    }
-
-    @Test func googlesPageAndAnswer() throws {
-        // The example in RFC 7636.
-        #expect(GoogleSignIn.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk") == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
-        #expect(GoogleSignIn.random().count == 43 && GoogleSignIn.random() != GoogleSignIn.random())
-        let google = GoogleSignIn(clientID: "123-abc.apps.googleusercontent.com")
-        #expect(google.redirect == "com.googleusercontent.apps.123-abc:/oauth2redirect")
-        let items = URLComponents(url: google.page(nonce: "raw", state: "s", verifier: "v"), resolvingAgainstBaseURL: false)!.queryItems!
-        let page = Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value) })
-        #expect(page["nonce"] == "raw" && page["state"] == "s" && page["code_challenge_method"] == "S256" && page["scope"] == "openid")
-        #expect(page["code_challenge"] == GoogleSignIn.challenge("v"))
-
-        #expect(try GoogleSignIn.code(from: URL(string: "\(google.redirect)?state=s&code=c")!, state: "s") == "c")
-        #expect(throws: GoogleSignIn.Failed.self) { try GoogleSignIn.code(from: URL(string: "\(google.redirect)?state=other&code=c")!, state: "s") }
-        #expect(throws: GoogleSignIn.Failed.self) { try GoogleSignIn.code(from: URL(string: "\(google.redirect)?state=s&error=access_denied")!, state: "s") }
-
-        let request = google.exchange(code: "4/a+b", verifier: "v")
-        let form = String(decoding: request.httpBody!, as: UTF8.self)
-        #expect(form.contains("code_verifier=v") && form.contains("a%2Bb") && !form.contains("secret"))
     }
 
     // MARK: The Watch

@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from sqlalchemy import select
 
 from app.config import today
-from app.models import DeviceToken, Exercise, SetLog
+from app.models import Exercise, SetLog
 from tests.helpers import library
 
 
@@ -26,20 +26,8 @@ def test_unknown_or_missing_token_gets_401(client, token):
         assert client.get(path).status_code == 401
         assert client.get(path, headers={"Authorization": "Bearer nope"}).status_code == 401
     r = client.post("/plans", json={"focus": "upper", "minutes": 30},
-                    headers={"Authorization": "Bearer flab_unknown"})
+                    headers={"Authorization": "Bearer flabs_unknown"})
     assert r.status_code == 401 and r.headers["www-authenticate"] == "Bearer"
-
-
-def test_token_is_stored_hashed_and_can_be_revoked(client, token, db, capsys):
-    from app.tokens import main
-
-    row = db.scalar(select(DeviceToken))
-    assert row.token_hash != token and len(row.token_hash) == 64
-    assert client.get("/settings", headers={"Authorization": f"Bearer {token}"}).status_code == 200
-    assert main(["create", "test-phone"]) == 1  # names are unique
-    assert main(["revoke", "test-phone"]) == 0
-    assert client.get("/settings", headers={"Authorization": f"Bearer {token}"}).status_code == 401
-    capsys.readouterr()
 
 
 def test_docs_and_openapi_are_not_served(client):

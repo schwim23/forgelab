@@ -390,7 +390,7 @@ Prometheus is your GMKtec M7 Ultra mini PC (you confirmed it on Dec 16): an AMD 
 
 - Reach everything at one tailnet HTTPS name with `tailscale serve`; never Tailscale Funnel, so nothing is on the public internet.
 - iPhone and Apple TV run the Tailscale app; Watch data reaches Prometheus through the iPhone.
-- Auth: one long-lived device token per app, stored in the Keychain; the server rejects anything else.
+- Auth: Sign in with Apple, then a session token per phone, stored in the Keychain; the server rejects anything else.
 
 ### What runs on device
 

@@ -130,37 +130,6 @@ def test_a_session_left_unused_runs_out(client, member, db):
     assert client.get("/me", headers=ana).status_code == 401
 
 
-def test_the_installed_app_keeps_working_as_the_owner(client, auth):
-    """Its device token, made before sign-in existed, is the owner's."""
-    me = client.get("/me", headers=auth).json()
-    assert me == {"id": 1, "name": "Mike", "is_owner": True, "identities": []}
-    assert client.get("/history", headers=auth).status_code == 200
-    assert client.post("/auth/sign-out", headers=auth).status_code == 204
-    assert client.get("/me", headers=auth).status_code == 200  # the server's `make tokens` manages that one
-
-
-def test_the_owner_links_a_sign_in_to_their_own_account(client, auth, token, invite):
-    from app.auth import _find
-
-    def link(headers_token, subject):
-        with new_session() as db:
-            return enter(db, "dev", subject, link_to=_find(db, headers_token))
-
-    user, new = link(token, "mikes-apple-id")
-    assert user.id == 1
-    me = client.get("/me", headers={"Authorization": f"Bearer {new}"}).json()
-    assert me["is_owner"] and [i["provider"] for i in me["identities"]] == ["dev"]
-    assert come_in("mikes-apple-id")[0] == 1  # from now on it signs in by itself, no invite
-    # linking from a signed-in phone replaces its token
-    _, newer = link(new, "another")
-    assert client.get("/me", headers={"Authorization": f"Bearer {new}"}).status_code == 401
-    assert client.get("/me", headers={"Authorization": f"Bearer {newer}"}).status_code == 200
-    come_in("ana", invite("Ana")["code"])
-    with pytest.raises(HTTPException) as no:
-        link(token, "ana")
-    assert no.value.status_code == 409
-
-
 def test_rename(client, member):
     ana = member()
     assert client.patch("/me", headers=ana, json={"name": "  Ana B "}).json()["name"] == "Ana B"
@@ -206,41 +175,6 @@ def test_removing_and_signing_in_take_turns(client, auth, invite):
         with pytest.raises(HTTPException) as no:
             attempt.result(timeout=5)
     assert no.value.status_code == 403
-
-
-def test_a_phone_signed_out_meanwhile_cannot_link(client, invite):
-    from app.auth import _find
-
-    _, ana = come_in("ana", invite()["code"])
-    with new_session() as db:
-        who = _find(db, ana["Authorization"].removeprefix("Bearer "))
-        assert client.post("/auth/sign-out", headers=ana).status_code == 204
-        with pytest.raises(HTTPException) as no:
-            enter(db, "dev", "another", link_to=who)
-    assert no.value.status_code == 401
-
-
-def test_remove_a_way_to_sign_in_and_whoever_used_it(client, auth, token, invite, member):
-    """A stolen token could add a stranger's sign-in; this takes it out again, with their phone."""
-    from app.auth import _find
-
-    with new_session() as db:
-        _, strangers = enter(db, "dev", "stranger", link_to=_find(db, token))
-    strangers = {"Authorization": f"Bearer {strangers}"}
-    assert client.get("/me", headers=strangers).json()["is_owner"]
-    added = client.get("/me", headers=auth).json()["identities"][0]["id"]
-    assert client.delete(f"/me/identities/{added}", headers=member()).status_code == 404
-    assert client.delete(f"/me/identities/{added}", headers=auth).status_code == 204
-    assert client.get("/me", headers=strangers).status_code == 401
-    with pytest.raises(HTTPException):
-        come_in("stranger")
-
-
-def test_your_only_way_in_stays(client, invite):
-    _, ana = come_in("ana", invite()["code"])
-    only = client.get("/me", headers=ana).json()["identities"][0]["id"]
-    assert client.delete(f"/me/identities/{only}", headers=ana).status_code == 409
-    assert client.get("/me", headers=ana).status_code == 200
 
 
 def test_a_used_invite_cannot_be_cancelled(client, auth, invite):

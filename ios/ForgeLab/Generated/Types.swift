@@ -10,12 +10,12 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /health`.
     /// - Remark: Generated from `#/paths//health/get(health_health_get)`.
     func healthHealthGet(_ input: Operations.HealthHealthGet.Input) async throws -> Operations.HealthHealthGet.Output
-    /// Which ways to sign in this server has
+    /// Whether Sign in with Apple is on
     ///
     /// - Remark: HTTP `GET /auth/providers`.
     /// - Remark: Generated from `#/paths//auth/providers/get(providers_auth_providers_get)`.
     func providersAuthProvidersGet(_ input: Operations.ProvidersAuthProvidersGet.Input) async throws -> Operations.ProvidersAuthProvidersGet.Output
-    /// A single-use nonce for Apple or Google, good for 10 minutes
+    /// A single-use nonce for Apple, good for 10 minutes
     ///
     /// - Remark: HTTP `POST /auth/nonce`.
     /// - Remark: Generated from `#/paths//auth/nonce/post(nonce_auth_nonce_post)`.
@@ -28,27 +28,6 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /auth/apple`.
     /// - Remark: Generated from `#/paths//auth/apple/post(apple_auth_apple_post)`.
     func appleAuthApplePost(_ input: Operations.AppleAuthApplePost.Input) async throws -> Operations.AppleAuthApplePost.Output
-    /// Sign in with Google
-    ///
-    /// Off unless GOOGLE_CLIENT_ID is set. The token must be signed by Google, for that client, and
-    /// hold a nonce from POST /auth/nonce.
-    ///
-    /// - Remark: HTTP `POST /auth/google`.
-    /// - Remark: Generated from `#/paths//auth/google/post(google_auth_google_post)`.
-    func googleAuthGooglePost(_ input: Operations.GoogleAuthGooglePost.Input) async throws -> Operations.GoogleAuthGooglePost.Output
-    /// Text a 6-digit code to a phone
-    ///
-    /// Always the same answer. A text goes out only to a member's number, with a good invite code, or
-    /// to someone signed in who is adding their number.
-    ///
-    /// - Remark: HTTP `POST /auth/phone/start`.
-    /// - Remark: Generated from `#/paths//auth/phone/start/post(phone_start_auth_phone_start_post)`.
-    func phoneStartAuthPhoneStartPost(_ input: Operations.PhoneStartAuthPhoneStartPost.Input) async throws -> Operations.PhoneStartAuthPhoneStartPost.Output
-    /// Sign in with the code from the text
-    ///
-    /// - Remark: HTTP `POST /auth/phone/verify`.
-    /// - Remark: Generated from `#/paths//auth/phone/verify/post(phone_verify_auth_phone_verify_post)`.
-    func phoneVerifyAuthPhoneVerifyPost(_ input: Operations.PhoneVerifyAuthPhoneVerifyPost.Input) async throws -> Operations.PhoneVerifyAuthPhoneVerifyPost.Output
     /// Test login, only with AUTH_DEV_LOGIN=true
     ///
     /// Nothing is proved, so it's off by default. New people still need an invite.
@@ -66,13 +45,6 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PATCH /me`.
     /// - Remark: Generated from `#/paths//me/patch(rename_me_patch)`.
     func renameMePatch(_ input: Operations.RenameMePatch.Input) async throws -> Operations.RenameMePatch.Output
-    /// Remove a way you sign in, and sign your other phones out
-    ///
-    /// If someone else got it added, their phone goes too. Your only way back in can't be removed.
-    ///
-    /// - Remark: HTTP `DELETE /me/identities/{identity_id}`.
-    /// - Remark: Generated from `#/paths//me/identities/{identity_id}/delete(remove_identity_me_identities__identity_id__delete)`.
-    func removeIdentityMeIdentitiesIdentityIdDelete(_ input: Operations.RemoveIdentityMeIdentitiesIdentityIdDelete.Input) async throws -> Operations.RemoveIdentityMeIdentitiesIdentityIdDelete.Output
     /// Phones you're signed in on
     ///
     /// - Remark: HTTP `GET /me/sessions`.
@@ -84,8 +56,6 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: Generated from `#/paths//me/sessions/{session_id}/delete(sign_out_phone_me_sessions__session_id__delete)`.
     func signOutPhoneMeSessionsSessionIdDelete(_ input: Operations.SignOutPhoneMeSessionsSessionIdDelete.Input) async throws -> Operations.SignOutPhoneMeSessionsSessionIdDelete.Output
     /// Sign out: this token stops working
-    ///
-    /// A device token made on the server isn't touched; `make tokens` there manages those.
     ///
     /// - Remark: HTTP `POST /auth/sign-out`.
     /// - Remark: Generated from `#/paths//auth/sign-out/post(sign_out_auth_sign_out_post)`.
@@ -262,14 +232,14 @@ extension APIProtocol {
     internal func healthHealthGet(headers: Operations.HealthHealthGet.Input.Headers = .init()) async throws -> Operations.HealthHealthGet.Output {
         try await healthHealthGet(Operations.HealthHealthGet.Input(headers: headers))
     }
-    /// Which ways to sign in this server has
+    /// Whether Sign in with Apple is on
     ///
     /// - Remark: HTTP `GET /auth/providers`.
     /// - Remark: Generated from `#/paths//auth/providers/get(providers_auth_providers_get)`.
     internal func providersAuthProvidersGet(headers: Operations.ProvidersAuthProvidersGet.Input.Headers = .init()) async throws -> Operations.ProvidersAuthProvidersGet.Output {
         try await providersAuthProvidersGet(Operations.ProvidersAuthProvidersGet.Input(headers: headers))
     }
-    /// A single-use nonce for Apple or Google, good for 10 minutes
+    /// A single-use nonce for Apple, good for 10 minutes
     ///
     /// - Remark: HTTP `POST /auth/nonce`.
     /// - Remark: Generated from `#/paths//auth/nonce/post(nonce_auth_nonce_post)`.
@@ -288,51 +258,6 @@ extension APIProtocol {
         body: Operations.AppleAuthApplePost.Input.Body
     ) async throws -> Operations.AppleAuthApplePost.Output {
         try await appleAuthApplePost(Operations.AppleAuthApplePost.Input(
-            headers: headers,
-            body: body
-        ))
-    }
-    /// Sign in with Google
-    ///
-    /// Off unless GOOGLE_CLIENT_ID is set. The token must be signed by Google, for that client, and
-    /// hold a nonce from POST /auth/nonce.
-    ///
-    /// - Remark: HTTP `POST /auth/google`.
-    /// - Remark: Generated from `#/paths//auth/google/post(google_auth_google_post)`.
-    internal func googleAuthGooglePost(
-        headers: Operations.GoogleAuthGooglePost.Input.Headers = .init(),
-        body: Operations.GoogleAuthGooglePost.Input.Body
-    ) async throws -> Operations.GoogleAuthGooglePost.Output {
-        try await googleAuthGooglePost(Operations.GoogleAuthGooglePost.Input(
-            headers: headers,
-            body: body
-        ))
-    }
-    /// Text a 6-digit code to a phone
-    ///
-    /// Always the same answer. A text goes out only to a member's number, with a good invite code, or
-    /// to someone signed in who is adding their number.
-    ///
-    /// - Remark: HTTP `POST /auth/phone/start`.
-    /// - Remark: Generated from `#/paths//auth/phone/start/post(phone_start_auth_phone_start_post)`.
-    internal func phoneStartAuthPhoneStartPost(
-        headers: Operations.PhoneStartAuthPhoneStartPost.Input.Headers = .init(),
-        body: Operations.PhoneStartAuthPhoneStartPost.Input.Body
-    ) async throws -> Operations.PhoneStartAuthPhoneStartPost.Output {
-        try await phoneStartAuthPhoneStartPost(Operations.PhoneStartAuthPhoneStartPost.Input(
-            headers: headers,
-            body: body
-        ))
-    }
-    /// Sign in with the code from the text
-    ///
-    /// - Remark: HTTP `POST /auth/phone/verify`.
-    /// - Remark: Generated from `#/paths//auth/phone/verify/post(phone_verify_auth_phone_verify_post)`.
-    internal func phoneVerifyAuthPhoneVerifyPost(
-        headers: Operations.PhoneVerifyAuthPhoneVerifyPost.Input.Headers = .init(),
-        body: Operations.PhoneVerifyAuthPhoneVerifyPost.Input.Body
-    ) async throws -> Operations.PhoneVerifyAuthPhoneVerifyPost.Output {
-        try await phoneVerifyAuthPhoneVerifyPost(Operations.PhoneVerifyAuthPhoneVerifyPost.Input(
             headers: headers,
             body: body
         ))
@@ -372,15 +297,6 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Remove a way you sign in, and sign your other phones out
-    ///
-    /// If someone else got it added, their phone goes too. Your only way back in can't be removed.
-    ///
-    /// - Remark: HTTP `DELETE /me/identities/{identity_id}`.
-    /// - Remark: Generated from `#/paths//me/identities/{identity_id}/delete(remove_identity_me_identities__identity_id__delete)`.
-    internal func removeIdentityMeIdentitiesIdentityIdDelete(path: Operations.RemoveIdentityMeIdentitiesIdentityIdDelete.Input.Path) async throws -> Operations.RemoveIdentityMeIdentitiesIdentityIdDelete.Output {
-        try await removeIdentityMeIdentitiesIdentityIdDelete(Operations.RemoveIdentityMeIdentitiesIdentityIdDelete.Input(path: path))
-    }
     /// Phones you're signed in on
     ///
     /// - Remark: HTTP `GET /me/sessions`.
@@ -396,8 +312,6 @@ extension APIProtocol {
         try await signOutPhoneMeSessionsSessionIdDelete(Operations.SignOutPhoneMeSessionsSessionIdDelete.Input(path: path))
     }
     /// Sign out: this token stops working
-    ///
-    /// A device token made on the server isn't touched; `make tokens` there manages those.
     ///
     /// - Remark: HTTP `POST /auth/sign-out`.
     /// - Remark: Generated from `#/paths//auth/sign-out/post(sign_out_auth_sign_out_post)`.
