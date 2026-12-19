@@ -41,7 +41,9 @@ Mike's own words and the question they answer.
 - **Back up first:** `make backup-now` on Prometheus before any deploy or migration. Afterwards check that
   the API is healthy, the data counts are unchanged, and Funnel still forwards only to the MCP server.
 - **Clean up:** shut down the Mac's test stack and any simulator you started. Leave other projects' containers alone.
-- **README:** when behavior changes, update the README that covers it in the same commit.
+- **Before asking to push:** update the README that covers any behavior change, and put a short list of the
+  user-facing changes in the push summary, or say there are none. The user guide lives outside this repo and is
+  updated from that list.
 
 **In the code**
 - **Sign in with Apple is the only sign-in.** `AUTH_DEV_LOGIN` is for throwaway test servers only.
