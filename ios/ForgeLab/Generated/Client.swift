@@ -1080,7 +1080,7 @@ internal struct Client: APIProtocol {
             }
         )
     }
-    /// Pace zones, max heart rate, equipment, banned and favorite moves
+    /// Your goals, program, speeds, max heart rate and moves, and the gym's equipment
     ///
     /// - Remark: HTTP `GET /settings`.
     /// - Remark: Generated from `#/paths//settings/get(get_settings__settings_get)`.
@@ -2054,10 +2054,11 @@ internal struct Client: APIProtocol {
             }
         )
     }
-    /// Log Alpha Fit or a Peloton class so the rotation counts it
+    /// Log a class done elsewhere so the rotation counts it
     ///
-    /// A future date is fine: logging Saturday's Alpha Fit class on Thursday keeps Friday free
-    /// of intervals.
+    /// `alpha_fit` is a hard full-body class that works the legs, `peloton` a cardio class; what the
+    /// person calls each is in their settings. A future date is fine: logging Saturday's full-body
+    /// class on Thursday keeps Friday free of intervals.
     ///
     /// - Remark: HTTP `POST /outside`.
     /// - Remark: Generated from `#/paths//outside/post(log_outside_outside_post)`.

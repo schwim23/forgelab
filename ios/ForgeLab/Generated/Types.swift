@@ -112,7 +112,7 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /household/members/{user_id}`.
     /// - Remark: Generated from `#/paths//household/members/{user_id}/delete(remove_member_household_members__user_id__delete)`.
     func removeMemberHouseholdMembersUserIdDelete(_ input: Operations.RemoveMemberHouseholdMembersUserIdDelete.Input) async throws -> Operations.RemoveMemberHouseholdMembersUserIdDelete.Output
-    /// Pace zones, max heart rate, equipment, banned and favorite moves
+    /// Your goals, program, speeds, max heart rate and moves, and the gym's equipment
     ///
     /// - Remark: HTTP `GET /settings`.
     /// - Remark: Generated from `#/paths//settings/get(get_settings__settings_get)`.
@@ -190,10 +190,11 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /sessions/{session_id}/recap`.
     /// - Remark: Generated from `#/paths//sessions/{session_id}/recap/post(recap_sessions__session_id__recap_post)`.
     func recapSessionsSessionIdRecapPost(_ input: Operations.RecapSessionsSessionIdRecapPost.Input) async throws -> Operations.RecapSessionsSessionIdRecapPost.Output
-    /// Log Alpha Fit or a Peloton class so the rotation counts it
+    /// Log a class done elsewhere so the rotation counts it
     ///
-    /// A future date is fine: logging Saturday's Alpha Fit class on Thursday keeps Friday free
-    /// of intervals.
+    /// `alpha_fit` is a hard full-body class that works the legs, `peloton` a cardio class; what the
+    /// person calls each is in their settings. A future date is fine: logging Saturday's full-body
+    /// class on Thursday keeps Friday free of intervals.
     ///
     /// - Remark: HTTP `POST /outside`.
     /// - Remark: Generated from `#/paths//outside/post(log_outside_outside_post)`.
@@ -439,7 +440,7 @@ extension APIProtocol {
     internal func removeMemberHouseholdMembersUserIdDelete(path: Operations.RemoveMemberHouseholdMembersUserIdDelete.Input.Path) async throws -> Operations.RemoveMemberHouseholdMembersUserIdDelete.Output {
         try await removeMemberHouseholdMembersUserIdDelete(Operations.RemoveMemberHouseholdMembersUserIdDelete.Input(path: path))
     }
-    /// Pace zones, max heart rate, equipment, banned and favorite moves
+    /// Your goals, program, speeds, max heart rate and moves, and the gym's equipment
     ///
     /// - Remark: HTTP `GET /settings`.
     /// - Remark: Generated from `#/paths//settings/get(get_settings__settings_get)`.
@@ -627,10 +628,11 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Log Alpha Fit or a Peloton class so the rotation counts it
+    /// Log a class done elsewhere so the rotation counts it
     ///
-    /// A future date is fine: logging Saturday's Alpha Fit class on Thursday keeps Friday free
-    /// of intervals.
+    /// `alpha_fit` is a hard full-body class that works the legs, `peloton` a cardio class; what the
+    /// person calls each is in their settings. A future date is fine: logging Saturday's full-body
+    /// class on Thursday keeps Friday free of intervals.
     ///
     /// - Remark: HTTP `POST /outside`.
     /// - Remark: Generated from `#/paths//outside/post(log_outside_outside_post)`.

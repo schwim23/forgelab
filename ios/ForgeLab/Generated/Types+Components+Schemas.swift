@@ -1992,6 +1992,45 @@ extension Components {
                 case coverage
             }
         }
+        /// The person's own training program: a name and dates, told to the coach. Optional.
+        ///
+        /// - Remark: Generated from `#/components/schemas/Program`.
+        internal struct Program: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Program/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Program/starts`.
+            internal var starts: Swift.String?
+            /// Null for a program with no end
+            ///
+            /// - Remark: Generated from `#/components/schemas/Program/ends`.
+            internal var ends: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Program/notes`.
+            internal var notes: Swift.String?
+            /// Creates a new `Program`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - starts:
+            ///   - ends: Null for a program with no end
+            ///   - notes:
+            internal init(
+                name: Swift.String,
+                starts: Swift.String? = nil,
+                ends: Swift.String? = nil,
+                notes: Swift.String? = nil
+            ) {
+                self.name = name
+                self.starts = starts
+                self.ends = ends
+                self.notes = notes
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case name
+                case starts
+                case ends
+                case notes
+            }
+        }
         /// The ways to sign in that this server has on.
         ///
         /// - Remark: Generated from `#/components/schemas/Providers`.
@@ -2422,8 +2461,72 @@ extension Components {
                 case rir
             }
         }
+        /// Everything here is the signed-in person's own, except `equipment` and `powerblock`.
+        ///
         /// - Remark: Generated from `#/components/schemas/SettingsOut`.
         internal struct SettingsOut: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SettingsOut/GoalsPayload`.
+            internal enum GoalsPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case strength = "strength"
+                case endurance = "endurance"
+                case calorieBurn = "calorie_burn"
+            }
+            /// Any mix; it sets how sessions are built and what the coach works toward
+            ///
+            /// - Remark: Generated from `#/components/schemas/SettingsOut/goals`.
+            internal typealias GoalsPayload = [Components.Schemas.SettingsOut.GoalsPayloadPayload]
+            /// Any mix; it sets how sessions are built and what the coach works toward
+            ///
+            /// - Remark: Generated from `#/components/schemas/SettingsOut/goals`.
+            internal var goals: Components.Schemas.SettingsOut.GoalsPayload
+            /// False until they pick: ask before the first session
+            ///
+            /// - Remark: Generated from `#/components/schemas/SettingsOut/goals_set`.
+            internal var goalsSet: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/SettingsOut/program`.
+            internal var program: Components.Schemas.Program?
+            /// Length suggested Monday to Friday
+            ///
+            /// - Remark: Generated from `#/components/schemas/SettingsOut/weekday_minutes`.
+            internal enum WeekdayMinutesPayload: Int, Codable, Hashable, Sendable, CaseIterable {
+                case _20 = 20
+                case _30 = 30
+                case _45 = 45
+                case _60 = 60
+            }
+            /// Length suggested Monday to Friday
+            ///
+            /// - Remark: Generated from `#/components/schemas/SettingsOut/weekday_minutes`.
+            internal var weekdayMinutes: Components.Schemas.SettingsOut.WeekdayMinutesPayload
+            /// - Remark: Generated from `#/components/schemas/SettingsOut/weekend_minutes`.
+            internal enum WeekendMinutesPayload: Int, Codable, Hashable, Sendable, CaseIterable {
+                case _20 = 20
+                case _30 = 30
+                case _45 = 45
+                case _60 = 60
+            }
+            /// - Remark: Generated from `#/components/schemas/SettingsOut/weekend_minutes`.
+            internal var weekendMinutes: Components.Schemas.SettingsOut.WeekendMinutesPayload
+            /// Treadmill grade for a walking finisher
+            ///
+            /// - Remark: Generated from `#/components/schemas/SettingsOut/incline_pct`.
+            internal var inclinePct: Swift.Int
+            /// What they call the class logged as `alpha_fit`
+            ///
+            /// - Remark: Generated from `#/components/schemas/SettingsOut/full_body_class`.
+            internal var fullBodyClass: Swift.String
+            /// What they call the class logged as `peloton`
+            ///
+            /// - Remark: Generated from `#/components/schemas/SettingsOut/cardio_class`.
+            internal var cardioClass: Swift.String
+            /// The profile to start from in Build; `home` if it's been deleted
+            ///
+            /// - Remark: Generated from `#/components/schemas/SettingsOut/equipment_profile`.
+            internal var equipmentProfile: Swift.String
+            /// The latest one logged
+            ///
+            /// - Remark: Generated from `#/components/schemas/SettingsOut/body_weight_lb`.
+            internal var bodyWeightLb: Swift.Double?
             /// Treadmill speeds in mph per zone: walk, easy, moderate, hard, sprint -> [low, high]
             ///
             /// - Remark: Generated from `#/components/schemas/SettingsOut/pace_zones`.
@@ -2469,6 +2572,16 @@ extension Components {
             /// Creates a new `SettingsOut`.
             ///
             /// - Parameters:
+            ///   - goals: Any mix; it sets how sessions are built and what the coach works toward
+            ///   - goalsSet: False until they pick: ask before the first session
+            ///   - program:
+            ///   - weekdayMinutes: Length suggested Monday to Friday
+            ///   - weekendMinutes:
+            ///   - inclinePct: Treadmill grade for a walking finisher
+            ///   - fullBodyClass: What they call the class logged as `alpha_fit`
+            ///   - cardioClass: What they call the class logged as `peloton`
+            ///   - equipmentProfile: The profile to start from in Build; `home` if it's been deleted
+            ///   - bodyWeightLb: The latest one logged
             ///   - paceZones: Treadmill speeds in mph per zone: walk, easy, moderate, hard, sprint -> [low, high]
             ///   - maxHr:
             ///   - restWeekday: 0 = Monday ... 6 = Sunday
@@ -2478,6 +2591,16 @@ extension Components {
             ///   - favorites:
             ///   - banned:
             internal init(
+                goals: Components.Schemas.SettingsOut.GoalsPayload,
+                goalsSet: Swift.Bool,
+                program: Components.Schemas.Program? = nil,
+                weekdayMinutes: Components.Schemas.SettingsOut.WeekdayMinutesPayload,
+                weekendMinutes: Components.Schemas.SettingsOut.WeekendMinutesPayload,
+                inclinePct: Swift.Int,
+                fullBodyClass: Swift.String,
+                cardioClass: Swift.String,
+                equipmentProfile: Swift.String,
+                bodyWeightLb: Swift.Double? = nil,
                 paceZones: Components.Schemas.SettingsOut.PaceZonesPayload,
                 maxHr: Swift.Int? = nil,
                 restWeekday: Swift.Int? = nil,
@@ -2487,6 +2610,16 @@ extension Components {
                 favorites: [Swift.String],
                 banned: [Swift.String]
             ) {
+                self.goals = goals
+                self.goalsSet = goalsSet
+                self.program = program
+                self.weekdayMinutes = weekdayMinutes
+                self.weekendMinutes = weekendMinutes
+                self.inclinePct = inclinePct
+                self.fullBodyClass = fullBodyClass
+                self.cardioClass = cardioClass
+                self.equipmentProfile = equipmentProfile
+                self.bodyWeightLb = bodyWeightLb
                 self.paceZones = paceZones
                 self.maxHr = maxHr
                 self.restWeekday = restWeekday
@@ -2497,6 +2630,16 @@ extension Components {
                 self.banned = banned
             }
             internal enum CodingKeys: String, CodingKey {
+                case goals
+                case goalsSet = "goals_set"
+                case program
+                case weekdayMinutes = "weekday_minutes"
+                case weekendMinutes = "weekend_minutes"
+                case inclinePct = "incline_pct"
+                case fullBodyClass = "full_body_class"
+                case cardioClass = "cardio_class"
+                case equipmentProfile = "equipment_profile"
+                case bodyWeightLb = "body_weight_lb"
                 case paceZones = "pace_zones"
                 case maxHr = "max_hr"
                 case restWeekday = "rest_weekday"
@@ -2511,6 +2654,50 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/schemas/SettingsUpdate`.
         internal struct SettingsUpdate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SettingsUpdate/GoalsPayload`.
+            internal enum GoalsPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case strength = "strength"
+                case endurance = "endurance"
+                case calorieBurn = "calorie_burn"
+            }
+            /// - Remark: Generated from `#/components/schemas/SettingsUpdate/goals`.
+            internal typealias GoalsPayload = [Components.Schemas.SettingsUpdate.GoalsPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/SettingsUpdate/goals`.
+            internal var goals: Components.Schemas.SettingsUpdate.GoalsPayload?
+            /// Null removes it
+            ///
+            /// - Remark: Generated from `#/components/schemas/SettingsUpdate/program`.
+            internal var program: Components.Schemas.Program?
+            /// - Remark: Generated from `#/components/schemas/SettingsUpdate/weekday_minutes`.
+            internal enum WeekdayMinutesPayload: Int, Codable, Hashable, Sendable, CaseIterable {
+                case _20 = 20
+                case _30 = 30
+                case _45 = 45
+                case _60 = 60
+            }
+            /// - Remark: Generated from `#/components/schemas/SettingsUpdate/weekday_minutes`.
+            internal var weekdayMinutes: Components.Schemas.SettingsUpdate.WeekdayMinutesPayload?
+            /// - Remark: Generated from `#/components/schemas/SettingsUpdate/weekend_minutes`.
+            internal enum WeekendMinutesPayload: Int, Codable, Hashable, Sendable, CaseIterable {
+                case _20 = 20
+                case _30 = 30
+                case _45 = 45
+                case _60 = 60
+            }
+            /// - Remark: Generated from `#/components/schemas/SettingsUpdate/weekend_minutes`.
+            internal var weekendMinutes: Components.Schemas.SettingsUpdate.WeekendMinutesPayload?
+            /// - Remark: Generated from `#/components/schemas/SettingsUpdate/incline_pct`.
+            internal var inclinePct: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/SettingsUpdate/full_body_class`.
+            internal var fullBodyClass: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/SettingsUpdate/cardio_class`.
+            internal var cardioClass: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/SettingsUpdate/equipment_profile`.
+            internal var equipmentProfile: Swift.String?
+            /// Logged for today
+            ///
+            /// - Remark: Generated from `#/components/schemas/SettingsUpdate/body_weight_lb`.
+            internal var bodyWeightLb: Swift.Double?
             /// - Remark: Generated from `#/components/schemas/SettingsUpdate/pace_zones`.
             internal struct PaceZonesPayload: Codable, Hashable, Sendable {
                 /// A container of undocumented properties.
@@ -2549,6 +2736,15 @@ extension Components {
             /// Creates a new `SettingsUpdate`.
             ///
             /// - Parameters:
+            ///   - goals:
+            ///   - program: Null removes it
+            ///   - weekdayMinutes:
+            ///   - weekendMinutes:
+            ///   - inclinePct:
+            ///   - fullBodyClass:
+            ///   - cardioClass:
+            ///   - equipmentProfile:
+            ///   - bodyWeightLb: Logged for today
             ///   - paceZones:
             ///   - maxHr:
             ///   - restWeekday:
@@ -2556,6 +2752,15 @@ extension Components {
             ///   - favorites:
             ///   - banned:
             internal init(
+                goals: Components.Schemas.SettingsUpdate.GoalsPayload? = nil,
+                program: Components.Schemas.Program? = nil,
+                weekdayMinutes: Components.Schemas.SettingsUpdate.WeekdayMinutesPayload? = nil,
+                weekendMinutes: Components.Schemas.SettingsUpdate.WeekendMinutesPayload? = nil,
+                inclinePct: Swift.Int? = nil,
+                fullBodyClass: Swift.String? = nil,
+                cardioClass: Swift.String? = nil,
+                equipmentProfile: Swift.String? = nil,
+                bodyWeightLb: Swift.Double? = nil,
                 paceZones: Components.Schemas.SettingsUpdate.PaceZonesPayload? = nil,
                 maxHr: Swift.Int? = nil,
                 restWeekday: Swift.Int? = nil,
@@ -2563,6 +2768,15 @@ extension Components {
                 favorites: [Swift.String]? = nil,
                 banned: [Swift.String]? = nil
             ) {
+                self.goals = goals
+                self.program = program
+                self.weekdayMinutes = weekdayMinutes
+                self.weekendMinutes = weekendMinutes
+                self.inclinePct = inclinePct
+                self.fullBodyClass = fullBodyClass
+                self.cardioClass = cardioClass
+                self.equipmentProfile = equipmentProfile
+                self.bodyWeightLb = bodyWeightLb
                 self.paceZones = paceZones
                 self.maxHr = maxHr
                 self.restWeekday = restWeekday
@@ -2571,6 +2785,15 @@ extension Components {
                 self.banned = banned
             }
             internal enum CodingKeys: String, CodingKey {
+                case goals
+                case program
+                case weekdayMinutes = "weekday_minutes"
+                case weekendMinutes = "weekend_minutes"
+                case inclinePct = "incline_pct"
+                case fullBodyClass = "full_body_class"
+                case cardioClass = "cardio_class"
+                case equipmentProfile = "equipment_profile"
+                case bodyWeightLb = "body_weight_lb"
                 case paceZones = "pace_zones"
                 case maxHr = "max_hr"
                 case restWeekday = "rest_weekday"
