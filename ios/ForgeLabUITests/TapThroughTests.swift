@@ -16,16 +16,27 @@ final class TapThroughTests: XCTestCase {
         app = XCUIApplication()
         app.launchEnvironment["FORGE_SERVER"] = server
         app.launchArguments += ["-voiceEnabled", "NO", "-watchEnabled", "NO"]  // taps only: no microphone or Health prompt
+        app.launchEnvironment["FORGE_FRESH"] = "1"  // nobody signed in, nothing kept
         app.launch()
 
-        // Settings: the token, once.
-        app.buttons["Settings"].tap()
+        // Nothing but signing in until someone has: here with the owner's device token.
+        XCTAssertTrue(app.buttons["Use a device token"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Build"].exists)
+        app.buttons["Use a device token"].tap()
         let field = app.secureTextFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText(token)
-        app.buttons["Save the token"].tap()
-        XCTAssertTrue(app.staticTexts["Connected. Prometheus accepts this phone's token."].waitForExistence(timeout: 10))
+        app.buttons["Sign in with the token"].tap()
+
+        // Settings: who you are, and a check of the connection.
+        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 10))
+        app.buttons["Settings"].tap()
+        let check = app.buttons["Check the connection"]
+        XCTAssertTrue(check.waitForExistence(timeout: 5))
+        while !check.isHittable { app.swipeUp() }
+        check.tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Connected. You're signed in as")).firstMatch.waitForExistence(timeout: 10))
         shot("1-settings")
         app.buttons["Done"].tap()
 
