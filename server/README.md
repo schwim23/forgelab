@@ -135,15 +135,28 @@ On a new machine, run `make offsite-setup` first, with the same bucket and the s
 
 ## MCP server
 
-A separate process that lets an AI client, such as Claude Duet, read one person's training. It speaks MCP over
-Streamable HTTP at `/mcp` and can't change any training. `make up` doesn't start it.
+A separate process that lets an AI client, such as Claude Duet, read one person's training, build them workouts, and
+add places to train. It speaks MCP over Streamable HTTP at `/mcp`. `make up` doesn't start it.
 
-| Tool | What it reads |
+| Tool | What it does |
 | --- | --- |
 | `get_profile` | Goals, program, equipment, recent body weight |
 | `list_workouts` | Recent workouts: exercises, sets, weights, and how they felt |
 | `get_week_summary` | A week's training load next to the one before, the streak, lifts going up or stalled |
 | `get_coach_notes` | The latest weekly review |
+| `build_workout` | The coach builds today's workout as it does for the app: time, location, focus. Saves it only with `save` |
+| `create_equipment_profile` | Adds a place to train, such as a hotel gym, with notes. Shows it first, then saves |
+
+The last two can save things, and nothing else can:
+
+- `create_equipment_profile` takes two calls. The first saves nothing and returns what it would save, with a code; only
+  that code, for those exact details, saves it. It replaces a profile only with `overwrite`, only one that same person
+  made, and never the home gym. Profiles are the household's, as in the app: everyone can use them.
+- `build_workout` keeps what it built for two hours, so saving it later saves the one they saw. A saved one is an
+  ordinary plan (`GET /plans/{id}`), but **the iPhone app has no screen that opens it yet**.
+- With the coach on, each build is a paid Claude call, like one in the app: at most 20 a day each, then the plain rules
+  build. For that the MCP container has `ANTHROPIC_API_KEY`.
+- Connections made before these tools can only read. Disconnect and connect again to allow them.
 
 **Signing in** is OAuth 2.1, as the MCP spec asks: Claude sends the person to a page here that says who's asking, then
 to Sign in with Apple, and gets tokens for that one person. It only lets in people who already use the app; nobody can
@@ -158,8 +171,9 @@ join from here.
 - Requests are limited per address. `make mcp-logs` shows each request and tool call: who, which tool, how long, and
   whether it worked. Never what was asked, the answer, or a token.
 
-It has two database logins of its own (`app/mcp_server/role.py`): `forgelab_mcp` reads what the tools need and changes
-nothing, and `forgelab_oauth` keeps the sign-ins and can't see any training. It won't start on a login that can do more.
+It has three database logins of its own (`app/mcp_server/role.py`): `forgelab_mcp` reads what the tools need and changes
+nothing, `forgelab_oauth` keeps the sign-ins, and `forgelab_write` adds plans and adds or replaces equipment profiles.
+The last two can't see any training. It won't start on a login that can do more.
 
 **Set it up:**
 
@@ -172,7 +186,7 @@ nothing, and `forgelab_oauth` keeps the sign-ins and can't see any training. It 
 ```sh
 make backup-now
 make up                            # makes the tables
-make mcp-role                      # the two logins
+make mcp-role                      # the three logins
 make mcp-up                        # http://127.0.0.1:8082/mcp
 make mcp-logs
 ```
@@ -204,7 +218,7 @@ restore first complains that they don't exist. `make mcp-down` stops it. Run onl
 kept in memory.
 
 The code is in `app/mcp_server/`; `build_auth()` in `auth.py` is where the sign-in plugs in, and the tools don't know
-how someone signed in. The tests (`tests/api/test_mcp.py`, `test_mcp_oauth.py`) stand in for Apple and claude.ai.
+how someone signed in. The tests (`tests/api/test_mcp.py`, `test_mcp_oauth.py`, `test_mcp_write.py`) stand in for Apple and claude.ai.
 
 ## Configuration
 
@@ -224,7 +238,7 @@ Set in `.env`, then `make up`. Only `POSTGRES_PASSWORD` is required.
 | `COACH_ENABLED`, `ANTHROPIC_API_KEY` | false, none | The AI coach needs both. Claude API calls cost money |
 | `COACH_MODEL` | claude-opus-5-5 | Which Claude model |
 | `COACH_EFFORT`, `COACH_TIMEOUT_S` | medium, 25 | How hard it thinks, and when to give up |
-| `MCP_DB_PASSWORD`, `MCP_OAUTH_DB_PASSWORD` | none | The MCP server's two database logins |
+| `MCP_DB_PASSWORD`, `MCP_OAUTH_DB_PASSWORD`, `MCP_WRITE_DB_PASSWORD` | none | The MCP server's three database logins |
 | `MCP_PORT` | 8082 | The MCP server's port on 127.0.0.1 |
 | `MCP_PUBLIC_URL` | http://127.0.0.1:8082 | Its address for the world: https, no path. It answers to no other name |
 | `MCP_REDIRECT_URIS` | Claude's | Where a sign-in may send someone back to, comma-separated and exact |

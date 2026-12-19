@@ -26,9 +26,11 @@ if check MCP_APPLE_KEY '[A-Za-z0-9+/]+=*' 'the .p8 file in base64 on one line' >
   then say MCP_APPLE_KEY ok; else wrong MCP_APPLE_KEY "it doesn't decode to an Apple .p8 key"; fi
 else check MCP_APPLE_KEY '[A-Za-z0-9+/]+=*' 'the .p8 file in base64 on one line'; fi
 check TS_AUTHKEY 'tskey-auth-[A-Za-z0-9-]+' 'a Tailscale auth key'
-for p in MCP_DB_PASSWORD MCP_OAUTH_DB_PASSWORD; do check "$p" '[A-Za-z0-9]{16,}' '16 or more letters and digits'; done
-if [ -n "$(value MCP_DB_PASSWORD)" ] && [ "$(value MCP_DB_PASSWORD)" = "$(value MCP_OAUTH_DB_PASSWORD)" ]; then
-  wrong MCP_OAUTH_DB_PASSWORD "the same as MCP_DB_PASSWORD"; fi
+for p in MCP_DB_PASSWORD MCP_OAUTH_DB_PASSWORD MCP_WRITE_DB_PASSWORD; do check "$p" '[A-Za-z0-9]{16,}' '16 or more letters and digits'; done
+same() { [ -n "$(value "$1")" ] && [ "$(value "$1")" = "$(value "$2")" ] && wrong "$1" "the same as $2"; }
+same MCP_OAUTH_DB_PASSWORD MCP_DB_PASSWORD
+same MCP_WRITE_DB_PASSWORD MCP_DB_PASSWORD
+same MCP_WRITE_DB_PASSWORD MCP_OAUTH_DB_PASSWORD
 bundle=$(value APPLE_BUNDLE_ID); bundle=${bundle:-com.schwim23.forgelab.app}
 [ "$(value MCP_APPLE_SERVICES_ID)" != "$bundle" ] || wrong MCP_APPLE_SERVICES_ID "that's the app's own id"
 

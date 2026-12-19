@@ -8,10 +8,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class McpSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=None, extra="ignore", env_prefix="MCP_")
 
-    # Two logins of its own (role.py): one that can only read, for the tools, and one for sign-in that can
-    # only touch the sign-in tables. Never the app's: there's no fallback to DATABASE_URL.
+    # Three logins of its own (role.py): one that can only read, for the tools; one for sign-in that can only
+    # touch the sign-in tables; and one for saving, that can only add plans and equipment profiles. Never the app's: there's no fallback to DATABASE_URL.
     database_url: str = ""
     oauth_database_url: str = ""
+    write_database_url: str = ""
 
     # Where the world finds this server, with no path: https://<machine>.<tailnet>.ts.net
     public_url: str = "http://127.0.0.1:8082"

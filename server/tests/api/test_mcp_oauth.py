@@ -152,7 +152,7 @@ def works(c, tokens):
 
 def test_the_metadata_is_what_claude_looks_for(web):
     r = web.get("/.well-known/oauth-protected-resource/mcp").json()
-    assert (r["resource"], r["authorization_servers"], r["scopes_supported"]) == (f"{URL}/mcp", [URL], ["forgelab:read"])
+    assert (r["resource"], r["authorization_servers"], r["scopes_supported"]) == (f"{URL}/mcp", [URL], ["forgelab:read", "forgelab:write"])
     m = web.get("/.well-known/oauth-authorization-server").json()
     assert m["issuer"] == URL and m["code_challenge_methods_supported"] == ["S256"]
     assert m["client_id_metadata_document_supported"] is True and m["token_endpoint_auth_methods_supported"] == ["none"]
@@ -237,7 +237,7 @@ def test_apples_answer_counts_once_and_only_in_the_same_browser(web, at_apple):
 
 def test_the_page_says_who_asks_and_cannot_be_framed(web):
     page, _ = consent_form(web)
-    assert "Claude" in page.text and page.text.count("claude.ai") == 2 and "can’t change anything" in page.text
+    assert "Claude" in page.text and page.text.count("claude.ai") == 2 and "can’t change or delete" in page.text
     csp = page.headers["content-security-policy"]
     assert "frame-ancestors 'none'" in csp and "default-src 'none'" in csp
     assert csp.endswith("form-action 'self' https://appleid.apple.com https://claude.ai")
@@ -353,7 +353,7 @@ def test_registering_is_only_for_claudes_address_and_has_an_end(web, monkeypatch
 
 @pytest.mark.parametrize("change, error", [
     ({"code_challenge": None}, "invalid_request"), ({"code_challenge_method": "plain"}, "invalid_request"),
-    ({"response_type": "token"}, "unsupported_response_type"), ({"scope": "forgelab:write"}, "invalid_scope"),
+    ({"response_type": "token"}, "unsupported_response_type"), ({"scope": "forgelab:admin"}, "invalid_scope"),
     ({"resource": "https://other.example/mcp"}, "invalid_target")])
 def test_a_request_that_is_wrong_goes_back_to_claude_saying_so(web, change, error):
     q = query(ask(web, **change).headers["location"])

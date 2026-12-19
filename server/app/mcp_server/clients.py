@@ -26,7 +26,8 @@ from .config import get_mcp_settings
 log = logging.getLogger("forgelab.mcp")
 
 SCOPE = "forgelab:read"
-SCOPES = [SCOPE, "offline_access"]  # the second only says "with a refresh token"
+WRITE_SCOPE = "forgelab:write"
+SCOPES = [SCOPE, WRITE_SCOPE, "offline_access"]  # the last only says "with a refresh token"
 DOCUMENT_HOST = "claude.ai"
 DOCUMENT_PATH = re.compile(r"/oauth/[A-Za-z0-9_\-/]{1,100}")
 MAX_BYTES = 16_384

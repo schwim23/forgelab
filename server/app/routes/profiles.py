@@ -64,7 +64,7 @@ def put_profile(profile_id: str, body: ProfileIn, db: Session = Depends(get_db),
     if row:
         row.name, row.items = body.name, items
     else:
-        db.add(EquipmentProfile(id=profile_id, name=body.name, items=items))
+        db.add(EquipmentProfile(id=profile_id, name=body.name, items=items, created_by=user.id))
     db.commit()
     return _out(db, profile_id, body.name, items)
 

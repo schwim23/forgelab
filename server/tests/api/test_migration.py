@@ -1,4 +1,4 @@
-"""Migrations 0005 to 0010 on a database like the one on Prometheus: everything goes to the owner, nothing is lost."""
+"""Migrations 0005 to 0012 on a database like the one on Prometheus: everything goes to the owner, nothing is lost."""
 
 import os
 
@@ -83,6 +83,8 @@ def content(engine):
                                 f" from {t} x")) for t in TABLES}
     for row in out["settings"]:
         row["pace_zones"] = {z: v for z, v in row["pace_zones"].items() if z == "easy"}
+    for row in out["equipment_profiles"]:
+        assert row.pop("notes", None) is None and row.pop("created_by", None) is None
     return out
 
 

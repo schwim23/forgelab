@@ -36,11 +36,14 @@ def _page(title: str, body: str, status: int = 200, forms_to: str = "") -> HTMLR
 
 
 def consent(request_id: str, csrf: str, name: str, who: str, back_to: str, forms_to: str) -> HTMLResponse:
-    return _page(f"Let {name} read your training?", f"""
+    return _page(f"Let {name} use your Forge Lab?", f"""
 <p>It will be able to read:</p>
 <ul><li>your workouts, and how they felt</li><li>your goals, equipment and body weight</li>
 <li>your coach’s notes</li></ul>
-<p>It can’t change anything.</p>
+<p>And when you ask it to:</p>
+<ul><li>build you a workout, and save it</li><li>save an equipment profile, which everyone in your household can
+use</li></ul>
+<p>It can’t change or delete your workouts, goals or anything else.</p>
 <dl><dt>Who’s asking</dt><dd>{escape(who)}</dd><dt>Sends you back to</dt><dd>{escape(back_to)}</dd></dl>
 <form method="post" action="/oauth/consent">
 <input type="hidden" name="request" value="{escape(request_id)}"><input type="hidden" name="csrf" value="{escape(csrf)}">

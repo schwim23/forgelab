@@ -34,7 +34,7 @@ openapi: build ## export shared/openapi.json and docs/api.md
 owner-code:    ## a one-time code that makes your Sign in with Apple the owner's
 	$(COMPOSE) exec api python -m app.owner_code
 
-mcp-role:      ## make or update the MCP server's two database logins
+mcp-role:      ## make or update the MCP server's three database logins
 	$(COMPOSE) run --rm -T api python -m app.mcp_server.role
 
 mcp-connections:  ## which AI clients are connected, and as whom
