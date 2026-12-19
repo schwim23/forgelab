@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     coach_weekly_hour: int = 18           # Sunday weekly review from this hour; -1 turns it off
     anthropic_api_key: str = ""
 
+    # Signing in. Apple's token has to be for this app; "" turns Sign in with Apple off.
+    apple_bundle_id: str = "com.schwim23.forgelab.app"
+
     @property
     def coach_model_id(self) -> str:
         return self.coach_model or DEFAULT_COACH_MODEL

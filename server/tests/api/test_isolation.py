@@ -63,7 +63,7 @@ ROUTES = {
     ("DELETE", "/household/members/{user_id}"): OWNER,
 }
 # Open without a token: they hold nobody's data (test_signin.py).
-OPEN = {("GET", "/health")}
+OPEN = {("GET", "/health"), ("GET", "/auth/providers"), ("POST", "/auth/nonce"), ("POST", "/auth/apple")}
 OWNED_TABLES = sorted(m.local_table.name for m in Base.registry.mappers if issubclass(m.class_, UserOwned))
 
 

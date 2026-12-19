@@ -16,7 +16,7 @@ from .coach.review import latest_week, write_review
 from .config import get_settings, local_tz
 from .db import new_session
 from .models import CoachReview, SessionRow, User
-from .routes import account, coach, health, history, household, outside, plans, profiles, sessions, settings
+from .routes import account, auth, coach, health, history, household, outside, plans, profiles, sessions, settings
 
 log = logging.getLogger("forgelab")
 if not log.handlers:  # uvicorn configures only its own loggers; ours log plan paths at INFO
@@ -87,6 +87,7 @@ def create_app() -> FastAPI:
         docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan,
     )
     app.include_router(health.router)
+    app.include_router(auth.router)
     protected = [Depends(require_user)]
     for module in (account, household, settings, profiles, plans, sessions, outside, history, coach):
         app.include_router(module.router, dependencies=protected)

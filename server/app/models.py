@@ -72,6 +72,15 @@ class Invite(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class AuthNonce(Base):
+    """A nonce handed out for an Apple or Google sign-in, until it's used or runs out."""
+
+    __tablename__ = "auth_nonces"
+
+    nonce_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class Exercise(Base):
     __tablename__ = "exercises"
 

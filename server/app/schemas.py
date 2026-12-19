@@ -41,6 +41,36 @@ class MeUpdate(BaseModel):
     name: PersonName
 
 
+class Providers(BaseModel):
+    """The ways to sign in that this server has on."""
+
+    apple: bool
+
+
+class NonceOut(BaseModel):
+    nonce: str = Field(description="Give Apple its SHA-256 (hex); send this value back with the token")
+
+
+class SignInBase(BaseModel):
+    """What every way of signing in takes."""
+
+    invite_code: str | None = Field(None, max_length=40, description="Needed the first time only")
+    name: str | None = Field(None, max_length=80, description="Used if the invite has no name on it")
+    device: str = Field("", max_length=64, description='e.g. "iPhone 17 Pro", for your list of phones')
+    link: bool = Field(False, description="Add this way of signing in to the account you're signed in to, "
+                                          "instead of signing in as someone else")
+
+
+class AppleIn(SignInBase):
+    identity_token: str = Field(max_length=8192)
+    nonce: str = Field(max_length=128)
+
+
+class SignInOut(BaseModel):
+    token: str = Field(description="Send as `Authorization: Bearer ...`. Shown only in this answer")
+    me: MeOut
+
+
 class PhoneSession(BaseModel):
     id: int
     device: str
