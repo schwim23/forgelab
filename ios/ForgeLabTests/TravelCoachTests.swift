@@ -149,7 +149,7 @@ private func travelPlan(mode: String) throws -> Schemas.Plan {
         let json = """
         [{"id": "home", "name": "Home", "kind": "home", "items": null, "cardio": "treadmill", "coverage": {"row": 3}},
          {"id": "room", "name": "Room", "kind": "travel", "cardio": "bodyweight", "coverage": {"row": 0, "core": 5},
-          "items": {"dumbbells": null, "cable": false, "smith": false, "treadmill": false, "bike": false, "bench": "none", "bands": false}}]
+          "items": {"gear": [], "dumbbells": null, "cable": false, "smith": false, "treadmill": false, "bike": false, "bench": "none", "bands": false}}]
         """
         let profiles = try JSONDecoder().decode([Schemas.ProfileOut].self, from: Data(json.utf8))
         #expect(!profiles[0].isTravel && profiles[0].cardioName == "Treadmill runs")
@@ -257,7 +257,8 @@ private func travelPlan(mode: String) throws -> Schemas.Plan {
         let error = APIError.refused(409, detail!)
         #expect(error.errorDescription == "The rules said no: added weight within 7 days")
         #expect(error.isPermanent)
-        #expect(APIError.refused(401, "nope").errorDescription == APIError.status(401).errorDescription)
+        #expect(APIError.refused(401, "Not signed in").errorDescription == APIError.status(401).errorDescription)
+        #expect(APIError.refused(401, "That code isn't right.").errorDescription == "That code isn't right.")
         #expect(APIError.detail(Data(#"{"detail": [{"loc": ["body"]}]}"#.utf8)) == nil)  // a 422's list: no one line
     }
 }

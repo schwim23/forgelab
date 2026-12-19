@@ -1,7 +1,8 @@
 import Foundation
 import Security
 
-/// The device token lives in the Keychain, on this phone only. It's never in the repo or a log.
+/// The session token lives in the Keychain, on this device only. It's never in the repo or a log. The
+/// account is still called "device-token", from before sign-in, so an updated app stays signed in.
 enum Keychain {
     private static let service = "com.schwim23.forgelab"
     private static let account = "device-token"

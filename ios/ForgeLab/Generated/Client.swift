@@ -92,7 +92,995 @@ internal struct Client: APIProtocol {
             }
         )
     }
-    /// Pace zones, max heart rate, equipment, banned and favorite moves
+    /// Which ways to sign in this server has
+    ///
+    /// - Remark: HTTP `GET /auth/providers`.
+    /// - Remark: Generated from `#/paths//auth/providers/get(providers_auth_providers_get)`.
+    internal func providersAuthProvidersGet(_ input: Operations.ProvidersAuthProvidersGet.Input) async throws -> Operations.ProvidersAuthProvidersGet.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.ProvidersAuthProvidersGet.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/auth/providers",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.ProvidersAuthProvidersGet.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.Providers.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// A single-use nonce for Apple or Google, good for 10 minutes
+    ///
+    /// - Remark: HTTP `POST /auth/nonce`.
+    /// - Remark: Generated from `#/paths//auth/nonce/post(nonce_auth_nonce_post)`.
+    internal func nonceAuthNoncePost(_ input: Operations.NonceAuthNoncePost.Input) async throws -> Operations.NonceAuthNoncePost.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.NonceAuthNoncePost.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/auth/nonce",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 201:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.NonceAuthNoncePost.Output.Created.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.NonceOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .created(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Sign in with Apple
+    ///
+    /// The token must be signed by Apple, for this app's bundle id, and hold the SHA-256 of a nonce
+    /// from POST /auth/nonce.
+    ///
+    /// - Remark: HTTP `POST /auth/apple`.
+    /// - Remark: Generated from `#/paths//auth/apple/post(apple_auth_apple_post)`.
+    internal func appleAuthApplePost(_ input: Operations.AppleAuthApplePost.Input) async throws -> Operations.AppleAuthApplePost.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.AppleAuthApplePost.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/auth/apple",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.AppleAuthApplePost.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.SignInOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Sign in with Google
+    ///
+    /// Off unless GOOGLE_CLIENT_ID is set. The token must be signed by Google, for that client, and
+    /// hold a nonce from POST /auth/nonce.
+    ///
+    /// - Remark: HTTP `POST /auth/google`.
+    /// - Remark: Generated from `#/paths//auth/google/post(google_auth_google_post)`.
+    internal func googleAuthGooglePost(_ input: Operations.GoogleAuthGooglePost.Input) async throws -> Operations.GoogleAuthGooglePost.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.GoogleAuthGooglePost.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/auth/google",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.GoogleAuthGooglePost.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.SignInOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Text a 6-digit code to a phone
+    ///
+    /// Always the same answer. A text goes out only to a member's number, with a good invite code, or
+    /// to someone signed in who is adding their number.
+    ///
+    /// - Remark: HTTP `POST /auth/phone/start`.
+    /// - Remark: Generated from `#/paths//auth/phone/start/post(phone_start_auth_phone_start_post)`.
+    internal func phoneStartAuthPhoneStartPost(_ input: Operations.PhoneStartAuthPhoneStartPost.Input) async throws -> Operations.PhoneStartAuthPhoneStartPost.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.PhoneStartAuthPhoneStartPost.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/auth/phone/start",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 202:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.PhoneStartAuthPhoneStartPost.Output.Accepted.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.PhoneStarted.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .accepted(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Sign in with the code from the text
+    ///
+    /// - Remark: HTTP `POST /auth/phone/verify`.
+    /// - Remark: Generated from `#/paths//auth/phone/verify/post(phone_verify_auth_phone_verify_post)`.
+    internal func phoneVerifyAuthPhoneVerifyPost(_ input: Operations.PhoneVerifyAuthPhoneVerifyPost.Input) async throws -> Operations.PhoneVerifyAuthPhoneVerifyPost.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.PhoneVerifyAuthPhoneVerifyPost.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/auth/phone/verify",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.PhoneVerifyAuthPhoneVerifyPost.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.SignInOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Test login, only with AUTH_DEV_LOGIN=true
+    ///
+    /// Nothing is proved, so it's off by default. New people still need an invite.
+    ///
+    /// - Remark: HTTP `POST /auth/dev`.
+    /// - Remark: Generated from `#/paths//auth/dev/post(dev_auth_dev_post)`.
+    internal func devAuthDevPost(_ input: Operations.DevAuthDevPost.Input) async throws -> Operations.DevAuthDevPost.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.DevAuthDevPost.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/auth/dev",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.DevAuthDevPost.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.SignInOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Who you're signed in as
+    ///
+    /// - Remark: HTTP `GET /me`.
+    /// - Remark: Generated from `#/paths//me/get(me_me_get)`.
+    internal func meMeGet(_ input: Operations.MeMeGet.Input) async throws -> Operations.MeMeGet.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.MeMeGet.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/me",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.MeMeGet.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.MeOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Change your name
+    ///
+    /// - Remark: HTTP `PATCH /me`.
+    /// - Remark: Generated from `#/paths//me/patch(rename_me_patch)`.
+    internal func renameMePatch(_ input: Operations.RenameMePatch.Input) async throws -> Operations.RenameMePatch.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.RenameMePatch.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/me",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .patch
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.RenameMePatch.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.MeOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Remove a way you sign in, and sign your other phones out
+    ///
+    /// If someone else got it added, their phone goes too. Your only way back in can't be removed.
+    ///
+    /// - Remark: HTTP `DELETE /me/identities/{identity_id}`.
+    /// - Remark: Generated from `#/paths//me/identities/{identity_id}/delete(remove_identity_me_identities__identity_id__delete)`.
+    internal func removeIdentityMeIdentitiesIdentityIdDelete(_ input: Operations.RemoveIdentityMeIdentitiesIdentityIdDelete.Input) async throws -> Operations.RemoveIdentityMeIdentitiesIdentityIdDelete.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.RemoveIdentityMeIdentitiesIdentityIdDelete.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/me/identities/{}",
+                    parameters: [
+                        input.path.identityId
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .delete
+                )
+                suppressMutabilityWarning(&request)
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 204:
+                    return .noContent(.init())
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Phones you're signed in on
+    ///
+    /// - Remark: HTTP `GET /me/sessions`.
+    /// - Remark: Generated from `#/paths//me/sessions/get(phones_me_sessions_get)`.
+    internal func phonesMeSessionsGet(_ input: Operations.PhonesMeSessionsGet.Input) async throws -> Operations.PhonesMeSessionsGet.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.PhonesMeSessionsGet.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/me/sessions",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.PhonesMeSessionsGet.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            [Components.Schemas.PhoneSession].self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Sign a phone out
+    ///
+    /// - Remark: HTTP `DELETE /me/sessions/{session_id}`.
+    /// - Remark: Generated from `#/paths//me/sessions/{session_id}/delete(sign_out_phone_me_sessions__session_id__delete)`.
+    internal func signOutPhoneMeSessionsSessionIdDelete(_ input: Operations.SignOutPhoneMeSessionsSessionIdDelete.Input) async throws -> Operations.SignOutPhoneMeSessionsSessionIdDelete.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.SignOutPhoneMeSessionsSessionIdDelete.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/me/sessions/{}",
+                    parameters: [
+                        input.path.sessionId
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .delete
+                )
+                suppressMutabilityWarning(&request)
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 204:
+                    return .noContent(.init())
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Sign out: this token stops working
+    ///
+    /// A device token made on the server isn't touched; `make tokens` there manages those.
+    ///
+    /// - Remark: HTTP `POST /auth/sign-out`.
+    /// - Remark: Generated from `#/paths//auth/sign-out/post(sign_out_auth_sign_out_post)`.
+    internal func signOutAuthSignOutPost(_ input: Operations.SignOutAuthSignOutPost.Input) async throws -> Operations.SignOutAuthSignOutPost.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.SignOutAuthSignOutPost.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/auth/sign-out",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 204:
+                    return .noContent(.init())
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Members and open invites (owner only)
+    ///
+    /// Names and how they sign in, never anyone's workouts.
+    ///
+    /// - Remark: HTTP `GET /household`.
+    /// - Remark: Generated from `#/paths//household/get(household_household_get)`.
+    internal func householdHouseholdGet(_ input: Operations.HouseholdHouseholdGet.Input) async throws -> Operations.HouseholdHouseholdGet.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.HouseholdHouseholdGet.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/household",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.HouseholdHouseholdGet.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.HouseholdOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// A one-time invite code, shown once, good for 7 days (owner only)
+    ///
+    /// - Remark: HTTP `POST /household/invites`.
+    /// - Remark: Generated from `#/paths//household/invites/post(invite_household_invites_post)`.
+    internal func inviteHouseholdInvitesPost(_ input: Operations.InviteHouseholdInvitesPost.Input) async throws -> Operations.InviteHouseholdInvitesPost.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.InviteHouseholdInvitesPost.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/household/invites",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 201:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.InviteHouseholdInvitesPost.Output.Created.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.InviteMade.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .created(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Cancel an unused invite (owner only)
+    ///
+    /// - Remark: HTTP `DELETE /household/invites/{invite_id}`.
+    /// - Remark: Generated from `#/paths//household/invites/{invite_id}/delete(cancel_invite_household_invites__invite_id__delete)`.
+    internal func cancelInviteHouseholdInvitesInviteIdDelete(_ input: Operations.CancelInviteHouseholdInvitesInviteIdDelete.Input) async throws -> Operations.CancelInviteHouseholdInvitesInviteIdDelete.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.CancelInviteHouseholdInvitesInviteIdDelete.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/household/invites/{}",
+                    parameters: [
+                        input.path.inviteId
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .delete
+                )
+                suppressMutabilityWarning(&request)
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 204:
+                    return .noContent(.init())
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Remove a member: signed out everywhere, data kept (owner only)
+    ///
+    /// - Remark: HTTP `DELETE /household/members/{user_id}`.
+    /// - Remark: Generated from `#/paths//household/members/{user_id}/delete(remove_member_household_members__user_id__delete)`.
+    internal func removeMemberHouseholdMembersUserIdDelete(_ input: Operations.RemoveMemberHouseholdMembersUserIdDelete.Input) async throws -> Operations.RemoveMemberHouseholdMembersUserIdDelete.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.RemoveMemberHouseholdMembersUserIdDelete.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/household/members/{}",
+                    parameters: [
+                        input.path.userId
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .delete
+                )
+                suppressMutabilityWarning(&request)
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 204:
+                    return .noContent(.init())
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Your goals, program, speeds, max heart rate and moves, and the gym's equipment
     ///
     /// - Remark: HTTP `GET /settings`.
     /// - Remark: Generated from `#/paths//settings/get(get_settings__settings_get)`.
@@ -343,7 +1331,7 @@ internal struct Client: APIProtocol {
             }
         )
     }
-    /// Save a travel profile from the checklist (create or replace)
+    /// Save a profile from the checklist (create or replace); `home` is the owner's to change
     ///
     /// - Remark: HTTP `PUT /profiles/{profile_id}`.
     /// - Remark: Generated from `#/paths//profiles/{profile_id}/put(put_profile_profiles__profile_id__put)`.
@@ -1066,10 +2054,11 @@ internal struct Client: APIProtocol {
             }
         )
     }
-    /// Log Alpha Fit or a Peloton class so the rotation counts it
+    /// Log a class done elsewhere so the rotation counts it
     ///
-    /// A future date is fine: logging Saturday's Alpha Fit class on Thursday keeps Friday free
-    /// of intervals.
+    /// `alpha_fit` is a hard full-body class that works the legs, `peloton` a cardio class; what the
+    /// person calls each is in their settings. A future date is fine: logging Saturday's full-body
+    /// class on Thursday keeps Friday free of intervals.
     ///
     /// - Remark: HTTP `POST /outside`.
     /// - Remark: Generated from `#/paths//outside/post(log_outside_outside_post)`.

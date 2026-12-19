@@ -7,7 +7,7 @@ from pathlib import Path
 
 import yaml
 
-from .planner.types import EQUIPMENT, SLOTS, STATIONS, Exercise, PowerBlockLimits
+from .planner.types import EQUIPMENT, SLOTS, STATIONS, Exercise
 
 DEFAULT_PATH = Path(__file__).resolve().parents[2] / "shared" / "exercises.yaml"
 MEASURES = ("reps", "seconds", "steps")
@@ -70,17 +70,3 @@ def to_exercise(row: dict) -> Exercise:
         measure=row["measure"], tags=tuple(row["tags"] or ()), active=row["active"],
         pattern=row.get("pattern") or "", compound=row.get("compound", True),
     )
-
-
-def load_powerblock(path: Path | None = None) -> PowerBlockLimits:
-    """The `powerblock:` block of exercises.yaml: max_lb and the weights the handles make."""
-    data = yaml.safe_load((path or yaml_path()).read_text()) or {}
-    cfg = data.get("powerblock") or {}
-    default = PowerBlockLimits()
-    max_lb = float(cfg.get("max_lb", default.max_lb))
-    steps = tuple(sorted({float(w) for w in cfg.get("steps_lb", default.steps_lb)}))
-    if max_lb <= 0 or not steps or steps[0] <= 0:
-        raise ValueError("exercises.yaml powerblock: max_lb and steps_lb must be positive")
-    if not any(w <= max_lb for w in steps):
-        raise ValueError("exercises.yaml powerblock: no step is at or under max_lb")
-    return PowerBlockLimits(max_lb=max_lb, steps_lb=steps)

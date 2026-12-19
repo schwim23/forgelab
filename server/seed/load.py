@@ -15,7 +15,6 @@ from sqlalchemy.orm import Session
 from app.db import _sessionmaker
 from app.exercise_library import load_rows, yaml_path
 from app.models import Exercise
-from app.services import get_settings_row
 
 
 def seed(db: Session, rows: list[dict] | None = None) -> tuple[int, int]:
@@ -29,7 +28,6 @@ def seed(db: Session, rows: list[dict] | None = None) -> tuple[int, int]:
     for ex in db.scalars(select(Exercise).where(Exercise.id.not_in(ids), Exercise.active)):
         ex.active = False
         retired += 1
-    get_settings_row(db)
     db.commit()
     return len(rows), retired
 

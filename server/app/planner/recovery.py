@@ -1,7 +1,7 @@
 """Recovery rules and today's recommendation.
 
-- 48 hours between leg-heavy days; Lower, Full body and Alpha Fit are leg-heavy.
-- No intervals (hard or sprint run work) the day before Alpha Fit.
+- 48 hours between leg-heavy days; Lower, Full body and a full-body class are leg-heavy.
+- No intervals (hard or sprint run work) the day before a full-body class.
 - Sprints at most once in any 7 days.
 - No more than two hard days in a row; one rest weekday.
 """
@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from .person import Person
 from .types import FOCI, DayRecord, History
 
 LEG_HEAVY_FOCI = frozenset({"lower", "full"})
@@ -37,7 +38,7 @@ def legs_ready(history: History, on: date) -> bool:
     return last is None or (on - last).days >= 2
 
 
-def alpha_fit_tomorrow(history: History, on: date) -> bool:
+def class_tomorrow(history: History, on: date) -> bool:
     tomorrow = on + timedelta(days=1)
     return any(d.kind == "alpha_fit" and d.day == tomorrow for d in history.days)
 
@@ -56,7 +57,8 @@ def hard_days_in_a_row(history: History, on: date) -> int:
 
 
 def last_done(history: History, on: date, focus: str) -> date | None:
-    """When this focus was last trained; Alpha Fit counts as full body, Peloton as conditioning."""
+    """When this focus was last trained; a full-body class counts as full body, a cardio
+    class as conditioning."""
 
     def counts(d: DayRecord) -> bool:
         if d.kind == "own":
@@ -97,14 +99,14 @@ def _when(on: date, d: date | None) -> str:
     return f"last trained {gap} days ago"
 
 
-def recommend(history: History, on: date, rest_weekday: int | None = None) -> Recommendation:
-    minutes = 60 if on.weekday() >= 5 else 45
+def recommend(history: History, on: date, person: Person) -> Recommendation:
+    minutes = person.weekend_minutes if on.weekday() >= 5 else person.weekday_minutes
     ready = legs_ready(history, on)
-    rest_day = rest_weekday is not None and on.weekday() == rest_weekday
+    rest_day = person.rest_weekday is not None and on.weekday() == person.rest_weekday
 
     if hard_days_in_a_row(history, on) >= 2:
         return Recommendation(
-            "core", 30, "easier",
+            "core", min(30, minutes), "easier",
             "Two hard days in a row, so today is easy conditioning", rest_day, ready,
         )
 
@@ -113,14 +115,14 @@ def recommend(history: History, on: date, rest_weekday: int | None = None) -> Re
 
     def age(f: str) -> tuple[int, int]:
         d = last_done(history, on, f)
-        # Never trained sorts first; then oldest; FOCI order breaks ties.
-        return ((on - (d or far_past)).days, -FOCI.index(f))
+        # Never trained sorts first; then oldest; the order for the person's goals breaks ties.
+        return ((on - (d or far_past)).days, -person.style.order.index(f))
 
     focus = max(candidates, key=age)
     reason = f"{FOCUS_LABEL[focus]} {_when(on, last_done(history, on, focus))}"
     if not ready:
         last = last_leg_heavy(history, on)
-        what = "Alpha Fit" if any(
+        what = person.class_name("alpha_fit") if any(
             d.kind == "alpha_fit" and d.day == last for d in history.days) else "Legs"
         reason += f"; {what} {'yesterday' if last and (on - last).days == 1 else 'today'}, so no legs"
     if rest_day:

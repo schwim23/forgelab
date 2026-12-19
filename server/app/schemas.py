@@ -7,7 +7,7 @@ from datetime import date as Date
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator, model_validator
 
 from .planner.types import ZONES, Focus, Intensity, Plan, Step, Zone
 
@@ -20,17 +20,177 @@ class Health(BaseModel):
     version: str
 
 
+# --------------------------------------------------------------------------- account, household
+
+
+def _no_control_characters(text: str) -> str:
+    if any(ord(c) < 32 or ord(c) == 127 for c in text):
+        raise ValueError("no line breaks or control characters")
+    return text
+
+
+Plain = AfterValidator(_no_control_characters)
+PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80), Plain]
+
+
+class IdentityOut(BaseModel):
+    id: int
+    created_at: datetime
+    provider: Literal["apple", "phone", "google", "dev"]
+    label: str | None = Field(description="For a phone, its last digits; null otherwise")
+
+
+class MeOut(BaseModel):
+    id: int
+    name: str
+    is_owner: bool
+    identities: list[IdentityOut]
+
+
+class MeUpdate(BaseModel):
+    name: PersonName
+
+
+class Providers(BaseModel):
+    """The ways to sign in that this server has on."""
+
+    apple: bool
+    google_client_id: str | None = Field(description="Null when Google sign-in is off")
+    phone: bool
+    phone_codes_in_log: bool = Field(description="No text service is set up: the code is in the server's log")
+    dev: bool = Field(description="Test logins are on: never on a real server")
+
+
+class NonceOut(BaseModel):
+    nonce: str = Field(description="Give Apple its SHA-256 (hex), or Google the value itself; send the value back with the token")
+
+
+class SignInBase(BaseModel):
+    """What every way of signing in takes."""
+
+    invite_code: str | None = Field(None, max_length=40, description="Needed the first time only")
+    name: Annotated[str, Plain] | None = Field(None, max_length=80, description="Used if the invite has no name on it")
+    device: Annotated[str, Plain] = Field("", max_length=64, description='e.g. "iPhone 17 Pro", for your list of phones')
+    link: bool = Field(False, description="Add this way of signing in to the account you're signed in to, "
+                                          "instead of signing in as someone else")
+
+
+class AppleIn(SignInBase):
+    identity_token: str = Field(max_length=8192)
+    nonce: str = Field(max_length=128)
+
+
+class GoogleIn(SignInBase):
+    id_token: str = Field(max_length=8192)
+    nonce: str = Field(max_length=128)
+
+
+class PhoneStart(BaseModel):
+    phone: str = Field(max_length=32, description="US, or with + and the country code")
+    invite_code: str | None = Field(None, max_length=40, description="For a number that's new here")
+
+
+class PhoneStarted(BaseModel):
+    """The same answer for every number, known or not."""
+
+    request_id: str = Field(description="Send it back with the code")
+    expires_in: int = Field(description="Seconds the code lasts, if one was sent")
+
+
+class PhoneVerify(SignInBase):
+    phone: str = Field(max_length=32)
+    request_id: str = Field(max_length=64)
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+class DevIn(SignInBase):
+    login: str = Field(min_length=1, max_length=40, pattern=r"^[a-z0-9-]+$")
+
+
+class SignInOut(BaseModel):
+    token: str = Field(description="Send as `Authorization: Bearer ...`. Shown only in this answer")
+    me: MeOut
+
+
+class PhoneSession(BaseModel):
+    id: int
+    device: str
+    created_at: datetime
+    last_used_at: datetime
+    current: bool
+
+
+class Member(BaseModel):
+    id: int
+    name: str
+    is_owner: bool
+    joined: datetime
+    providers: list[str]
+
+
+class InviteCreate(BaseModel):
+    name: PersonName | None = Field(None, description="Who it's for; becomes their name in the app")
+
+
+class InviteOut(BaseModel):
+    id: int
+    name: str | None
+    created_at: datetime
+    expires_at: datetime
+
+
+class InviteMade(InviteOut):
+    code: str = Field(description="Shown only in this answer, e.g. K7QMB-X2RTN")
+
+
+class HouseholdOut(BaseModel):
+    members: list[Member]
+    invites: list[InviteOut] = Field(description="Unused and still good; codes are never shown again")
+
+
 # --------------------------------------------------------------------------- settings
 
 
 class PowerBlockOut(BaseModel):
-    """Read only; set in shared/exercises.yaml under `powerblock:`."""
+    """Read only: the dumbbells of the `home` equipment profile."""
 
     max_lb: float = Field(description="Heaviest weight per dumbbell; suggestions never go above it")
     steps_lb: list[float] = Field(description="Weights the dumbbells can make, per dumbbell")
 
 
+Goal = Literal["strength", "endurance", "calorie_burn"]
+SessionMinutes = Literal[20, 30, 45, 60]
+ClassName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40), Plain]
+
+
+class Program(BaseModel):
+    """The person's own training program: a name and dates, told to the coach. Optional."""
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60), Plain]
+    starts: Date | None = None
+    ends: Date | None = Field(None, description="Null for a program with no end")
+    notes: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300), Plain] = ""
+
+    @model_validator(mode="after")
+    def _dates(self) -> Program:
+        if self.starts and self.ends and self.ends < self.starts:
+            raise ValueError("the program ends before it starts")
+        return self
+
+
 class SettingsOut(BaseModel):
+    """Everything here is the signed-in person's own, except `equipment` and `powerblock`."""
+
+    goals: list[Goal] = Field(description="Any mix; it sets how sessions are built and what the coach works toward")
+    goals_set: bool = Field(description="False until they pick: ask before the first session")
+    program: Program | None
+    weekday_minutes: SessionMinutes = Field(description="Length suggested Monday to Friday")
+    weekend_minutes: SessionMinutes
+    incline_pct: int = Field(description="Treadmill grade for a walking finisher")
+    full_body_class: str = Field(description="What they call the class logged as `alpha_fit`")
+    cardio_class: str = Field(description="What they call the class logged as `peloton`")
+    equipment_profile: str = Field(description="The profile to start from in Build; `home` if it's been deleted")
+    body_weight_lb: float | None = Field(description="The latest one logged")
     pace_zones: dict[str, list[float]] = Field(
         description="Treadmill speeds in mph per zone: walk, easy, moderate, hard, sprint -> [low, high]")
     max_hr: int | None
@@ -45,6 +205,15 @@ class SettingsOut(BaseModel):
 class SettingsUpdate(BaseModel):
     """Every field is optional; only the fields you send change."""
 
+    goals: list[Goal] | None = Field(None, min_length=1)
+    program: Program | None = Field(None, description="Null removes it")
+    weekday_minutes: SessionMinutes | None = None
+    weekend_minutes: SessionMinutes | None = None
+    incline_pct: int | None = Field(None, ge=0, le=15)
+    full_body_class: ClassName | None = None
+    cardio_class: ClassName | None = None
+    equipment_profile: str | None = Field(None, max_length=40)
+    body_weight_lb: float | None = Field(None, ge=50, le=700, description="Logged for today")
     pace_zones: dict[str, list[float]] | None = None
     max_hr: int | None = Field(None, ge=100, le=230)
     rest_weekday: int | None = Field(None, ge=0, le=6)
@@ -227,7 +396,8 @@ class FinishOut(BaseModel):
 
 class OutsideIn(BaseModel):
     date: Date
-    kind: Literal["alpha_fit", "peloton"]
+    kind: Literal["alpha_fit", "peloton"] = Field(
+        description="alpha_fit: a hard full-body class; peloton: a cardio class")
     minutes: int | None = Field(None, ge=1, le=300)
     notes: str | None = Field(None, max_length=2000)
 
@@ -348,6 +518,8 @@ class DumbbellRange(BaseModel):
     min_lb: float = Field(5, ge=1, le=50)
     max_lb: float = Field(ge=5, le=150)
     step_lb: Literal[2.5, 5, 10] = 5
+    steps_lb: list[float] | None = Field(None, min_length=1, max_length=60, description=(
+        "The exact weights, for dumbbells that don't go up evenly; used instead of step_lb"))
 
     @field_validator("max_lb")
     @classmethod
@@ -357,10 +529,22 @@ class DumbbellRange(BaseModel):
             raise ValueError("max_lb must be at least min_lb")
         return v
 
+    @field_validator("steps_lb")
+    @classmethod
+    def _steps_in_range(cls, v, info):
+        if v is None:
+            return v
+        v, lo, hi = sorted(set(v)), info.data.get("min_lb"), info.data.get("max_lb")
+        if None not in (lo, hi) and (v[0] != lo or v[-1] != hi):
+            raise ValueError("steps_lb must run from min_lb to max_lb")
+        return v
+
 
 class ProfileItems(BaseModel):
     """The checklist. Bodyweight is always available."""
 
+    gear: list[Annotated[str, Field(min_length=1, max_length=120)]] = Field(
+        default_factory=list, max_length=20, description="What it is, by name; for reading, the planner uses the rest")
     dumbbells: DumbbellRange | None = None
     cable: bool = Field(False, description="Cable machine or functional trainer, with a bar")
     smith: bool = False
@@ -379,7 +563,7 @@ class ProfileOut(BaseModel):
     id: str
     name: str
     kind: Literal["home", "travel"]
-    items: ProfileItems | None = Field(description="null for home (the full home gym)")
+    items: ProfileItems | None = Field(description="null only if home has never been saved: every move is used")
     cardio: Literal["treadmill", "bike", "bodyweight"]
     coverage: dict[str, int] = Field(description="Usable moves per training slot; 0 = a gap")
 

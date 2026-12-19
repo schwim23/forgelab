@@ -112,6 +112,7 @@ struct FocusCard: View {
             .background(chosen ? Color.ember : .white.opacity(0.06), in: .rect(cornerRadius: 16))
         }
         .accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityIdentifier("focus-\(focus.rawValue)")
     }
 }
 

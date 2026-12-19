@@ -44,10 +44,10 @@ def test_profiles_crud_and_coverage(client, auth):
     ps = client.get("/profiles", headers=auth).json()
     assert [p["id"] for p in ps] == ["home", "hotel", "room"]
     home, hotel, room = ps
-    assert home["kind"] == "home" and home["items"] is None and home["cardio"] == "treadmill"
+    assert home["kind"] == "home" and home["items"]["gear"] and home["cardio"] == "treadmill"
     assert hotel["cardio"] == "treadmill" and room["cardio"] == "bodyweight"
     assert all(n > 0 for n in room["coverage"].values())
-    assert client.put("/profiles/home", headers=auth, json=ROOM).status_code == 409
+    assert client.delete("/profiles/home", headers=auth).status_code == 409
     assert client.put("/profiles/Bad Id", headers=auth, json=ROOM).status_code == 422
     bad = {"name": "x", "items": {"dumbbells": {"min_lb": 40, "max_lb": 20}}}
     assert client.put("/profiles/x", headers=auth, json=bad).status_code == 422
@@ -92,7 +92,7 @@ def test_travel_sets_do_not_move_home_progression(client, auth):
     from app.services import load_history, load_library  # noqa: F401
     from app.db import new_session
 
-    with new_session() as db:
+    with new_session(1) as db:
         home = load_history(db, today(), "home")
         hotel = load_history(db, today(), "hotel", load_library(db, "hotel"))
         assert [max(s.weight_lb for s in r[1]) for r in home.sets["goblet_squat"]] == [50]
@@ -163,3 +163,40 @@ def test_coach_day_on_a_travel_profile_drops_moves_it_cannot_do(client, auth, us
     why = {d["exercise_id"]: d["why"] for d in p["coach"]["dropped"]}
     assert "equipment" in why["cable_fly"]
     assert "cable_fly" not in ids(p)
+
+
+def test_the_home_gym_is_a_saved_profile_both_people_train_with(client, auth, member, db):
+    """It's data: the owner's plans and a new member's use it with no workouts logged, and changing it changes them."""
+    from app.services import load_library
+
+    lauren = member("Lauren")
+    want = {"focus": "upper", "minutes": 45, "profile": "home"}
+    for who in (auth, lauren):
+        assert client.get("/settings", headers=who).json()["equipment_profile"] == "home"
+        assert client.get("/settings", headers=who).json()["powerblock"]["max_lb"] == 70
+        items = client.get("/profiles/home", headers=who).json()["items"]
+        assert all(any(g in x for x in items["gear"]) for g in (
+            "Landice L890", "PowerBlock", "Inspire FT2", "lat bar", "Flat bench", "Adjustable bench", "Peloton"))
+        assert items["cable"] and items["smith"] and items["treadmill"] and items["bike"] and items["bench"] == "adjustable"
+        plan = client.post("/plans", headers=who, json=want)
+        assert plan.status_code in (200, 201)
+        equipment = {e for i in ids(plan.json()) for e in load_library(db).get(i).equipment}
+        assert equipment & {"PowerBlock", "FT2 cable", "FT2 Smith bar", "FT2 lat bar"}
+        assert any(s["type"] == "run" for p in plan.json()["plan"]["parts"] for s in p["steps"])
+
+    smaller = {"name": "Home", "items": {"dumbbells": {"min_lb": 5, "max_lb": 30}, "bike": True}}
+    assert client.put("/profiles/home", headers=lauren, json=smaller).status_code == 403
+    assert client.put("/profiles/home", headers=auth, json=smaller).json()["kind"] == "home"
+    for who in (auth, lauren):
+        assert client.get("/settings", headers=who).json()["powerblock"]["max_lb"] == 30
+        plan = client.post("/plans", headers=who, json=want).json()
+        assert all(load_library(db).get(i).kit <= {"dumbbells"} for i in ids(plan))
+
+
+def test_steps_of_uneven_dumbbells(client, auth):
+    def put(**d):
+        return client.put("/profiles/x", headers=auth, json={"name": "X", "items": {"dumbbells": d}})
+    ok = put(min_lb=5, max_lb=20, steps_lb=[20, 5, 12, 12])
+    assert ok.status_code == 200 and ok.json()["items"]["dumbbells"]["steps_lb"] == [5, 12, 20]
+    assert put(min_lb=5, max_lb=20, steps_lb=[5, 12, 25]).status_code == 422
+    assert put(min_lb=5, max_lb=20, steps_lb=[]).status_code == 422

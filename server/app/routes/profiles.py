@@ -1,4 +1,4 @@
-"""Equipment profiles for travel mode. Home is built in; travel profiles are checklists."""
+"""Equipment profiles: the household's home gym, and checklists for training away from it."""
 
 from __future__ import annotations
 
@@ -8,10 +8,11 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..auth import require_user
 from ..coach.client import Coach, get_coach, off_reason
 from ..coach.describe import describe
 from ..db import get_db
-from ..models import EquipmentProfile
+from ..models import EquipmentProfile, User
 from ..profiles import HOME, apply_profile, cardio_mode, coverage, items_to_kit
 from ..schemas import DescribeIn, DescribeOut, ProfileIn, ProfileItems, ProfileOut
 from ..services import load_library
@@ -21,24 +22,29 @@ SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 
 
 def _out(db: Session, pid: str, name: str, items: dict | None) -> ProfileOut:
-    lib = load_library(db) if items is None else apply_profile(load_library(db), items)
-    return ProfileOut(id=pid, name=name, kind="home" if items is None else "travel",
+    lib = load_library(db) if pid == HOME else apply_profile(load_library(db), items)
+    return ProfileOut(id=pid, name=name, kind="home" if pid == HOME else "travel",
                       items=None if items is None else ProfileItems.model_validate(items),
                       cardio=cardio_mode(None if items is None else items_to_kit(items)),
                       coverage=coverage(lib))
 
 
+def _home(db: Session) -> ProfileOut:
+    row = db.get(EquipmentProfile, HOME)
+    return _out(db, HOME, row.name if row else "Home", row.items if row else None)
+
+
 @router.get("/profiles", response_model=list[ProfileOut],
             summary="Equipment profiles: Home first, then saved travel profiles")
 def list_profiles(db: Session = Depends(get_db)) -> list[ProfileOut]:
-    rows = db.scalars(select(EquipmentProfile).order_by(EquipmentProfile.name)).all()
-    return [_out(db, HOME, "Home", None)] + [_out(db, r.id, r.name, r.items) for r in rows]
+    rows = db.scalars(select(EquipmentProfile).where(EquipmentProfile.id != HOME).order_by(EquipmentProfile.name))
+    return [_home(db)] + [_out(db, r.id, r.name, r.items) for r in rows]
 
 
 @router.get("/profiles/{profile_id}", response_model=ProfileOut, summary="One equipment profile")
 def get_profile(profile_id: str, db: Session = Depends(get_db)) -> ProfileOut:
     if profile_id == HOME:
-        return _out(db, HOME, "Home", None)
+        return _home(db)
     row = db.get(EquipmentProfile, profile_id)
     if not row:
         raise HTTPException(404, "No such profile")
@@ -46,10 +52,11 @@ def get_profile(profile_id: str, db: Session = Depends(get_db)) -> ProfileOut:
 
 
 @router.put("/profiles/{profile_id}", response_model=ProfileOut,
-            summary="Save a travel profile from the checklist (create or replace)")
-def put_profile(profile_id: str, body: ProfileIn, db: Session = Depends(get_db)) -> ProfileOut:
-    if profile_id == HOME:
-        raise HTTPException(409, "Home is built in; it is the gym in exercises.yaml")
+            summary="Save a profile from the checklist (create or replace); `home` is the owner's to change")
+def put_profile(profile_id: str, body: ProfileIn, db: Session = Depends(get_db),
+                user: User = Depends(require_user)) -> ProfileOut:
+    if profile_id == HOME and not user.is_owner:
+        raise HTTPException(403, "Only the household's owner can change the home gym")
     if not SLUG.match(profile_id):
         raise HTTPException(422, "Profile id: lowercase letters, digits and dashes, up to 40")
     items = body.items.model_dump(mode="json")

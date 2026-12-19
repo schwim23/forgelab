@@ -38,13 +38,60 @@ The api binds to **127.0.0.1:8081** only. The plan says 8080, but Readcast alrea
 ### Create a device token
 
 ```sh
-make token NAME=iphone     # prints the token once; type it into the app's Settings
+make token NAME=iphone     # prints the token once; paste it on the sign-in screen, under Use a device token
 make tokens                # list names
 docker compose exec api python -m app.tokens revoke iphone
 ```
 
 Tokens are random, sent as `Authorization: Bearer <token>`, and stored only as a SHA-256
-hash. Every endpoint except `GET /health` needs one; an unknown token gets a 401.
+hash. A token made here signs in as the owner; everyone else signs in from the app (below).
+Every endpoint except `GET /health` and signing in needs a token; an unknown one gets a 401.
+
+### The household
+
+Each person has their own workouts, weights, settings, reviews and coaching. Equipment profiles
+and the exercise catalog are shared. The owner (Mike, made by migration 0005, which gave him every
+row that was there) invites the others:
+
+1. In the app, Settings > Household > make an invite. The code is shown once, works once, and lasts
+   7 days.
+2. They install the app, and Tailscale signed in to a tailnet that reaches Prometheus (Tailscale's
+   admin console can invite a user, or share just this machine).
+3. They sign in with Apple and type the invite code, then pick their goals. Next time they need neither.
+
+Removing someone in Settings > Household signs them out everywhere and keeps their data; a new
+invite brings them back to it.
+
+| Way in | On when | How it's checked |
+| --- | --- | --- |
+| Apple | `APPLE_BUNDLE_ID` is set (default) | Apple's signature, this app's bundle id, a single-use nonce |
+| Phone | `SMS_SENDER=fake`; off by default | 6-digit code: 10 minutes, 5 tries; for a number, 5 codes an hour and 15 wrong tries a day |
+| Google | `GOOGLE_CLIENT_ID` is set | Google's signature, this client id, a single-use nonce |
+| Test login | `AUTH_DEV_LOGIN=true` | Nothing. Only for tests on your own computer |
+
+There's no text service (they cost money), so with `fake` the code goes to the api's log instead of
+a phone: the owner runs `make logs` and reads it out.
+
+The owner's own phone keeps working on its device token after the update. To sign in with Apple
+instead, add it in Settings while signed in: it joins the same account, with all its history.
+
+**What's personal.** Goals (strength, endurance, calorie burn, any mix), training program, session
+lengths, rest day, treadmill speeds and incline, max heart rate, body weight, favorite and banned
+moves, what classes are called and which equipment profile to start from are each person's settings
+(`GET` and `PUT /settings`). Migration 0008 gave the owner the values that used to be in the code;
+everyone else starts from the general defaults. Goals set how a session's minutes are shared out, the
+rests, the runs and the finisher (`server/app/planner/person.py`), and go to the coach with that
+person's own history and program. Recovery, variety, equipment and progression rules are the same for
+everyone. The program's dates and notes inform the coach only; no rule reads them.
+`tests/api/test_personal_settings.py` fails if the owner's numbers turn up in the code again.
+
+If a phone or token is lost: Settings lists your phones and the ways you sign in. Removing a way to sign
+in also signs your other phones out. `python -m app.tokens revoke <name>` stops a device token.
+
+**Keeping data apart.** `app/db.py` limits every ORM query on a personal table to the signed-in
+person, and raises an error if code touches one without saying whose. A new personal table only
+has to be `UserOwned`. `tests/api/test_isolation.py` lists every route and how it's checked, and
+fails if one is missing. It can't see inside raw SQL, so don't use `text()` on those tables.
 
 ### Reach it from the iPhone
 
@@ -77,9 +124,12 @@ make test        # everything: planner tests plus API tests on a throwaway forge
 make test-unit   # planner only, no database
 ```
 
+`tests/api/test_migration.py` runs migration 0005 on a database like the one from before users and
+checks that every table has the rows it had.
+
 The planner suite includes a property test: 500 plans over a fake 8-week history, each
 checked against every rule (time budget, 7-day and 2-week variety, station limit, cut order,
-48 hours between leg-heavy days, no intervals before Alpha Fit, sprints weekly, speeds inside
+48 hours between leg-heavy days, no intervals before a full-body class, sprints weekly, speeds inside
 the pace zones, double progression, repeatability).
 
 ### API description
@@ -100,6 +150,22 @@ immediately. To restore a dump into the running database:
 ```sh
 docker compose exec -T db pg_restore -U forgelab -d forgelab --clean --if-exists < backups/forgelab_YYYY-MM-DD_HHMM.dump
 ```
+
+That works for a dump taken at the same version. A dump from before an update leaves the newer tables
+behind, and the next start fails on them, so empty the database first (this deletes what's in it now):
+
+```sh
+make backup-now && docker compose stop api
+docker compose exec -T db psql -U forgelab forgelab -c "drop schema public cascade; create schema public"
+docker compose exec -T db pg_restore -U forgelab -d forgelab < backups/forgelab_YYYY-MM-DD_HHMM.dump
+make up                            # migrates it forward again; to stay on the old version, check that out first
+```
+
+**Updating to the household version (migrations 0005 to 0008):** update the server before the phones (the
+new app needs its settings; the old app works with the new server), run `make backup-now` first, and not
+around 03:15, when the nightly dump holds the tables. To go back while there's still one user, run
+`docker compose run --rm api alembic downgrade 0004` with the new version, then check the old one out.
+Once someone has joined, `downgrade` refuses (it would mix their data): restore the dump as above.
 
 Safer: restore into a scratch database first and compare row counts before touching
 the live one (`createdb -U forgelab forgelab_restore_test`, restore with
@@ -175,6 +241,7 @@ for the bucket and the same two encryption passwords, and run the same `copy`.
 | `TZ` | America/New_York | "Today" for plans and recommendations |
 | `BACKUP_AT`, `BACKUP_KEEP_DAYS` | 03:15, 14 | Nightly dump time and retention |
 | `OFFSITE_AT`, `OFFSITE_KEEP_DAYS` | 03:45, 60 | Daily encrypted copy to S3 and how long it is kept there |
+| `APPLE_BUNDLE_ID`, `GOOGLE_CLIENT_ID`, `SMS_SENDER`, `AUTH_DEV_LOGIN` | the app's id, none, off, false | Ways to sign in; see "The household" |
 | `RECAP_ENABLED`, `RECAP_MODEL`, `ANTHROPIC_API_KEY` | off | Optional Claude API recap, built in M6; `POST /sessions/{id}/recap` is a 501 stub until then |
 
 Only `.env.example` is committed; `.env`, `backups/`, `rclone/` and `restore/` are ignored by git.
@@ -196,7 +263,7 @@ docs/DESIGN.md for what the coach may change and what the rules keep.
 
 ### Travel mode
 
-`GET /profiles` lists Home (built in) and saved travel profiles. Save one with
+`GET /profiles` lists Home (the household's own gym) and saved travel profiles. Save one with
 `PUT /profiles/{id}` (a checklist: dumbbell range, cable, Smith, treadmill, bike, bench, bands),
 or get a draft from a description with `POST /profiles/describe`. Then pass `"profile": "<id>"`
 to `POST /plans` or `POST /coach/day`. Travel sessions count for recovery and variety but not
@@ -214,28 +281,22 @@ All rules are pure functions in `server/app/planner/` with no database access:
   muscles, different move); at most two stations plus the treadmill per circuit (the
   Smith bar counts as the FT2); favorites come up more, banned never. Upper and full-body
   days always include a row.
-- `recovery.py`: 48 hours between leg-heavy days (Alpha Fit counts), no intervals the day
-  before Alpha Fit (log the class ahead with `POST /outside`), sprints at most weekly, and
+- `recovery.py`: 48 hours between leg-heavy days (a full-body class counts), no intervals the day
+  before one (log the class ahead with `POST /outside`), sprints at most weekly, and
   today's recommendation.
 - `pace.py`: run speeds start at the low end of your zones; countdown = distance / speed.
 - `progression.py`: double progression per move. PowerBlock suggestions snap to weights
   the handles can make and stop at the dumbbell max; at the max the target is more reps.
 
-### Home equipment and the PowerBlock config
+### Home equipment
 
-`shared/exercises.yaml` tags every move with its equipment (`PowerBlock`, `FT2 cable`,
-`FT2 Smith bar`, `FT2 lat bar`, `flat bench`, `adjustable bench`, `treadmill`) and a
-movement `pattern`. The Peloton is only logged as an outside class, never planned.
+The home gym is data, not code: the `home` equipment profile, shared by the household and changed by
+its owner with `PUT /profiles/home`. It lists the kit, what it is by name (`gear`), and the weights the
+dumbbells make (`steps_lb`, when they don't go up evenly). Suggestions for dumbbell moves snap to
+those weights and stop at `max_lb`; cable-stack and Smith plate weights are not snapped. With a
+treadmill in the profile, runs are on it and the bike is only for outside classes.
 
-```yaml
-powerblock:
-  max_lb: 70          # per dumbbell; raise it if the 70-90 kit is added
-  steps_lb: [5, 7.5, ..., 50, 55, 57.5, 60, 65, 67.5, 70]
-```
-
-The step list comes from PowerBlock's EXP listings; delete any weight your handles won't
-dial. FT2 cable-stack and Smith plate weights are not snapped. Restart the API (`make up`)
-after editing the yaml.
+`shared/exercises.yaml` tags every move with the equipment it touches and a movement `pattern`.
 
 The same options, history, date and seed always give the same plan.
 
@@ -265,11 +326,14 @@ open ForgeLab.xcodeproj      # scheme ForgeLab, your iPhone, Run
 
 - **Signing:** automatic, with your team from `ios/Team.xcconfig` (git-ignored):
   `DEVELOPMENT_TEAM = <your team ID>`.
+  The app id needs the Sign in with Apple capability; Xcode adds it on the first signed build, or turn it
+  on under Identifiers at developer.apple.com. A free personal team can't have it.
 - **Server:** `ios/Config/Server.xcconfig` sets `FORGE_SERVER`, the tailnet address. Every build
   carries it; the phone needs the Tailscale app on.
-- **Token:** on first launch, Today says to add one. Tap the gear, paste the token from
-  `make token NAME=iphone`, then **Save the token**. It stays in the phone's Keychain, never in the repo.
-  **Check the connection** says whether Prometheus accepts it.
+- **Signing in:** the first screen offers Sign in with Apple, with an invite code the first time. The
+  owner can open **Use a device token** and paste the one from `make token NAME=iphone`. An app updated
+  from before sign-in stays signed in. The session is kept in the phone's Keychain, never in the repo.
+  Settings > **Check the connection** says who you're signed in as.
 
 ### Voice (M3)
 
@@ -365,7 +429,7 @@ Live Activity carry on. `ForgeLab/Data/TV.swift` has both.
 ### Progress and history (M5)
 
 - Weights come from double progression on your logged sets, and the 7-day (circuit moves) and 14-day
-  (main lifts) variety rules read your real history, Alpha Fit and Peloton classes included, so a
+  (main lifts) variety rules read your real history, classes done elsewhere included, so a
   class on Friday moves Saturday's recommendation off legs. Log a class from Today.
 - **History** lists sessions and classes; tap a move for its heaviest weight each day as a chart
   and every set. **Export CSV** (top right) shares `GET /export/workouts.csv`: one row per session or
@@ -419,6 +483,8 @@ TEST_RUNNER_FORGE_TEST_SERVER=http://127.0.0.1:8081 TEST_RUNNER_FORGE_TEST_TOKEN
   With the coach off they check the rules fallback.
 - `TapThroughTests` (UI): a whole session using only taps in the simulator. Add
   `TEST_RUNNER_FORGE_SCREENSHOTS=<folder>` to save a screenshot of each screen.
+- `TwoUsersTests` (UI): the owner and someone new on one phone, each with a short workout, seeing only
+  their own. The test server also needs `AUTH_DEV_LOGIN=true`; never set that on Prometheus.
 
 ### The API client
 

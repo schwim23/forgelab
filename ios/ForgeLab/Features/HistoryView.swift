@@ -14,11 +14,11 @@ struct HistoryView: View {
                 if let problem { Problem(text: problem) }
                 if let history = app.history {
                     Section("Sessions") {
-                        if history.sessions.isEmpty && history.outside.isEmpty { Text("Nothing yet.").foregroundStyle(Color.ash) }
+                        if history.sessions.isEmpty && history.outside.isEmpty { Text("Nothing yet.").foregroundStyle(Color.ash).accessibilityIdentifier("historyEmpty") }
                         ForEach(history.sessions, id: \.id) { SessionRow(session: $0, travel: app.travelSessions[$0.id]) }
                         ForEach(history.outside, id: \.id) { outside in
                             HStack {
-                                Text(outside.kind == .alphaFit ? "Alpha Fit" : "Peloton class")
+                                Text(app.classNames.title(outside.kind))
                                 Spacer()
                                 Text([outside.minutes.map { "\($0) min" }, outside.date.shortDay].compactMap { $0 }.joined(separator: ", "))
                                     .foregroundStyle(Color.ash)
@@ -83,6 +83,8 @@ struct SessionRow: View {
             if let travel { TravelLabel(name: travel).font(.subheadline.bold()) }
             Text(details).font(.subheadline).foregroundStyle(Color.ash)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("historySession")
     }
 
     private var details: String {

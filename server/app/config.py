@@ -3,9 +3,10 @@ from __future__ import annotations
 import os
 from datetime import date, datetime
 from functools import lru_cache
+from typing import Literal
 from zoneinfo import ZoneInfo
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from . import __version__
@@ -27,6 +28,21 @@ class Settings(BaseSettings):
     coach_timeout_s: float = 25.0
     coach_weekly_hour: int = 18           # Sunday weekly review from this hour; -1 turns it off
     anthropic_api_key: str = ""
+
+    # Signing in. Apple's token has to be for this app; "" turns Sign in with Apple off.
+    apple_bundle_id: str = "com.schwim23.forgelab.app"
+
+    # The iOS OAuth client id from Google Cloud; empty turns Google sign-in off.
+    google_client_id: str = ""
+    # Sign in as a made-up person with just a name, for tests. Never on a real server.
+    auth_dev_login: bool = False
+    # Phone sign-in is off. "fake" turns it on with no text service: codes go to the server's log.
+    sms_sender: Literal["fake", "off"] = "off"
+
+    @field_validator("sms_sender", "auth_dev_login", mode="before")
+    @classmethod
+    def _empty_is_default(cls, v: object, info: ValidationInfo) -> object:
+        return cls.model_fields[info.field_name].default if v == "" else v
 
     @property
     def coach_model_id(self) -> str:

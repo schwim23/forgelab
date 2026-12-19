@@ -4,19 +4,21 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
-from functools import lru_cache
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from .config import local_date, local_tz, today
-from .exercise_library import load_powerblock, to_exercise
-from .profiles import HOME, apply_profile
+from .db import current_user_id
+from .exercise_library import to_exercise
+from .profiles import HOME, apply_profile, dumbbell_limits
 from .models import Exercise as ExerciseRow
 from .models import (
     EquipmentProfile, ExercisePref, OutsideSession, PlanRow, RunSegment, SessionRow, SetLog, Setting,
 )
 from .planner.builder import plan_moves
+from .planner.person import Person
 from .planner.types import (
     DayRecord, History, Library, PaceZones, Plan, PowerBlockLimits, SetRecord,
 )
@@ -26,12 +28,14 @@ PROGRESSION_DAYS = 365
 
 
 def get_settings_row(db: Session) -> Setting:
-    row = db.get(Setting, 1)
+    """The current user's settings, made from the general defaults the first time they're asked for."""
+    uid = current_user_id(db)
+    row = db.get(Setting, uid)
     if row is None:
-        row = Setting(id=1, pace_zones=PaceZones().as_dict(), max_hr=None, rest_weekday=6,
-                      units="imperial")
-        db.add(row)
+        db.execute(insert(Setting).values(user_id=uid, pace_zones=PaceZones().as_dict(),
+                                          units="imperial").on_conflict_do_nothing())
         db.commit()
+        row = db.get(Setting, uid)
     return row
 
 
@@ -50,11 +54,11 @@ def coach_preferred(db: Session, on: date | None = None) -> frozenset[str]:
 
 
 def profile_items(db: Session, profile: str) -> dict | None:
-    """The checklist of a travel profile; None for home. LookupError if there's no such one."""
-    if profile == HOME:
-        return None
+    """A profile's checklist; None for a home that hasn't been filled in. LookupError if there's no such one."""
     row = db.get(EquipmentProfile, profile)
     if not row:
+        if profile == HOME:
+            return None
         raise LookupError(f"No equipment profile '{profile}'")
     return row.items
 
@@ -77,20 +81,24 @@ def load_library(db: Session, profile: str = HOME) -> Library:
         exercises=exercises,
         favorites=frozenset(p.exercise_id for p in prefs if p.state == "favorite"),
         banned=frozenset(p.exercise_id for p in prefs if p.state == "banned") | resting_moves(db),
-        powerblock=powerblock_limits(),
         prefer=coach_preferred(db),
     )
-    return apply_profile(lib, items)
+    return apply_profile(lib, items, away=profile != HOME)
 
 
-@lru_cache
-def powerblock_limits() -> PowerBlockLimits:
-    """From the `powerblock:` block of exercises.yaml, read once per process."""
-    return load_powerblock()
+def home_dumbbells(db: Session) -> PowerBlockLimits:
+    """The weights the home gym's dumbbells make."""
+    items = profile_items(db, HOME)
+    return dumbbell_limits(items) if items and items.get("dumbbells") else PowerBlockLimits()
 
 
-def load_zones(db: Session) -> PaceZones:
-    return PaceZones.from_dict(get_settings_row(db).pace_zones)
+def load_person(db: Session) -> Person:
+    """The current user as the planner and the coach see them."""
+    row = get_settings_row(db)
+    return Person(zones=PaceZones.from_dict(row.pace_zones), goals=frozenset(row.goals), incline_pct=row.incline_pct,
+                  rest_weekday=row.rest_weekday, weekday_minutes=row.weekday_minutes,
+                  weekend_minutes=row.weekend_minutes, max_hr=row.max_hr, program=row.program,
+                  class_names={"alpha_fit": row.full_body_class, "peloton": row.cardio_class})
 
 
 def start_of(day: date) -> datetime:
@@ -116,7 +124,7 @@ def counted_sessions(db: Session, since: date) -> list[tuple[SessionRow, PlanRow
     rows = db.execute(
         select(SessionRow, PlanRow).join(PlanRow, SessionRow.plan_id == PlanRow.id)
         .where(SessionRow.started_at >= start_of(since), SessionRow.status != "abandoned")
-        .order_by(SessionRow.started_at)
+        .order_by(SessionRow.started_at, SessionRow.id)
     ).all()
     ids = [s.id for s, _ in rows]
     with_logs = set()
@@ -157,7 +165,7 @@ def load_history(db: Session, on: date, profile: str = HOME, lib: Library | None
             zones=frozenset(planned_zones | zones[s.id]),
         ))
 
-    # Outside sessions, including ones booked ahead (the day-before-Alpha-Fit rule reads them).
+    # Outside sessions, including ones booked ahead (the day-before-a-class rule reads them).
     for o in db.scalars(select(OutsideSession).where(
             OutsideSession.date >= since, OutsideSession.date <= on + timedelta(days=7))):
         days.append(DayRecord(day=o.date, kind=o.kind, focus="full" if o.kind == "alpha_fit" else None))

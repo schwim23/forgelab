@@ -7,7 +7,7 @@ from datetime import date
 from app.planner.builder import PART_ORDER, estimate_part, estimate_plan, strength_groups
 from app.planner.pace import in_zone
 from app.planner.progression import next_target
-from app.planner.recovery import LEG_HEAVY_FOCI, alpha_fit_tomorrow, legs_ready, sprint_allowed
+from app.planner.recovery import LEG_HEAVY_FOCI, class_tomorrow, legs_ready, sprint_allowed
 from app.planner.slots import HOLD_DAYS, is_fresh, stations_ok, strength_streak
 from app.planner.types import History, Library, PaceZones, Plan, PlanOptions
 
@@ -110,7 +110,7 @@ def violations(plan: Plan, opts: PlanOptions, lib: Library, hist: History, on: d
                 s.distance_mi / s.target_mph * 3600 - s.seconds) > 2:
             out.append(f"run countdown {s.seconds}s does not match {s.distance_mi} mi")
     zones_used = {s.zone for _, s in runs}
-    if alpha_fit_tomorrow(hist, on) and zones_used & {"hard", "sprint"}:
+    if class_tomorrow(hist, on) and zones_used & {"hard", "sprint"}:
         out.append("intervals the day before Alpha Fit")
     if "sprint" in zones_used and not sprint_allowed(hist, on):
         out.append("second sprint session within 7 days")

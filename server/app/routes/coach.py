@@ -15,13 +15,13 @@ from ..coach.client import Coach, get_coach, off_reason
 from ..coach.review import apply_suggestion, write_review
 from ..coach.shape import DayInput, settle, shape_day
 from ..config import get_settings, today
-from ..db import get_db
+from ..db import current_user_id, get_db
 from ..models import BodyWeight, CoachReview, PlanRow
 from ..planner import recommend
 from ..schemas import (
     BodyWeightIn, BodyWeightOut, CoachStatus, DayRequest, PlanOut, PlanRequest, ReviewOut,
 )
-from ..services import get_settings_row, load_history, load_library
+from ..services import load_history, load_library, load_person
 from .plans import save_plan
 
 log = logging.getLogger("forgelab.coach")
@@ -55,11 +55,12 @@ def coach_day(body: DayRequest, db: Session = Depends(get_db),
     except LookupError as exc:
         raise HTTPException(422, str(exc)) from exc
     history = load_history(db, on, body.profile, lib)
-    rec = recommend(history, on, get_settings_row(db).rest_weekday)
+    person = load_person(db)
+    rec = recommend(history, on, person)
     decision = shape_day(
         DayInput(minutes=body.minutes, focus=body.focus, energy=body.energy,
                  soreness=tuple(body.soreness), notes=body.notes),
-        lib, history, on, rec, coach, "" if coach else off_reason())
+        lib, history, on, rec, person, coach, "" if coach else off_reason())
     req = PlanRequest(focus=decision.focus, minutes=body.minutes, run=body.run,
                       intensity=decision.intensity, date=on, profile=body.profile)
     out = save_plan(db, req, decision.lib, decision.built_by, decision.coach)
@@ -129,8 +130,8 @@ def dismiss(review_id: int, index: int, db: Session = Depends(get_db)) -> Review
 @router.post("/body-weight", response_model=BodyWeightOut, status_code=201,
              summary="Log body weight (idempotent by client_id)")
 def add_body_weight(body: BodyWeightIn, db: Session = Depends(get_db)) -> BodyWeightOut:
-    db.execute(insert(BodyWeight).values(client_id=body.client_id, date=body.date, lb=body.lb)
-               .on_conflict_do_nothing(index_elements=["client_id"]))
+    db.execute(insert(BodyWeight).values(user_id=current_user_id(db), client_id=body.client_id, date=body.date, lb=body.lb)
+               .on_conflict_do_nothing(index_elements=["user_id", "client_id"]))
     db.commit()
     return BodyWeightOut(date=body.date, lb=body.lb)
 

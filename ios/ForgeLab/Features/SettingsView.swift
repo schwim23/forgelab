@@ -1,11 +1,10 @@
 import SwiftUI
 
-/// The device token, typed once and kept in the Keychain, and a check that Prometheus takes it.
+/// Your account, the server and a check that it answers, travel profiles and voice.
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @AppStorage("speakerListen") private var listenMode: ListenMode = .wakeWord
-    @State private var token = ""
     @State private var result: String?
     @State private var checking = false
     @State private var editing: Schemas.ProfileOut?
@@ -15,31 +14,19 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                AccountSection()
+                TrainingSection()
                 Section("Server") {
                     Text(Server.url?.absoluteString ?? "None in this build").textSelection(.enabled)
                     Text("Set in ios/Config/Server.xcconfig. The iPhone needs the Tailscale app on.")
                         .font(.footnote).foregroundStyle(Color.ash)
                 }
                 Section {
-                    SecureField(app.token == nil ? "Paste the device token" : "Saved. Paste a new one to replace it", text: $token)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button("Save the token") {
-                        app.setToken(token)
-                        token = ""
-                        Task { await check() }
-                    }
-                    .disabled(token.trimmingCharacters(in: .whitespaces).isEmpty)
-                    if app.token != nil {
-                        Button("Remove the token", role: .destructive) { app.setToken(""); result = nil }
-                    }
-                } header: {
-                    Text("Device token")
-                } footer: {
-                    Text("From `make token NAME=iphone` on Prometheus. It stays in this phone's Keychain.")
-                }
-                Section {
                     Button(checking ? "Checking…" : "Check the connection") { Task { await check() } }.disabled(checking)
                     if let result { Text(result) }
+                }
+                if let gear = app.profiles.first(where: { $0.id == ProfilePick.home })?.items?.gear, !gear.isEmpty {
+                    Section("Home gym") { ForEach(gear, id: \.self) { Text($0) } }
                 }
                 Section {
                     ForEach(app.profiles.filter(\.isTravel), id: \.id) { profile in
@@ -67,7 +54,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Travel profiles")
                 } footer: {
-                    Text("Home is built in. Tap a profile to edit its checklist; swipe to delete it.")
+                    Text("Tap a profile to edit its checklist; swipe to delete it.")
                 }
                 Section {
                     Picker("Without AirPods", selection: $listenMode) {
@@ -85,7 +72,10 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .toolbar { Button("Done") { dismiss() } }
-            .task { try? await app.loadProfiles() }
+            .task {
+                try? await app.loadProfiles()
+                try? await app.loadSettings()
+            }
             .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
                 if let editing { ProfileEditor(editing: editing) }
             }
@@ -99,8 +89,9 @@ struct SettingsView: View {
         await app.checkHealth()
         if let health = app.health { result = health; return }
         do {
+            try await app.loadMe()
             try await app.loadRecommendation()
-            result = "Connected. Prometheus accepts this phone's token."
+            result = app.me.map { "Connected. You're signed in as \($0.name)." } ?? "Connected. Prometheus accepts this phone's token."
         } catch {
             result = describe(error)
         }

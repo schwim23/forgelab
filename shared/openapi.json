@@ -28,12 +28,642 @@
         }
       }
     },
+    "/auth/providers": {
+      "get": {
+        "tags": [
+          "sign in"
+        ],
+        "summary": "Which ways to sign in this server has",
+        "operationId": "providers_auth_providers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Providers"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/nonce": {
+      "post": {
+        "tags": [
+          "sign in"
+        ],
+        "summary": "A single-use nonce for Apple or Google, good for 10 minutes",
+        "operationId": "nonce_auth_nonce_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NonceOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/apple": {
+      "post": {
+        "tags": [
+          "sign in"
+        ],
+        "summary": "Sign in with Apple",
+        "description": "The token must be signed by Apple, for this app's bundle id, and hold the SHA-256 of a nonce\nfrom POST /auth/nonce.",
+        "operationId": "apple_auth_apple_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/auth/google": {
+      "post": {
+        "tags": [
+          "sign in"
+        ],
+        "summary": "Sign in with Google",
+        "description": "Off unless GOOGLE_CLIENT_ID is set. The token must be signed by Google, for that client, and\nhold a nonce from POST /auth/nonce.",
+        "operationId": "google_auth_google_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/auth/phone/start": {
+      "post": {
+        "tags": [
+          "sign in"
+        ],
+        "summary": "Text a 6-digit code to a phone",
+        "description": "Always the same answer. A text goes out only to a member's number, with a good invite code, or\nto someone signed in who is adding their number.",
+        "operationId": "phone_start_auth_phone_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/auth/phone/verify": {
+      "post": {
+        "tags": [
+          "sign in"
+        ],
+        "summary": "Sign in with the code from the text",
+        "operationId": "phone_verify_auth_phone_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneVerify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/auth/dev": {
+      "post": {
+        "tags": [
+          "sign in"
+        ],
+        "summary": "Test login, only with AUTH_DEV_LOGIN=true",
+        "description": "Nothing is proved, so it's off by default. New people still need an invite.",
+        "operationId": "dev_auth_dev_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/me": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Who you're signed in as",
+        "operationId": "me_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Change your name",
+        "operationId": "rename_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/me/identities/{identity_id}": {
+      "delete": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Remove a way you sign in, and sign your other phones out",
+        "description": "If someone else got it added, their phone goes too. Your only way back in can't be removed.",
+        "operationId": "remove_identity_me_identities__identity_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "identity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Identity Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/sessions": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Phones you're signed in on",
+        "operationId": "phones_me_sessions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PhoneSession"
+                  },
+                  "type": "array",
+                  "title": "Response Phones Me Sessions Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/me/sessions/{session_id}": {
+      "delete": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Sign a phone out",
+        "operationId": "sign_out_phone_me_sessions__session_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sign-out": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Sign out: this token stops working",
+        "description": "A device token made on the server isn't touched; `make tokens` there manages those.",
+        "operationId": "sign_out_auth_sign_out_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/household": {
+      "get": {
+        "tags": [
+          "household"
+        ],
+        "summary": "Members and open invites (owner only)",
+        "description": "Names and how they sign in, never anyone's workouts.",
+        "operationId": "household_household_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/household/invites": {
+      "post": {
+        "tags": [
+          "household"
+        ],
+        "summary": "A one-time invite code, shown once, good for 7 days (owner only)",
+        "operationId": "invite_household_invites_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteMade"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/household/invites/{invite_id}": {
+      "delete": {
+        "tags": [
+          "household"
+        ],
+        "summary": "Cancel an unused invite (owner only)",
+        "operationId": "cancel_invite_household_invites__invite_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "invite_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Invite Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/household/members/{user_id}": {
+      "delete": {
+        "tags": [
+          "household"
+        ],
+        "summary": "Remove a member: signed out everywhere, data kept (owner only)",
+        "operationId": "remove_member_household_members__user_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/settings": {
       "get": {
         "tags": [
           "settings"
         ],
-        "summary": "Pace zones, max heart rate, equipment, banned and favorite moves",
+        "summary": "Your goals, program, speeds, max heart rate and moves, and the gym's equipment",
         "operationId": "get_settings__settings_get",
         "responses": {
           "200": {
@@ -178,7 +808,7 @@
         "tags": [
           "profiles"
         ],
-        "summary": "Save a travel profile from the checklist (create or replace)",
+        "summary": "Save a profile from the checklist (create or replace); `home` is the owner's to change",
         "operationId": "put_profile_profiles__profile_id__put",
         "security": [
           {
@@ -737,8 +1367,8 @@
         "tags": [
           "outside"
         ],
-        "summary": "Log Alpha Fit or a Peloton class so the rotation counts it",
-        "description": "A future date is fine: logging Saturday's Alpha Fit class on Thursday keeps Friday free\nof intervals.",
+        "summary": "Log a class done elsewhere so the rotation counts it",
+        "description": "`alpha_fit` is a hard full-body class that works the legs, `peloton` a cardio class; what the\nperson calls each is in their settings. A future date is fine: logging Saturday's full-body\nclass on Thursday keeps Friday free of intervals.",
         "operationId": "log_outside_outside_post",
         "requestBody": {
           "content": {
@@ -1286,6 +1916,65 @@
   },
   "components": {
     "schemas": {
+      "AppleIn": {
+        "properties": {
+          "invite_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite Code",
+            "description": "Needed the first time only"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Used if the invite has no name on it"
+          },
+          "device": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Device",
+            "description": "e.g. \"iPhone 17 Pro\", for your list of phones",
+            "default": ""
+          },
+          "link": {
+            "type": "boolean",
+            "title": "Link",
+            "description": "Add this way of signing in to the account you're signed in to, instead of signing in as someone else",
+            "default": false
+          },
+          "identity_token": {
+            "type": "string",
+            "maxLength": 8192,
+            "title": "Identity Token"
+          },
+          "nonce": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Nonce"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identity_token",
+          "nonce"
+        ],
+        "title": "AppleIn"
+      },
       "Best": {
         "properties": {
           "exercise_id": {
@@ -1585,6 +2274,61 @@
         "title": "DescribeOut",
         "description": "A draft checklist to confirm (and fix) before saving with PUT /profiles/{id}."
       },
+      "DevIn": {
+        "properties": {
+          "invite_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite Code",
+            "description": "Needed the first time only"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Used if the invite has no name on it"
+          },
+          "device": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Device",
+            "description": "e.g. \"iPhone 17 Pro\", for your list of phones",
+            "default": ""
+          },
+          "link": {
+            "type": "boolean",
+            "title": "Link",
+            "description": "Add this way of signing in to the account you're signed in to, instead of signing in as someone else",
+            "default": false
+          },
+          "login": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z0-9-]+$",
+            "title": "Login"
+          }
+        },
+        "type": "object",
+        "required": [
+          "login"
+        ],
+        "title": "DevIn"
+      },
       "DumbbellRange": {
         "properties": {
           "min_lb": {
@@ -1608,6 +2352,23 @@
             ],
             "title": "Step Lb",
             "default": 5
+          },
+          "steps_lb": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array",
+                "maxItems": 60,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps Lb",
+            "description": "The exact weights, for dumbbells that don't go up evenly; used instead of step_lb"
           }
         },
         "type": "object",
@@ -1767,6 +2528,65 @@
           "next_weights"
         ],
         "title": "FinishOut"
+      },
+      "GoogleIn": {
+        "properties": {
+          "invite_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite Code",
+            "description": "Needed the first time only"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Used if the invite has no name on it"
+          },
+          "device": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Device",
+            "description": "e.g. \"iPhone 17 Pro\", for your list of phones",
+            "default": ""
+          },
+          "link": {
+            "type": "boolean",
+            "title": "Link",
+            "description": "Add this way of signing in to the account you're signed in to, instead of signing in as someone else",
+            "default": false
+          },
+          "id_token": {
+            "type": "string",
+            "maxLength": 8192,
+            "title": "Id Token"
+          },
+          "nonce": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Nonce"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id_token",
+          "nonce"
+        ],
+        "title": "GoogleIn"
       },
       "HTTPValidationError": {
         "properties": {
@@ -1954,6 +2774,31 @@
         ],
         "title": "HistorySession"
       },
+      "HouseholdOut": {
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "type": "array",
+            "title": "Members"
+          },
+          "invites": {
+            "items": {
+              "$ref": "#/components/schemas/InviteOut"
+            },
+            "type": "array",
+            "title": "Invites",
+            "description": "Unused and still good; codes are never shown again"
+          }
+        },
+        "type": "object",
+        "required": [
+          "members",
+          "invites"
+        ],
+        "title": "HouseholdOut"
+      },
       "HrIn": {
         "properties": {
           "avg_hr": {
@@ -2007,6 +2852,232 @@
         },
         "type": "object",
         "title": "HrIn"
+      },
+      "IdentityOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "apple",
+              "phone",
+              "google",
+              "dev"
+            ],
+            "title": "Provider"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label",
+            "description": "For a phone, its last digits; null otherwise"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "provider",
+          "label"
+        ],
+        "title": "IdentityOut"
+      },
+      "InviteCreate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Who it's for; becomes their name in the app"
+          }
+        },
+        "type": "object",
+        "title": "InviteCreate"
+      },
+      "InviteMade": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Shown only in this answer, e.g. K7QMB-X2RTN"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "expires_at",
+          "code"
+        ],
+        "title": "InviteMade"
+      },
+      "InviteOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "InviteOut"
+      },
+      "MeOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_owner": {
+            "type": "boolean",
+            "title": "Is Owner"
+          },
+          "identities": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityOut"
+            },
+            "type": "array",
+            "title": "Identities"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "is_owner",
+          "identities"
+        ],
+        "title": "MeOut"
+      },
+      "MeUpdate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "MeUpdate"
+      },
+      "Member": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_owner": {
+            "type": "boolean",
+            "title": "Is Owner"
+          },
+          "joined": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Joined"
+          },
+          "providers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Providers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "is_owner",
+          "joined",
+          "providers"
+        ],
+        "title": "Member"
       },
       "MoveDay": {
         "properties": {
@@ -2125,6 +3196,20 @@
         ],
         "title": "NextWeight"
       },
+      "NonceOut": {
+        "properties": {
+          "nonce": {
+            "type": "string",
+            "title": "Nonce",
+            "description": "Give Apple its SHA-256 (hex), or Google the value itself; send the value back with the token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nonce"
+        ],
+        "title": "NonceOut"
+      },
       "NoteEvent": {
         "properties": {
           "client_id": {
@@ -2178,7 +3263,8 @@
               "alpha_fit",
               "peloton"
             ],
-            "title": "Kind"
+            "title": "Kind",
+            "description": "alpha_fit: a hard full-body class; peloton: a cardio class"
           },
           "minutes": {
             "anyOf": [
@@ -2226,7 +3312,8 @@
               "alpha_fit",
               "peloton"
             ],
-            "title": "Kind"
+            "title": "Kind",
+            "description": "alpha_fit: a hard full-body class; peloton: a cardio class"
           },
           "minutes": {
             "anyOf": [
@@ -2303,6 +3390,155 @@
           "steps"
         ],
         "title": "Part"
+      },
+      "PhoneSession": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "device": {
+            "type": "string",
+            "title": "Device"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Used At"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "device",
+          "created_at",
+          "last_used_at",
+          "current"
+        ],
+        "title": "PhoneSession"
+      },
+      "PhoneStart": {
+        "properties": {
+          "phone": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Phone",
+            "description": "US, or with + and the country code"
+          },
+          "invite_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite Code",
+            "description": "For a number that's new here"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phone"
+        ],
+        "title": "PhoneStart"
+      },
+      "PhoneStarted": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "Send it back with the code"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In",
+            "description": "Seconds the code lasts, if one was sent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id",
+          "expires_in"
+        ],
+        "title": "PhoneStarted",
+        "description": "The same answer for every number, known or not."
+      },
+      "PhoneVerify": {
+        "properties": {
+          "invite_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite Code",
+            "description": "Needed the first time only"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Used if the invite has no name on it"
+          },
+          "device": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Device",
+            "description": "e.g. \"iPhone 17 Pro\", for your list of phones",
+            "default": ""
+          },
+          "link": {
+            "type": "boolean",
+            "title": "Link",
+            "description": "Add this way of signing in to the account you're signed in to, instead of signing in as someone else",
+            "default": false
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Phone"
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Request Id"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phone",
+          "request_id",
+          "code"
+        ],
+        "title": "PhoneVerify"
       },
       "Plan": {
         "properties": {
@@ -2523,7 +3759,7 @@
           "steps_lb"
         ],
         "title": "PowerBlockOut",
-        "description": "Read only; set in shared/exercises.yaml under `powerblock:`."
+        "description": "Read only: the dumbbells of the `home` equipment profile."
       },
       "ProfileIn": {
         "properties": {
@@ -2546,6 +3782,17 @@
       },
       "ProfileItems": {
         "properties": {
+          "gear": {
+            "items": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Gear",
+            "description": "What it is, by name; for reading, the planner uses the rest"
+          },
           "dumbbells": {
             "anyOf": [
               {
@@ -2625,7 +3872,7 @@
                 "type": "null"
               }
             ],
-            "description": "null for home (the full home gym)"
+            "description": "null only if home has never been saved: every move is used"
           },
           "cardio": {
             "type": "string",
@@ -2655,6 +3902,97 @@
           "coverage"
         ],
         "title": "ProfileOut"
+      },
+      "Program": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts"
+          },
+          "ends": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends",
+            "description": "Null for a program with no end"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Notes",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Program",
+        "description": "The person's own training program: a name and dates, told to the coach. Optional."
+      },
+      "Providers": {
+        "properties": {
+          "apple": {
+            "type": "boolean",
+            "title": "Apple"
+          },
+          "google_client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Client Id",
+            "description": "Null when Google sign-in is off"
+          },
+          "phone": {
+            "type": "boolean",
+            "title": "Phone"
+          },
+          "phone_codes_in_log": {
+            "type": "boolean",
+            "title": "Phone Codes In Log",
+            "description": "No text service is set up: the code is in the server's log"
+          },
+          "dev": {
+            "type": "boolean",
+            "title": "Dev",
+            "description": "Test logins are on: never on a real server"
+          }
+        },
+        "type": "object",
+        "required": [
+          "apple",
+          "google_client_id",
+          "phone",
+          "phone_codes_in_log",
+          "dev"
+        ],
+        "title": "Providers",
+        "description": "The ways to sign in that this server has on."
       },
       "RecommendationOut": {
         "properties": {
@@ -3106,6 +4444,87 @@
       },
       "SettingsOut": {
         "properties": {
+          "goals": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "strength",
+                "endurance",
+                "calorie_burn"
+              ]
+            },
+            "type": "array",
+            "title": "Goals",
+            "description": "Any mix; it sets how sessions are built and what the coach works toward"
+          },
+          "goals_set": {
+            "type": "boolean",
+            "title": "Goals Set",
+            "description": "False until they pick: ask before the first session"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Program"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weekday_minutes": {
+            "type": "integer",
+            "enum": [
+              20,
+              30,
+              45,
+              60
+            ],
+            "title": "Weekday Minutes",
+            "description": "Length suggested Monday to Friday"
+          },
+          "weekend_minutes": {
+            "type": "integer",
+            "enum": [
+              20,
+              30,
+              45,
+              60
+            ],
+            "title": "Weekend Minutes"
+          },
+          "incline_pct": {
+            "type": "integer",
+            "title": "Incline Pct",
+            "description": "Treadmill grade for a walking finisher"
+          },
+          "full_body_class": {
+            "type": "string",
+            "title": "Full Body Class",
+            "description": "What they call the class logged as `alpha_fit`"
+          },
+          "cardio_class": {
+            "type": "string",
+            "title": "Cardio Class",
+            "description": "What they call the class logged as `peloton`"
+          },
+          "equipment_profile": {
+            "type": "string",
+            "title": "Equipment Profile",
+            "description": "The profile to start from in Build; `home` if it's been deleted"
+          },
+          "body_weight_lb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Weight Lb",
+            "description": "The latest one logged"
+          },
           "pace_zones": {
             "additionalProperties": {
               "items": {
@@ -3172,6 +4591,16 @@
         },
         "type": "object",
         "required": [
+          "goals",
+          "goals_set",
+          "program",
+          "weekday_minutes",
+          "weekend_minutes",
+          "incline_pct",
+          "full_body_class",
+          "cardio_class",
+          "equipment_profile",
+          "body_weight_lb",
           "pace_zones",
           "max_hr",
           "rest_weekday",
@@ -3181,10 +4610,141 @@
           "favorites",
           "banned"
         ],
-        "title": "SettingsOut"
+        "title": "SettingsOut",
+        "description": "Everything here is the signed-in person's own, except `equipment` and `powerblock`."
       },
       "SettingsUpdate": {
         "properties": {
+          "goals": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "strength",
+                    "endurance",
+                    "calorie_burn"
+                  ]
+                },
+                "type": "array",
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goals"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Program"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null removes it"
+          },
+          "weekday_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  20,
+                  30,
+                  45,
+                  60
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekday Minutes"
+          },
+          "weekend_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  20,
+                  30,
+                  45,
+                  60
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekend Minutes"
+          },
+          "incline_pct": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 15.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incline Pct"
+          },
+          "full_body_class": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Body Class"
+          },
+          "cardio_class": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cardio Class"
+          },
+          "equipment_profile": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equipment Profile"
+          },
+          "body_weight_lb": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 700.0,
+                "minimum": 50.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Weight Lb",
+            "description": "Logged for today"
+          },
           "pace_zones": {
             "anyOf": [
               {
@@ -3275,6 +4835,24 @@
         "type": "object",
         "title": "SettingsUpdate",
         "description": "Every field is optional; only the fields you send change."
+      },
+      "SignInOut": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "Send as `Authorization: Bearer ...`. Shown only in this answer"
+          },
+          "me": {
+            "$ref": "#/components/schemas/MeOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "me"
+        ],
+        "title": "SignInOut"
       },
       "SkipEvent": {
         "properties": {

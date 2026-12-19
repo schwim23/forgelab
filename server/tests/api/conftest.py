@@ -38,22 +38,43 @@ else:
 
     TABLES = ("set_logs", "run_segments", "hr_summaries", "sessions", "plans", "exercise_prefs",
               "outside_sessions", "device_tokens", "settings", "exercises", "body_weights",
-              "coach_reviews", "equipment_profiles")
+              "coach_reviews", "equipment_profiles", "invites", "auth_sessions", "auth_identities", "auth_nonces", "phone_codes", "users")
 
     @pytest.fixture(autouse=True)
     def clean_db():
         from seed.load import seed
+        from tests.helpers import migration_0008, migration_0009
 
         with app_db.get_engine().begin() as conn:
             conn.execute(text(f"truncate {', '.join(TABLES)} restart identity cascade"))
+            conn.execute(text("insert into users (name, is_owner) values ('Mike', true)"))  # as the migration does
+            migration_0008().keep_the_owners_settings(conn)
+            migration_0009().save_the_home_gym(conn)
         with app_db._sessionmaker()() as db:
             seed(db)
         yield
 
     @pytest.fixture
     def db():
-        with app_db._sessionmaker()() as session:
+        """The owner's data."""
+        with app_db.new_session(1) as session:
             yield session
+
+    @pytest.fixture
+    def member():
+        """Signs in as a new member of the household: member("Ana") gives their headers."""
+        from app.auth import open_session
+        from app.models import User
+
+        def _member(name="Ana"):
+            with app_db.new_session() as session:
+                user = User(name=name)
+                session.add(user)
+                session.flush()
+                token = open_session(session, user, f"{name}'s iPhone")
+                session.commit()
+            return {"Authorization": f"Bearer {token}"}
+        return _member
 
     @pytest.fixture
     def client():

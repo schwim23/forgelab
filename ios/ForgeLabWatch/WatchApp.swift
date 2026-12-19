@@ -12,6 +12,8 @@ struct ForgeLabWatchApp: App {
 }
 
 final class WatchDelegate: NSObject, WKApplicationDelegate {
+    func applicationDidFinishLaunching() { WatchSignIn.shared.listen() }
+
     /// Starting a workout on the phone opens the app here (HKHealthStore.startWatchApp).
     func handle(_ configuration: HKWorkoutConfiguration) {
         Task { @MainActor in await WatchWorkout.shared.start(fromPhone: true) }
@@ -83,6 +85,9 @@ struct WatchView: View {
             } else {
                 Text(workout.state).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                if let name = WatchSignIn.shared.name {
+                    Text("Signed in as \(name)").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                }
                 Button("Start") { Task { await workout.start() } }
             }
         }

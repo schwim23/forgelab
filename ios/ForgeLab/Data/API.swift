@@ -17,22 +17,27 @@ enum Server {
     }
 
     /// `timeout` is longer for calls that wait on the coach (the server gives it up to 25 seconds).
-    static func client(token: String?, url: URL? = Server.url, timeout: TimeInterval = 15) -> Client? {
+    /// `refused` hears of a token the server no longer takes.
+    static func client(token: String?, url: URL? = Server.url, timeout: TimeInterval = 15,
+                       transport: (any ClientTransport)? = nil, nulls: [Clearable] = [],
+                       refused: @escaping @Sendable (String) async -> Void = { _ in }) -> Client? {
         guard let url else { return nil }
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = timeout
         return Client(
             serverURL: url,
             configuration: .init(dateTranscoder: ServerDates()),
-            transport: URLSessionTransport(configuration: .init(session: URLSession(configuration: config))),
-            middlewares: [Bearer(token: token)]
+            transport: transport ?? URLSessionTransport(configuration: .init(session: URLSession(configuration: config))),
+            middlewares: [Nulls(fields: nulls), Bearer(token: token, refused: refused)]
         )
     }
 }
 
-/// The device token, on every request but /health.
+/// The session token, on every request that has one. A 401 means it was revoked or ran out; only the
+/// server can say so, never a failed connection. (Signing in has 401s of its own, about the new proof.)
 struct Bearer: ClientMiddleware {
     let token: String?
+    var refused: @Sendable (String) async -> Void = { _ in }
 
     func intercept(
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String,
@@ -40,7 +45,9 @@ struct Bearer: ClientMiddleware {
     ) async throws -> (HTTPResponse, HTTPBody?) {
         var request = request
         if let token, !token.isEmpty { request.headerFields[.authorization] = "Bearer \(token)" }
-        return try await next(request, body, baseURL)
+        let answer = try await next(request, body, baseURL)
+        if let token, answer.0.status.code == 401, !(request.path ?? "").hasPrefix("/auth/") { await refused(token) }
+        return answer
     }
 }
 
@@ -74,11 +81,19 @@ enum APIError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .noServer: "This build has no server address. Set FORGE_SERVER in ios/Config/Server.xcconfig."
-        case .noToken: "Add your device token in Settings."
-        case .status(401): "Prometheus didn't accept the device token. Check it in Settings."
+        case .noToken: "You're signed out. Sign in again."
+        case .status(401): "You're signed out. Sign in again."
+        case .status(422): "Prometheus couldn't use that. Check what you typed."
         case .status(let code): "Prometheus answered \(code)."
-        case .refused(401, _): APIError.status(401).errorDescription
+        case .refused(401, "Not signed in"): APIError.status(401).errorDescription
         case .refused(_, let detail): detail
+        }
+    }
+
+    var code: Int? {
+        switch self {
+        case .status(let code), .refused(let code, _): code
+        default: nil
         }
     }
 

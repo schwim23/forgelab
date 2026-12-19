@@ -131,7 +131,7 @@ def test_recap_asked_for_while_the_review_is_being_written(client, auth, db, use
 
     def ask():
         try:
-            with new_session() as own:
+            with new_session(1) as own:
                 row = route._session_review(own, own.get(SessionRow, uuid.UUID(sess["id"])), None)
                 ids.append(row.id)
         except Exception as exc:  # noqa: BLE001

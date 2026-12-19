@@ -8,11 +8,11 @@ from app.coach.client import CoachUnavailable
 from app.coach.shape import DayInput, settle, shape_day
 from app.planner.builder import build_plan
 from app.planner.recovery import recommend
-from app.planner.types import DayRecord, History, PaceZones, PlanOptions
-from tests.helpers import library
+from app.planner.types import DayRecord, History, PlanOptions
+from tests.helpers import OWNER, library
 
 ON = date(2026, 12, 21)  # Monday
-Z = PaceZones()
+Z = OWNER
 
 
 class FakeCoach:
@@ -34,8 +34,8 @@ def lib():
 
 
 def shape(lib, coach, hist=History(), **day):
-    rec = recommend(hist, ON)
-    return shape_day(DayInput(**{"minutes": 45, **day}), lib, hist, ON, rec, coach, "off")
+    rec = recommend(hist, ON, OWNER)
+    return shape_day(DayInput(**{"minutes": 45, **day}), lib, hist, ON, rec, OWNER, coach, "off")
 
 
 def build(d, minutes=45, hist=History()):
@@ -46,7 +46,7 @@ def build(d, minutes=45, hist=History()):
 def test_no_coach_gives_the_rules_day(lib):
     d = shape(lib, None)
     assert d.built_by == "rules" and d.coach["fallback_reason"] == "off"
-    assert d.focus == recommend(History(), ON).focus
+    assert d.focus == recommend(History(), ON, OWNER).focus
 
 
 def test_valid_picks_are_used_and_the_rules_still_build(lib):

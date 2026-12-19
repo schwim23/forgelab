@@ -11,9 +11,21 @@ from .main import app
 API_NOTES = """
 ## Conventions
 
-- **Auth.** Every endpoint except `GET /health` needs `Authorization: Bearer <device token>`.
-  A missing or unknown token gets `401`. Tokens come from `python -m app.tokens create <name>`
-  on Prometheus and are stored hashed.
+- **Auth.** Every endpoint except `GET /health` and signing in needs `Authorization: Bearer <token>`.
+  A missing, unknown or revoked token gets `401`. Signing in gives a token; one from
+  `python -m app.tokens create <name>` on Prometheus signs in as the owner. Both are stored hashed.
+- **Signing in.** `GET /auth/providers` says what's on. Apple and Google: get a nonce from
+  `POST /auth/nonce`, give Apple its SHA-256 (hex) or Google the value itself, and send the provider's
+  token back with the nonce. Phone: `POST /auth/phone/start`, then
+  `/auth/phone/verify` with the code and the `request_id` that start answered. Someone new
+  gets `403` without a good `invite_code`; the same token or code can be sent again with one. `link:
+  true` with a bearer token adds that way of signing in to the account you're in.
+- **Whose data.** Everything is the signed-in person's own, except equipment profiles and the
+  exercise catalog, which are the household's. Someone else's id is a `404`.
+- **Settings and goals.** `GET /settings` is the person's own. `goals_set: false` means ask for their
+  goals (`PUT /settings` with `goals`) before the first session. Goals change the plans and the
+  coach; after changing them, get the recommendation again. Show `full_body_class` and
+  `cardio_class` wherever the app names an outside session of kind `alpha_fit` or `peloton`.
 - **Plan JSON.** `plan: focus, minutes, parts[]`; `part: kind, minutes, rounds, steps[]`;
   `step: type, exercise_id, name, cue, sets, reps_low, reps_high, weight_lb, seconds,
   distance_mi, zone, target_mph, swap_options[]`. Parts with no time are left out, so a

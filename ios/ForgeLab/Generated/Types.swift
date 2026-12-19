@@ -10,7 +10,109 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /health`.
     /// - Remark: Generated from `#/paths//health/get(health_health_get)`.
     func healthHealthGet(_ input: Operations.HealthHealthGet.Input) async throws -> Operations.HealthHealthGet.Output
-    /// Pace zones, max heart rate, equipment, banned and favorite moves
+    /// Which ways to sign in this server has
+    ///
+    /// - Remark: HTTP `GET /auth/providers`.
+    /// - Remark: Generated from `#/paths//auth/providers/get(providers_auth_providers_get)`.
+    func providersAuthProvidersGet(_ input: Operations.ProvidersAuthProvidersGet.Input) async throws -> Operations.ProvidersAuthProvidersGet.Output
+    /// A single-use nonce for Apple or Google, good for 10 minutes
+    ///
+    /// - Remark: HTTP `POST /auth/nonce`.
+    /// - Remark: Generated from `#/paths//auth/nonce/post(nonce_auth_nonce_post)`.
+    func nonceAuthNoncePost(_ input: Operations.NonceAuthNoncePost.Input) async throws -> Operations.NonceAuthNoncePost.Output
+    /// Sign in with Apple
+    ///
+    /// The token must be signed by Apple, for this app's bundle id, and hold the SHA-256 of a nonce
+    /// from POST /auth/nonce.
+    ///
+    /// - Remark: HTTP `POST /auth/apple`.
+    /// - Remark: Generated from `#/paths//auth/apple/post(apple_auth_apple_post)`.
+    func appleAuthApplePost(_ input: Operations.AppleAuthApplePost.Input) async throws -> Operations.AppleAuthApplePost.Output
+    /// Sign in with Google
+    ///
+    /// Off unless GOOGLE_CLIENT_ID is set. The token must be signed by Google, for that client, and
+    /// hold a nonce from POST /auth/nonce.
+    ///
+    /// - Remark: HTTP `POST /auth/google`.
+    /// - Remark: Generated from `#/paths//auth/google/post(google_auth_google_post)`.
+    func googleAuthGooglePost(_ input: Operations.GoogleAuthGooglePost.Input) async throws -> Operations.GoogleAuthGooglePost.Output
+    /// Text a 6-digit code to a phone
+    ///
+    /// Always the same answer. A text goes out only to a member's number, with a good invite code, or
+    /// to someone signed in who is adding their number.
+    ///
+    /// - Remark: HTTP `POST /auth/phone/start`.
+    /// - Remark: Generated from `#/paths//auth/phone/start/post(phone_start_auth_phone_start_post)`.
+    func phoneStartAuthPhoneStartPost(_ input: Operations.PhoneStartAuthPhoneStartPost.Input) async throws -> Operations.PhoneStartAuthPhoneStartPost.Output
+    /// Sign in with the code from the text
+    ///
+    /// - Remark: HTTP `POST /auth/phone/verify`.
+    /// - Remark: Generated from `#/paths//auth/phone/verify/post(phone_verify_auth_phone_verify_post)`.
+    func phoneVerifyAuthPhoneVerifyPost(_ input: Operations.PhoneVerifyAuthPhoneVerifyPost.Input) async throws -> Operations.PhoneVerifyAuthPhoneVerifyPost.Output
+    /// Test login, only with AUTH_DEV_LOGIN=true
+    ///
+    /// Nothing is proved, so it's off by default. New people still need an invite.
+    ///
+    /// - Remark: HTTP `POST /auth/dev`.
+    /// - Remark: Generated from `#/paths//auth/dev/post(dev_auth_dev_post)`.
+    func devAuthDevPost(_ input: Operations.DevAuthDevPost.Input) async throws -> Operations.DevAuthDevPost.Output
+    /// Who you're signed in as
+    ///
+    /// - Remark: HTTP `GET /me`.
+    /// - Remark: Generated from `#/paths//me/get(me_me_get)`.
+    func meMeGet(_ input: Operations.MeMeGet.Input) async throws -> Operations.MeMeGet.Output
+    /// Change your name
+    ///
+    /// - Remark: HTTP `PATCH /me`.
+    /// - Remark: Generated from `#/paths//me/patch(rename_me_patch)`.
+    func renameMePatch(_ input: Operations.RenameMePatch.Input) async throws -> Operations.RenameMePatch.Output
+    /// Remove a way you sign in, and sign your other phones out
+    ///
+    /// If someone else got it added, their phone goes too. Your only way back in can't be removed.
+    ///
+    /// - Remark: HTTP `DELETE /me/identities/{identity_id}`.
+    /// - Remark: Generated from `#/paths//me/identities/{identity_id}/delete(remove_identity_me_identities__identity_id__delete)`.
+    func removeIdentityMeIdentitiesIdentityIdDelete(_ input: Operations.RemoveIdentityMeIdentitiesIdentityIdDelete.Input) async throws -> Operations.RemoveIdentityMeIdentitiesIdentityIdDelete.Output
+    /// Phones you're signed in on
+    ///
+    /// - Remark: HTTP `GET /me/sessions`.
+    /// - Remark: Generated from `#/paths//me/sessions/get(phones_me_sessions_get)`.
+    func phonesMeSessionsGet(_ input: Operations.PhonesMeSessionsGet.Input) async throws -> Operations.PhonesMeSessionsGet.Output
+    /// Sign a phone out
+    ///
+    /// - Remark: HTTP `DELETE /me/sessions/{session_id}`.
+    /// - Remark: Generated from `#/paths//me/sessions/{session_id}/delete(sign_out_phone_me_sessions__session_id__delete)`.
+    func signOutPhoneMeSessionsSessionIdDelete(_ input: Operations.SignOutPhoneMeSessionsSessionIdDelete.Input) async throws -> Operations.SignOutPhoneMeSessionsSessionIdDelete.Output
+    /// Sign out: this token stops working
+    ///
+    /// A device token made on the server isn't touched; `make tokens` there manages those.
+    ///
+    /// - Remark: HTTP `POST /auth/sign-out`.
+    /// - Remark: Generated from `#/paths//auth/sign-out/post(sign_out_auth_sign_out_post)`.
+    func signOutAuthSignOutPost(_ input: Operations.SignOutAuthSignOutPost.Input) async throws -> Operations.SignOutAuthSignOutPost.Output
+    /// Members and open invites (owner only)
+    ///
+    /// Names and how they sign in, never anyone's workouts.
+    ///
+    /// - Remark: HTTP `GET /household`.
+    /// - Remark: Generated from `#/paths//household/get(household_household_get)`.
+    func householdHouseholdGet(_ input: Operations.HouseholdHouseholdGet.Input) async throws -> Operations.HouseholdHouseholdGet.Output
+    /// A one-time invite code, shown once, good for 7 days (owner only)
+    ///
+    /// - Remark: HTTP `POST /household/invites`.
+    /// - Remark: Generated from `#/paths//household/invites/post(invite_household_invites_post)`.
+    func inviteHouseholdInvitesPost(_ input: Operations.InviteHouseholdInvitesPost.Input) async throws -> Operations.InviteHouseholdInvitesPost.Output
+    /// Cancel an unused invite (owner only)
+    ///
+    /// - Remark: HTTP `DELETE /household/invites/{invite_id}`.
+    /// - Remark: Generated from `#/paths//household/invites/{invite_id}/delete(cancel_invite_household_invites__invite_id__delete)`.
+    func cancelInviteHouseholdInvitesInviteIdDelete(_ input: Operations.CancelInviteHouseholdInvitesInviteIdDelete.Input) async throws -> Operations.CancelInviteHouseholdInvitesInviteIdDelete.Output
+    /// Remove a member: signed out everywhere, data kept (owner only)
+    ///
+    /// - Remark: HTTP `DELETE /household/members/{user_id}`.
+    /// - Remark: Generated from `#/paths//household/members/{user_id}/delete(remove_member_household_members__user_id__delete)`.
+    func removeMemberHouseholdMembersUserIdDelete(_ input: Operations.RemoveMemberHouseholdMembersUserIdDelete.Input) async throws -> Operations.RemoveMemberHouseholdMembersUserIdDelete.Output
+    /// Your goals, program, speeds, max heart rate and moves, and the gym's equipment
     ///
     /// - Remark: HTTP `GET /settings`.
     /// - Remark: Generated from `#/paths//settings/get(get_settings__settings_get)`.
@@ -30,7 +132,7 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /profiles/{profile_id}`.
     /// - Remark: Generated from `#/paths//profiles/{profile_id}/get(get_profile_profiles__profile_id__get)`.
     func getProfileProfilesProfileIdGet(_ input: Operations.GetProfileProfilesProfileIdGet.Input) async throws -> Operations.GetProfileProfilesProfileIdGet.Output
-    /// Save a travel profile from the checklist (create or replace)
+    /// Save a profile from the checklist (create or replace); `home` is the owner's to change
     ///
     /// - Remark: HTTP `PUT /profiles/{profile_id}`.
     /// - Remark: Generated from `#/paths//profiles/{profile_id}/put(put_profile_profiles__profile_id__put)`.
@@ -88,10 +190,11 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /sessions/{session_id}/recap`.
     /// - Remark: Generated from `#/paths//sessions/{session_id}/recap/post(recap_sessions__session_id__recap_post)`.
     func recapSessionsSessionIdRecapPost(_ input: Operations.RecapSessionsSessionIdRecapPost.Input) async throws -> Operations.RecapSessionsSessionIdRecapPost.Output
-    /// Log Alpha Fit or a Peloton class so the rotation counts it
+    /// Log a class done elsewhere so the rotation counts it
     ///
-    /// A future date is fine: logging Saturday's Alpha Fit class on Thursday keeps Friday free
-    /// of intervals.
+    /// `alpha_fit` is a hard full-body class that works the legs, `peloton` a cardio class; what the
+    /// person calls each is in their settings. A future date is fine: logging Saturday's full-body
+    /// class on Thursday keeps Friday free of intervals.
     ///
     /// - Remark: HTTP `POST /outside`.
     /// - Remark: Generated from `#/paths//outside/post(log_outside_outside_post)`.
@@ -159,7 +262,185 @@ extension APIProtocol {
     internal func healthHealthGet(headers: Operations.HealthHealthGet.Input.Headers = .init()) async throws -> Operations.HealthHealthGet.Output {
         try await healthHealthGet(Operations.HealthHealthGet.Input(headers: headers))
     }
-    /// Pace zones, max heart rate, equipment, banned and favorite moves
+    /// Which ways to sign in this server has
+    ///
+    /// - Remark: HTTP `GET /auth/providers`.
+    /// - Remark: Generated from `#/paths//auth/providers/get(providers_auth_providers_get)`.
+    internal func providersAuthProvidersGet(headers: Operations.ProvidersAuthProvidersGet.Input.Headers = .init()) async throws -> Operations.ProvidersAuthProvidersGet.Output {
+        try await providersAuthProvidersGet(Operations.ProvidersAuthProvidersGet.Input(headers: headers))
+    }
+    /// A single-use nonce for Apple or Google, good for 10 minutes
+    ///
+    /// - Remark: HTTP `POST /auth/nonce`.
+    /// - Remark: Generated from `#/paths//auth/nonce/post(nonce_auth_nonce_post)`.
+    internal func nonceAuthNoncePost(headers: Operations.NonceAuthNoncePost.Input.Headers = .init()) async throws -> Operations.NonceAuthNoncePost.Output {
+        try await nonceAuthNoncePost(Operations.NonceAuthNoncePost.Input(headers: headers))
+    }
+    /// Sign in with Apple
+    ///
+    /// The token must be signed by Apple, for this app's bundle id, and hold the SHA-256 of a nonce
+    /// from POST /auth/nonce.
+    ///
+    /// - Remark: HTTP `POST /auth/apple`.
+    /// - Remark: Generated from `#/paths//auth/apple/post(apple_auth_apple_post)`.
+    internal func appleAuthApplePost(
+        headers: Operations.AppleAuthApplePost.Input.Headers = .init(),
+        body: Operations.AppleAuthApplePost.Input.Body
+    ) async throws -> Operations.AppleAuthApplePost.Output {
+        try await appleAuthApplePost(Operations.AppleAuthApplePost.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Sign in with Google
+    ///
+    /// Off unless GOOGLE_CLIENT_ID is set. The token must be signed by Google, for that client, and
+    /// hold a nonce from POST /auth/nonce.
+    ///
+    /// - Remark: HTTP `POST /auth/google`.
+    /// - Remark: Generated from `#/paths//auth/google/post(google_auth_google_post)`.
+    internal func googleAuthGooglePost(
+        headers: Operations.GoogleAuthGooglePost.Input.Headers = .init(),
+        body: Operations.GoogleAuthGooglePost.Input.Body
+    ) async throws -> Operations.GoogleAuthGooglePost.Output {
+        try await googleAuthGooglePost(Operations.GoogleAuthGooglePost.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Text a 6-digit code to a phone
+    ///
+    /// Always the same answer. A text goes out only to a member's number, with a good invite code, or
+    /// to someone signed in who is adding their number.
+    ///
+    /// - Remark: HTTP `POST /auth/phone/start`.
+    /// - Remark: Generated from `#/paths//auth/phone/start/post(phone_start_auth_phone_start_post)`.
+    internal func phoneStartAuthPhoneStartPost(
+        headers: Operations.PhoneStartAuthPhoneStartPost.Input.Headers = .init(),
+        body: Operations.PhoneStartAuthPhoneStartPost.Input.Body
+    ) async throws -> Operations.PhoneStartAuthPhoneStartPost.Output {
+        try await phoneStartAuthPhoneStartPost(Operations.PhoneStartAuthPhoneStartPost.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Sign in with the code from the text
+    ///
+    /// - Remark: HTTP `POST /auth/phone/verify`.
+    /// - Remark: Generated from `#/paths//auth/phone/verify/post(phone_verify_auth_phone_verify_post)`.
+    internal func phoneVerifyAuthPhoneVerifyPost(
+        headers: Operations.PhoneVerifyAuthPhoneVerifyPost.Input.Headers = .init(),
+        body: Operations.PhoneVerifyAuthPhoneVerifyPost.Input.Body
+    ) async throws -> Operations.PhoneVerifyAuthPhoneVerifyPost.Output {
+        try await phoneVerifyAuthPhoneVerifyPost(Operations.PhoneVerifyAuthPhoneVerifyPost.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Test login, only with AUTH_DEV_LOGIN=true
+    ///
+    /// Nothing is proved, so it's off by default. New people still need an invite.
+    ///
+    /// - Remark: HTTP `POST /auth/dev`.
+    /// - Remark: Generated from `#/paths//auth/dev/post(dev_auth_dev_post)`.
+    internal func devAuthDevPost(
+        headers: Operations.DevAuthDevPost.Input.Headers = .init(),
+        body: Operations.DevAuthDevPost.Input.Body
+    ) async throws -> Operations.DevAuthDevPost.Output {
+        try await devAuthDevPost(Operations.DevAuthDevPost.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Who you're signed in as
+    ///
+    /// - Remark: HTTP `GET /me`.
+    /// - Remark: Generated from `#/paths//me/get(me_me_get)`.
+    internal func meMeGet(headers: Operations.MeMeGet.Input.Headers = .init()) async throws -> Operations.MeMeGet.Output {
+        try await meMeGet(Operations.MeMeGet.Input(headers: headers))
+    }
+    /// Change your name
+    ///
+    /// - Remark: HTTP `PATCH /me`.
+    /// - Remark: Generated from `#/paths//me/patch(rename_me_patch)`.
+    internal func renameMePatch(
+        headers: Operations.RenameMePatch.Input.Headers = .init(),
+        body: Operations.RenameMePatch.Input.Body
+    ) async throws -> Operations.RenameMePatch.Output {
+        try await renameMePatch(Operations.RenameMePatch.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Remove a way you sign in, and sign your other phones out
+    ///
+    /// If someone else got it added, their phone goes too. Your only way back in can't be removed.
+    ///
+    /// - Remark: HTTP `DELETE /me/identities/{identity_id}`.
+    /// - Remark: Generated from `#/paths//me/identities/{identity_id}/delete(remove_identity_me_identities__identity_id__delete)`.
+    internal func removeIdentityMeIdentitiesIdentityIdDelete(path: Operations.RemoveIdentityMeIdentitiesIdentityIdDelete.Input.Path) async throws -> Operations.RemoveIdentityMeIdentitiesIdentityIdDelete.Output {
+        try await removeIdentityMeIdentitiesIdentityIdDelete(Operations.RemoveIdentityMeIdentitiesIdentityIdDelete.Input(path: path))
+    }
+    /// Phones you're signed in on
+    ///
+    /// - Remark: HTTP `GET /me/sessions`.
+    /// - Remark: Generated from `#/paths//me/sessions/get(phones_me_sessions_get)`.
+    internal func phonesMeSessionsGet(headers: Operations.PhonesMeSessionsGet.Input.Headers = .init()) async throws -> Operations.PhonesMeSessionsGet.Output {
+        try await phonesMeSessionsGet(Operations.PhonesMeSessionsGet.Input(headers: headers))
+    }
+    /// Sign a phone out
+    ///
+    /// - Remark: HTTP `DELETE /me/sessions/{session_id}`.
+    /// - Remark: Generated from `#/paths//me/sessions/{session_id}/delete(sign_out_phone_me_sessions__session_id__delete)`.
+    internal func signOutPhoneMeSessionsSessionIdDelete(path: Operations.SignOutPhoneMeSessionsSessionIdDelete.Input.Path) async throws -> Operations.SignOutPhoneMeSessionsSessionIdDelete.Output {
+        try await signOutPhoneMeSessionsSessionIdDelete(Operations.SignOutPhoneMeSessionsSessionIdDelete.Input(path: path))
+    }
+    /// Sign out: this token stops working
+    ///
+    /// A device token made on the server isn't touched; `make tokens` there manages those.
+    ///
+    /// - Remark: HTTP `POST /auth/sign-out`.
+    /// - Remark: Generated from `#/paths//auth/sign-out/post(sign_out_auth_sign_out_post)`.
+    internal func signOutAuthSignOutPost() async throws -> Operations.SignOutAuthSignOutPost.Output {
+        try await signOutAuthSignOutPost(Operations.SignOutAuthSignOutPost.Input())
+    }
+    /// Members and open invites (owner only)
+    ///
+    /// Names and how they sign in, never anyone's workouts.
+    ///
+    /// - Remark: HTTP `GET /household`.
+    /// - Remark: Generated from `#/paths//household/get(household_household_get)`.
+    internal func householdHouseholdGet(headers: Operations.HouseholdHouseholdGet.Input.Headers = .init()) async throws -> Operations.HouseholdHouseholdGet.Output {
+        try await householdHouseholdGet(Operations.HouseholdHouseholdGet.Input(headers: headers))
+    }
+    /// A one-time invite code, shown once, good for 7 days (owner only)
+    ///
+    /// - Remark: HTTP `POST /household/invites`.
+    /// - Remark: Generated from `#/paths//household/invites/post(invite_household_invites_post)`.
+    internal func inviteHouseholdInvitesPost(
+        headers: Operations.InviteHouseholdInvitesPost.Input.Headers = .init(),
+        body: Operations.InviteHouseholdInvitesPost.Input.Body
+    ) async throws -> Operations.InviteHouseholdInvitesPost.Output {
+        try await inviteHouseholdInvitesPost(Operations.InviteHouseholdInvitesPost.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Cancel an unused invite (owner only)
+    ///
+    /// - Remark: HTTP `DELETE /household/invites/{invite_id}`.
+    /// - Remark: Generated from `#/paths//household/invites/{invite_id}/delete(cancel_invite_household_invites__invite_id__delete)`.
+    internal func cancelInviteHouseholdInvitesInviteIdDelete(path: Operations.CancelInviteHouseholdInvitesInviteIdDelete.Input.Path) async throws -> Operations.CancelInviteHouseholdInvitesInviteIdDelete.Output {
+        try await cancelInviteHouseholdInvitesInviteIdDelete(Operations.CancelInviteHouseholdInvitesInviteIdDelete.Input(path: path))
+    }
+    /// Remove a member: signed out everywhere, data kept (owner only)
+    ///
+    /// - Remark: HTTP `DELETE /household/members/{user_id}`.
+    /// - Remark: Generated from `#/paths//household/members/{user_id}/delete(remove_member_household_members__user_id__delete)`.
+    internal func removeMemberHouseholdMembersUserIdDelete(path: Operations.RemoveMemberHouseholdMembersUserIdDelete.Input.Path) async throws -> Operations.RemoveMemberHouseholdMembersUserIdDelete.Output {
+        try await removeMemberHouseholdMembersUserIdDelete(Operations.RemoveMemberHouseholdMembersUserIdDelete.Input(path: path))
+    }
+    /// Your goals, program, speeds, max heart rate and moves, and the gym's equipment
     ///
     /// - Remark: HTTP `GET /settings`.
     /// - Remark: Generated from `#/paths//settings/get(get_settings__settings_get)`.
@@ -199,7 +480,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Save a travel profile from the checklist (create or replace)
+    /// Save a profile from the checklist (create or replace); `home` is the owner's to change
     ///
     /// - Remark: HTTP `PUT /profiles/{profile_id}`.
     /// - Remark: Generated from `#/paths//profiles/{profile_id}/put(put_profile_profiles__profile_id__put)`.
@@ -347,10 +628,11 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Log Alpha Fit or a Peloton class so the rotation counts it
+    /// Log a class done elsewhere so the rotation counts it
     ///
-    /// A future date is fine: logging Saturday's Alpha Fit class on Thursday keeps Friday free
-    /// of intervals.
+    /// `alpha_fit` is a hard full-body class that works the legs, `peloton` a cardio class; what the
+    /// person calls each is in their settings. A future date is fine: logging Saturday's full-body
+    /// class on Thursday keeps Friday free of intervals.
     ///
     /// - Remark: HTTP `POST /outside`.
     /// - Remark: Generated from `#/paths//outside/post(log_outside_outside_post)`.

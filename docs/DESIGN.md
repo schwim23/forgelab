@@ -2,6 +2,10 @@
 
 Dec 16, 2026 · @Mike Schwimmer
 
+This is the original design, written for one person. The goals, pace zones, class names and 12-week
+program below are now that person's settings, not part of the app; everyone in the house has their own
+(README, "The household").
+
 ## Summary
 
 Build a personal coach for the basement gym: pick a focus and a time (30, 45 or 60 minutes) and get a hybrid session where lifting, short treadmill runs and stretching are one guided flow, run by voice through AirPods, with heart rate from the Apple Watch while Netflix or another app plays on the Apple TV.
@@ -107,7 +111,7 @@ When time runs short the app cuts in this order: finisher, then circuit rounds, 
 
 Away from home the same planner builds the session from what the hotel has.
 
-- **Equipment profiles.** Home is built in: the PowerBlocks (5 to 70 lb), the FT2's pulleys, Smith bar and lat bar, the benches and the treadmill. Travel profiles you save are checklists of generic kit: dumbbells with their range and step (say 5 to 50 lb by 5), a cable machine, a Smith machine, a treadmill, a bike, a flat or adjustable bench, bands. Bodyweight is always there. Each catalog move maps to the kit it needs (PowerBlock moves need any dumbbells, FT2 cable and lat-bar moves a cable machine, Smith moves a Smith machine), and bodyweight and band moves tagged for travel fill every slot, so even a room-only profile has a move for every muscle group. Home plans never use the travel-only moves.
+- **Equipment profiles.** Home is a saved profile, `home`, shared by the household: what the gym has, by name and as a checklist, with the exact weights its dumbbells make. Only the household's owner can change it. Travel profiles are the same kind of checklist of generic kit: dumbbells with their range and step (say 5 to 50 lb by 5), a cable machine, a Smith machine, a treadmill, a bike, a flat or adjustable bench, bands. Bodyweight is always there. Each catalog move maps to the kit it needs (PowerBlock moves need any dumbbells, FT2 cable and lat-bar moves a cable machine, Smith moves a Smith machine), and bodyweight and band moves tagged for travel fill every slot, so even a room-only profile has a move for every muscle group. Home plans never use the travel-only moves.
 - **Session request.** Pick a profile and a length (20, 30, 45 or 60 minutes). The builder uses only that profile's moves and keeps everything else: the five-part structure, the slot rules, variety and the 7-day rule, the two-station limit, recovery rules, and a warm-up and cool-down with stretches. Cardio stays in the same zones and times: on the treadmill if there is one, otherwise as bike intervals ("Bike, steady, for 4 minutes") or bodyweight intervals ("High knees and jumping jacks"). PowerBlock moves show as plain dumbbell moves.
 - **Quick setup.** Describe the gym in a sentence ("dumbbells 5 to 50, two treadmills, a spin bike, a cable crossover") and the coach maps it to the checklist; the server checks it like any checklist (dumbbell range sanity, known items only) and lists anything it couldn't place, such as kettlebells or an elliptical. Without the coach, or when its answer fails the checks, a keyword reader does the same job. Either way you confirm the checklist before it's saved, and you can always fill the checklist by hand.
 - **Progress.** Travel sessions count toward the week: recovery (a hotel leg day still blocks legs for 48 hours), variety, Alpha Fit spacing, history and reviews all see them. Weights stay apart: a home plan's weights read only home sets, so hotel dumbbells never move home progression, and personal bests compare home with home and each hotel with itself. A travel plan reads that profile's own sets; for a dumbbell move it hasn't done there yet it starts from the home weight, snapped to the hotel's rack and capped at its heaviest pair. Cable weights start blank on a new profile, since stacks differ.

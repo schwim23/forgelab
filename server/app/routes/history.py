@@ -11,14 +11,13 @@ from ..config import local_date, today
 from ..db import get_db
 from ..models import HrSummary, OutsideSession, RunSegment, SessionRow, SetLog
 from ..schemas import HistoryOut, HistorySession, MoveDay, MoveHistory, OutsideOut, SetOut
-from ..services import counted_sessions, load_library
+from ..services import counted_sessions, load_library, load_person
 
 router = APIRouter(tags=["history"])
 
 CSV_COLUMNS = ["date", "type", "focus", "minutes", "run_miles", "avg_hr", "calories",
                "effort", "energy", "notes"]
 FOCUS_NAMES = {"upper": "Upper", "lower": "Lower", "full": "Full body", "core": "Core and conditioning"}
-OUTSIDE_NAMES = {"alpha_fit": "Alpha Fit", "peloton": "Peloton"}
 
 
 def _summaries(db: Session, days: int) -> list[HistorySession]:
@@ -52,7 +51,7 @@ def _summaries(db: Session, days: int) -> list[HistorySession]:
 @router.get("/history", response_model=HistoryOut,
             summary="Recent sessions and per-move weight history")
 def history(days: int = Query(90, ge=1, le=3650), db: Session = Depends(get_db)) -> HistoryOut:
-    sessions = sorted(_summaries(db, days), key=lambda h: h.date, reverse=True)
+    sessions = _summaries(db, days)[::-1]  # newest first, also within a day
     since = today() - timedelta(days=days)
     outside = [OutsideOut(id=o.id, date=o.date, kind=o.kind, minutes=o.minutes, notes=o.notes)
                for o in db.scalars(select(OutsideSession).where(OutsideSession.date >= since)
@@ -82,7 +81,7 @@ def history(days: int = Query(90, ge=1, le=3650), db: Session = Depends(get_db))
 @router.get("/export/workouts.csv", summary="One row per session, the workout log's columns",
             response_class=Response, responses={200: {"content": {"text/csv": {}}}})
 def export_csv(days: int = Query(3650, ge=1, le=3650), db: Session = Depends(get_db)) -> Response:
-    rows = []
+    rows, person = [], load_person(db)
     notes_by_session = {s.id: "; ".join(n["text"] for n in (s.notes or []) if n.get("type") == "note")
                         for s in db.scalars(select(SessionRow))}
     for h in _summaries(db, days):
@@ -97,7 +96,7 @@ def export_csv(days: int = Query(3650, ge=1, le=3650), db: Session = Depends(get
     since = today() - timedelta(days=days)
     for o in db.scalars(select(OutsideSession).where(OutsideSession.date >= since,
                                                     OutsideSession.date <= today())):
-        rows.append({"date": o.date.isoformat(), "type": OUTSIDE_NAMES[o.kind], "focus": "",
+        rows.append({"date": o.date.isoformat(), "type": person.class_name(o.kind), "focus": "",
                      "minutes": o.minutes or "", "run_miles": "", "avg_hr": "", "calories": "",
                      "effort": "", "energy": "", "notes": o.notes or ""})
     rows.sort(key=lambda r: r["date"])

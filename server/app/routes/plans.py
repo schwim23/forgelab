@@ -15,7 +15,7 @@ from ..planner.progression import next_target
 from ..planner.types import Library, Plan
 from ..profiles import cardio_mode
 from ..schemas import PlanOut, PlanRequest, RecommendationOut, SwapOut, SwapRequest
-from ..services import get_settings_row, load_history, load_library, load_zones
+from ..services import get_settings_row, load_history, load_library, load_person
 
 log = logging.getLogger("forgelab.plans")
 router = APIRouter(tags=["plans"])
@@ -26,7 +26,7 @@ router = APIRouter(tags=["plans"])
 def recommendation(on: Date | None = Query(None, alias="date"),
                    db: Session = Depends(get_db)) -> RecommendationOut:
     on = on or today()
-    rec = recommend(load_history(db, on), on, get_settings_row(db).rest_weekday)
+    rec = recommend(load_history(db, on), on, load_person(db))
     return RecommendationOut(date=on, **rec.__dict__)
 
 
@@ -58,7 +58,7 @@ def save_plan(db: Session, body: PlanRequest, lib: Library | None = None,
                        run_distance_mi=body.run_distance_mi, intensity=intensity,
                        skip=frozenset(body.skip), cardio=cardio_mode(lib.kit))
     try:
-        result = build_plan(opts, lib, load_history(db, on, body.profile, lib), load_zones(db), on,
+        result = build_plan(opts, lib, load_history(db, on, body.profile, lib), load_person(db), on,
                             body.seed)
     except PlanError as exc:
         raise HTTPException(422, str(exc)) from exc
