@@ -30,16 +30,16 @@ def recommendation(on: Date | None = Query(None, alias="date"),
     return RecommendationOut(date=on, **rec.__dict__)
 
 
-def _plan_out(row: PlanRow, warnings: list[str] | None = None) -> PlanOut:
+def _plan_out(row: PlanRow) -> PlanOut:
     return PlanOut(id=row.id, plan_date=row.plan_date, seed=row.seed, created_at=row.created_at,
-                   warnings=warnings if warnings is not None else row.options.get("warnings", []),
+                   warnings=row.options.get("warnings", []),
                    built_by=row.built_by, coach=row.coach,
                    plan=Plan.model_validate(row.plan_json))
 
 
-def save_plan(db: Session, body: PlanRequest, lib: Library | None = None,
-              built_by: str = "rules", coach: dict | None = None) -> PlanOut:
-    """Build with the planner rules and store it. The coach comes through here too, with its
+def build(db: Session, body: PlanRequest, lib: Library | None = None,
+          built_by: str = "rules", coach: dict | None = None) -> PlanRow:
+    """Build with the planner rules, without storing it. The coach comes through here too, with its
     picks in `lib.prefer`, so every plan obeys the same rules whoever asked for it."""
     on = body.date or today()
     try:
@@ -66,21 +66,24 @@ def save_plan(db: Session, body: PlanRequest, lib: Library | None = None,
     options = body.model_dump(mode="json", exclude={"date", "seed"})
     options["intensity"] = intensity
     options["warnings"] = warnings
-    row = PlanRow(plan_date=on, focus=body.focus, minutes=body.minutes, options=options,
-                  plan_json=result.plan.model_dump(mode="json"), seed=result.seed,
-                  built_by=built_by, coach=coach)
+    return PlanRow(plan_date=on, focus=body.focus, minutes=body.minutes, options=options,
+                   plan_json=result.plan.model_dump(mode="json"), seed=result.seed,
+                   built_by=built_by, coach=coach)
+
+
+def store(db: Session, row: PlanRow) -> PlanOut:
     db.add(row)
     db.commit()
     db.refresh(row)
-    log.info("plan %s built_by=%s focus=%s minutes=%s%s", row.id, built_by, body.focus, body.minutes,
-             f" fallback={coach.get('fallback_reason')}" if coach and coach.get("fallback_reason") else "")
-    return _plan_out(row, warnings)
+    log.info("plan %s built_by=%s focus=%s minutes=%s%s", row.id, row.built_by, row.focus, row.minutes,
+             f" fallback={row.coach.get('fallback_reason')}" if row.coach and row.coach.get("fallback_reason") else "")
+    return _plan_out(row)
 
 
 @router.post("/plans", response_model=PlanOut, status_code=201,
              summary="Build a full session plan")
 def create_plan(body: PlanRequest, db: Session = Depends(get_db)) -> PlanOut:
-    return save_plan(db, body)
+    return store(db, build(db, body))
 
 
 @router.get("/plans/{plan_id}", response_model=PlanOut, summary="A plan built earlier")

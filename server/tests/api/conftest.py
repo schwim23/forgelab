@@ -103,19 +103,19 @@ else:
 
     @pytest.fixture(scope="session")
     def mcp_logins():
-        """The MCP server's two database logins, as (reading, signing in) URLs. Gone again afterwards."""
+        """The MCP server's three database logins, as (reading, signing in, saving) URLs. Gone again afterwards."""
         import secrets
 
         from app.mcp_server import role
 
         engine, password, urls = app_db.get_engine(), secrets.token_hex(16), []
-        for make in (role.make_role, role.make_oauth_role):
+        for make in (role.make_role, role.make_oauth_role, role.make_write_role):
             make(engine, password)
             name = make(engine, password)  # again: it has to be safe to repeat
             urls.append(engine.url.set(username=name, password=password).render_as_string(hide_password=False))
         yield urls
         with engine.begin() as conn:
-            for kind in ("mcp", "oauth"):
+            for kind in ("mcp", "oauth", "write"):
                 conn.execute(text(f'drop owned by "{role.role_name(engine, kind)}"'))
                 conn.execute(text(f'drop role "{role.role_name(engine, kind)}"'))
 
@@ -127,26 +127,28 @@ else:
         from cryptography.hazmat.primitives import serialization
         from cryptography.hazmat.primitives.asymmetric import ec
 
-        from app.mcp_server import clients, config, reader, store
+        from app.mcp_server import clients, config, reader, store, workout, writer
 
         pem = ec.generate_private_key(ec.SECP256R1()).private_bytes(
             serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
         engines = []
 
         def fresh():
-            for get in (reader.get_engine, store.get_engine):
+            for get in (reader.get_engine, store.get_engine, writer.get_engine):
                 if get.cache_info().currsize:
                     engines.append(get())
                 get.cache_clear()
             config.get_mcp_settings.cache_clear()
             clients._documents.clear()
+            workout.drafts, workout.allowance = workout.Drafts(), workout.Allowance()
 
         def use(**env):
             for k, v in env.items():
                 monkeypatch.setenv(f"MCP_{k}", v)
             fresh()
 
-        use(DATABASE_URL=mcp_logins[0], OAUTH_DATABASE_URL=mcp_logins[1], PUBLIC_URL="https://forge.example",
+        use(DATABASE_URL=mcp_logins[0], OAUTH_DATABASE_URL=mcp_logins[1], WRITE_DATABASE_URL=mcp_logins[2],
+            PUBLIC_URL="https://forge.example",
             APPLE_SERVICES_ID="com.example.web", APPLE_TEAM_ID="TEAM123456", APPLE_KEY_ID="KEY1234567",
             APPLE_KEY=base64.b64encode(pem).decode())
         yield use

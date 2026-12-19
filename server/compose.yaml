@@ -38,8 +38,8 @@ services:
     ports:
       - "127.0.0.1:${API_PORT:-8081}:8000"
 
-  # Read-only MCP server (README.md, "MCP server"). Only `make mcp-up` starts it, never `make up`.
-  # It gets two database logins of its own and none of the rest of .env.
+  # MCP server (README.md, "MCP server"). Only `make mcp-up` starts it, never `make up`.
+  # It gets three database logins of its own, the coach's settings, and none of the rest of .env.
   mcp:
     profiles: [mcp]
     build:
@@ -51,6 +51,7 @@ services:
     environment:
       MCP_DATABASE_URL: postgresql+psycopg://${POSTGRES_DB:-forgelab}_mcp:${MCP_DB_PASSWORD:-}@db:5432/${POSTGRES_DB:-forgelab}
       MCP_OAUTH_DATABASE_URL: postgresql+psycopg://${POSTGRES_DB:-forgelab}_oauth:${MCP_OAUTH_DB_PASSWORD:-}@db:5432/${POSTGRES_DB:-forgelab}
+      MCP_WRITE_DATABASE_URL: postgresql+psycopg://${POSTGRES_DB:-forgelab}_write:${MCP_WRITE_DB_PASSWORD:-}@db:5432/${POSTGRES_DB:-forgelab}
       MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-http://127.0.0.1:8082}
       MCP_REDIRECT_URIS: ${MCP_REDIRECT_URIS:-https://claude.ai/api/mcp/auth_callback}
       MCP_APPLE_SERVICES_ID: ${MCP_APPLE_SERVICES_ID:-}
@@ -59,6 +60,12 @@ services:
       MCP_APPLE_KEY: ${MCP_APPLE_KEY:-}
       MCP_HOST: 0.0.0.0  # inside the container; the port below is on this computer only
       MCP_PORT: 8000
+      # For build_workout, so it's the same coach as the app's. Without the key, the plain rules build.
+      COACH_ENABLED: ${COACH_ENABLED:-false}
+      COACH_MODEL: ${COACH_MODEL:-}
+      COACH_EFFORT: ${COACH_EFFORT:-medium}
+      COACH_TIMEOUT_S: ${COACH_TIMEOUT_S:-25}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       TZ: ${TZ:-America/New_York}
     depends_on:
       db:

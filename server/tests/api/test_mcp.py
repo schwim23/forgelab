@@ -56,11 +56,14 @@ def call(c, tool, key=OWNER, **args):
 # ------------------------------------------------------------------ the tools as a client sees them
 
 
-def test_four_tools_all_read_only_and_none_takes_a_person(mcp):
+def test_the_reading_tools_say_so_and_no_tool_takes_a_person(mcp):
     tools = {t["name"]: t for t in rpc(mcp, "tools/list").json()["result"]["tools"]}
-    assert set(tools) == set(TOOLS)
-    for t in tools.values():
-        assert t["annotations"]["readOnlyHint"] is True and t["annotations"]["destructiveHint"] is False
+    assert set(tools) == {*TOOLS, "create_equipment_profile", "build_workout"}
+    for name, t in tools.items():
+        if name in TOOLS:
+            assert t["annotations"]["readOnlyHint"] is True and t["annotations"]["destructiveHint"] is False
+        else:
+            assert "readOnlyHint" not in t["annotations"]
         assert t["description"] and t["title"] and t["outputSchema"]
         assert not {p for p in t["inputSchema"].get("properties", {}) if "user" in p or "person" in p}
 
@@ -79,7 +82,7 @@ def test_it_starts_a_conversation(mcp):
 def test_no_token_or_a_wrong_one_is_a_401_that_says_where_to_sign_in(mcp, key):
     r = rpc(mcp, "tools/list", key=key)
     said = r.headers["www-authenticate"]
-    assert r.status_code == 401 and said.startswith("Bearer") and 'scope="forgelab:read"' in said
+    assert r.status_code == 401 and said.startswith("Bearer") and 'scope="forgelab:read forgelab:write"' in said
     assert f'resource_metadata="{URL}/.well-known/oauth-protected-resource/mcp"' in said
 
 

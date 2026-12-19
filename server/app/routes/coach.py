@@ -22,7 +22,7 @@ from ..schemas import (
     BodyWeightIn, BodyWeightOut, CoachStatus, DayRequest, PlanOut, PlanRequest, ReviewOut,
 )
 from ..services import load_history, load_library, load_person
-from .plans import save_plan
+from .plans import build, store
 
 log = logging.getLogger("forgelab.coach")
 router = APIRouter(tags=["coach"])
@@ -45,10 +45,8 @@ def status() -> CoachStatus:
                        reason=None if s.coach_ready else off_reason())
 
 
-@router.post("/coach/day", response_model=PlanOut, status_code=201,
-             summary="Shape today from how the day looks; the rules check and build the plan")
-def coach_day(body: DayRequest, db: Session = Depends(get_db),
-              coach: Coach | None = Depends(get_coach)) -> PlanOut:
+def build_day(db: Session, body: DayRequest, coach: Coach | None, why_off: str = "") -> PlanRow:
+    """The coach's plan for the day, or the rules' without one. Not stored. The MCP server builds here too."""
     on = body.date or today()
     try:
         lib = load_library(db, body.profile)
@@ -60,18 +58,20 @@ def coach_day(body: DayRequest, db: Session = Depends(get_db),
     decision = shape_day(
         DayInput(minutes=body.minutes, focus=body.focus, energy=body.energy,
                  soreness=tuple(body.soreness), notes=body.notes),
-        lib, history, on, rec, person, coach, "" if coach else off_reason())
+        lib, history, on, rec, person, coach, "" if coach else why_off or off_reason())
     req = PlanRequest(focus=decision.focus, minutes=body.minutes, run=body.run,
                       intensity=decision.intensity, date=on, profile=body.profile)
-    out = save_plan(db, req, decision.lib, decision.built_by, decision.coach)
-    moves = {s.exercise_id for p in out.plan.parts for s in p.steps if s.exercise_id}
-    meta = settle(decision, moves)
-    if meta != decision.coach:
-        row = db.get(PlanRow, out.id)
-        row.coach = meta
-        db.commit()
-        out.coach = meta
-    return out
+    row = build(db, req, decision.lib, decision.built_by, decision.coach)
+    row.coach = settle(decision, {s["exercise_id"] for p in row.plan_json["parts"] for s in p["steps"]
+                                  if s["exercise_id"]})
+    return row
+
+
+@router.post("/coach/day", response_model=PlanOut, status_code=201,
+             summary="Shape today from how the day looks; the rules check and build the plan")
+def coach_day(body: DayRequest, db: Session = Depends(get_db),
+              coach: Coach | None = Depends(get_coach)) -> PlanOut:
+    return store(db, build_day(db, body, coach))
 
 
 @router.get("/coach/reviews", response_model=list[ReviewOut], summary="Stored progress reviews, newest first")

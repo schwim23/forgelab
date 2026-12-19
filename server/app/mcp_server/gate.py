@@ -20,6 +20,8 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from .clients import describe
 
 log = logging.getLogger("forgelab.mcp")
+# The SDK would log what a refused tool call was told, which can repeat what was asked.
+logging.getLogger("mcp.server.mcpserver.server").setLevel(logging.WARNING)
 
 MAX_BODY = 256 * 1024
 # What -> (a minute from one address, a minute from everyone). Claude's requests all come from a few addresses.

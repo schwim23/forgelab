@@ -296,6 +296,9 @@ class EquipmentProfile(Base):
     id: Mapped[str] = mapped_column(String(40), primary_key=True)  # slug, e.g. "marriott-chicago"
     name: Mapped[str] = mapped_column(String(80))
     items: Mapped[dict] = mapped_column(JSONB)  # the checklist: see schemas.ProfileItems
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)  # in their own words; from an AI client so far
+    # Everyone in the household can use a profile. An AI client may only replace one its own person made.
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
                                                  onupdate=func.now())
