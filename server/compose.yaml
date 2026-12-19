@@ -37,6 +37,8 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${API_PORT:-8081}:8000"
+    volumes:
+      - photos:/photos  # `make photos`. Only here: they're for signed-in people, never for the MCP server
 
   # MCP server (README.md, "MCP server"). Only `make mcp-up` starts it, never `make up`.
   # It gets three database logins of its own, the coach's settings, and none of the rest of .env.
@@ -134,6 +136,7 @@ services:
 
 volumes:
   pgdata:
+  photos:
   mcp-tailscale:
 
 networks:

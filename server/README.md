@@ -133,6 +133,30 @@ docker compose run --rm --entrypoint rclone -v "$PWD/restore:/restore" offsite \
 
 On a new machine, run `make offsite-setup` first, with the same bucket and the same two passwords.
 
+## Exercise photos
+
+Two photos, the two ends of the move, for the moves that have a match in
+[free-exercise-db](https://github.com/yuhonas/free-exercise-db). Its photos aren't confirmed to be public
+domain, so they aren't in this repository, and only signed-in people get them, from `api`. The `mcp`
+container, the one the internet can reach, has neither the photos nor a route to them. Keep it that way.
+
+```sh
+make photos    # after the first deploy, and after a deploy that changes the matches
+```
+
+It downloads about 10 MB into the `photos` volume, from one fixed commit, and keeps only files that match
+`shared/exercise-photos.sha256`. Run again, it gets what's missing and deletes what's no longer used. The
+volume isn't backed up; this makes it again.
+
+**Changing a match:** look at both photos first, then edit `shared/exercise-photos.yaml`. Every move is either
+under `photos` or under `none` with the reason. Then write the new checksums, and see in `git diff` that only the
+lines you expect changed:
+
+```sh
+make build
+docker compose run --rm --no-deps -T api python -m app.photos lock > ../shared/exercise-photos.sha256
+```
+
 ## MCP server
 
 A separate process that lets an AI client, such as Claude Duet, read one person's training, build them workouts, and
@@ -267,6 +291,7 @@ The coach is faked in the tests, so they never call Claude.
 - **Personal data:** `app/db.py` limits every ORM query on a `UserOwned` table to the signed-in person. It
   can't see inside raw SQL, so don't use `text()` on those tables. `tests/api/test_isolation.py` fails
   if a route isn't covered.
+- **Adding an exercise:** put it in `shared/exercise-photos.yaml` too, with its match or why it has none.
 - **Nothing personal in code:** goals, speeds, class names and the home gym are data.
   `tests/api/test_personal_settings.py` guards this.
 - **Planner:** `app/planner/` is pure functions with no database. The rules are in docs/DESIGN.md.

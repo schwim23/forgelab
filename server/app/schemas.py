@@ -549,3 +549,8 @@ class DescribeOut(BaseModel):
     fallback_reason: str | None = None
     unclear: list[str] = Field(default_factory=list, description="Things mentioned that didn't map")
     coverage: dict[str, int]
+
+
+class ExercisePhotosOut(BaseModel):
+    version: str = Field(description="Changes when any move's photos do; a copy kept from another version is out of date")
+    exercises: list[str] = Field(description="The moves with photos. Get each one's pose 0 and pose 1; show them in turn")

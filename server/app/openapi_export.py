@@ -22,6 +22,8 @@ API_NOTES = """
   goals (`PUT /settings` with `goals`) before the first session. Goals change the plans and the
   coach; after changing them, get the recommendation again. Show `full_body_class` and
   `cardio_class` wherever the app names an outside session of kind `alpha_fit` or `peloton`.
+- **Exercise photos.** `GET /exercise-photos` lists the moves that have two photos; the rest have a name and
+  a cue only. Keep copies under `version`, and get them again when it changes.
 - **Plan JSON.** `plan: focus, minutes, parts[]`; `part: kind, minutes, rounds, steps[]`;
   `step: type, exercise_id, name, cue, sets, reps_low, reps_high, weight_lb, seconds,
   distance_mi, zone, target_mph, swap_options[]`. Parts with no time are left out, so a

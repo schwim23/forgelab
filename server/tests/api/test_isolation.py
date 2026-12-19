@@ -52,6 +52,8 @@ ROUTES = {
     ("PUT", "/profiles/{profile_id}"): SHARED,
     ("DELETE", "/profiles/{profile_id}"): SHARED,
     ("POST", "/profiles/describe"): NO_DATA,
+    ("GET", "/exercise-photos"): SHARED,
+    ("GET", "/exercise-photos/{exercise_id}/{pose}"): SHARED,
     ("GET", "/me"): ACCOUNT,
     ("PATCH", "/me"): ACCOUNT,
     ("GET", "/me/sessions"): ACCOUNT,
