@@ -4,6 +4,61 @@ import Foundation
 extension Components {
     /// Types generated from the `#/components/schemas` section of the OpenAPI document.
     internal enum Schemas {
+        /// - Remark: Generated from `#/components/schemas/AppleIn`.
+        internal struct AppleIn: Codable, Hashable, Sendable {
+            /// Needed the first time only
+            ///
+            /// - Remark: Generated from `#/components/schemas/AppleIn/invite_code`.
+            internal var inviteCode: Swift.String?
+            /// Used if the invite has no name on it
+            ///
+            /// - Remark: Generated from `#/components/schemas/AppleIn/name`.
+            internal var name: Swift.String?
+            /// e.g. "iPhone 17 Pro", for your list of phones
+            ///
+            /// - Remark: Generated from `#/components/schemas/AppleIn/device`.
+            internal var device: Swift.String?
+            /// Add this way of signing in to the account you're signed in to, instead of signing in as someone else
+            ///
+            /// - Remark: Generated from `#/components/schemas/AppleIn/link`.
+            internal var link: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/AppleIn/identity_token`.
+            internal var identityToken: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AppleIn/nonce`.
+            internal var nonce: Swift.String
+            /// Creates a new `AppleIn`.
+            ///
+            /// - Parameters:
+            ///   - inviteCode: Needed the first time only
+            ///   - name: Used if the invite has no name on it
+            ///   - device: e.g. "iPhone 17 Pro", for your list of phones
+            ///   - link: Add this way of signing in to the account you're signed in to, instead of signing in as someone else
+            ///   - identityToken:
+            ///   - nonce:
+            internal init(
+                inviteCode: Swift.String? = nil,
+                name: Swift.String? = nil,
+                device: Swift.String? = nil,
+                link: Swift.Bool? = nil,
+                identityToken: Swift.String,
+                nonce: Swift.String
+            ) {
+                self.inviteCode = inviteCode
+                self.name = name
+                self.device = device
+                self.link = link
+                self.identityToken = identityToken
+                self.nonce = nonce
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case inviteCode = "invite_code"
+                case name
+                case device
+                case link
+                case identityToken = "identity_token"
+                case nonce
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/Best`.
         internal struct Best: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Best/exercise_id`.
@@ -325,6 +380,55 @@ extension Components {
                 case coverage
             }
         }
+        /// - Remark: Generated from `#/components/schemas/DevIn`.
+        internal struct DevIn: Codable, Hashable, Sendable {
+            /// Needed the first time only
+            ///
+            /// - Remark: Generated from `#/components/schemas/DevIn/invite_code`.
+            internal var inviteCode: Swift.String?
+            /// Used if the invite has no name on it
+            ///
+            /// - Remark: Generated from `#/components/schemas/DevIn/name`.
+            internal var name: Swift.String?
+            /// e.g. "iPhone 17 Pro", for your list of phones
+            ///
+            /// - Remark: Generated from `#/components/schemas/DevIn/device`.
+            internal var device: Swift.String?
+            /// Add this way of signing in to the account you're signed in to, instead of signing in as someone else
+            ///
+            /// - Remark: Generated from `#/components/schemas/DevIn/link`.
+            internal var link: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/DevIn/login`.
+            internal var login: Swift.String
+            /// Creates a new `DevIn`.
+            ///
+            /// - Parameters:
+            ///   - inviteCode: Needed the first time only
+            ///   - name: Used if the invite has no name on it
+            ///   - device: e.g. "iPhone 17 Pro", for your list of phones
+            ///   - link: Add this way of signing in to the account you're signed in to, instead of signing in as someone else
+            ///   - login:
+            internal init(
+                inviteCode: Swift.String? = nil,
+                name: Swift.String? = nil,
+                device: Swift.String? = nil,
+                link: Swift.Bool? = nil,
+                login: Swift.String
+            ) {
+                self.inviteCode = inviteCode
+                self.name = name
+                self.device = device
+                self.link = link
+                self.login = login
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case inviteCode = "invite_code"
+                case name
+                case device
+                case link
+                case login
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/DumbbellRange`.
         internal struct DumbbellRange: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/DumbbellRange/min_lb`.
@@ -519,6 +623,61 @@ extension Components {
                 case nextWeights = "next_weights"
             }
         }
+        /// - Remark: Generated from `#/components/schemas/GoogleIn`.
+        internal struct GoogleIn: Codable, Hashable, Sendable {
+            /// Needed the first time only
+            ///
+            /// - Remark: Generated from `#/components/schemas/GoogleIn/invite_code`.
+            internal var inviteCode: Swift.String?
+            /// Used if the invite has no name on it
+            ///
+            /// - Remark: Generated from `#/components/schemas/GoogleIn/name`.
+            internal var name: Swift.String?
+            /// e.g. "iPhone 17 Pro", for your list of phones
+            ///
+            /// - Remark: Generated from `#/components/schemas/GoogleIn/device`.
+            internal var device: Swift.String?
+            /// Add this way of signing in to the account you're signed in to, instead of signing in as someone else
+            ///
+            /// - Remark: Generated from `#/components/schemas/GoogleIn/link`.
+            internal var link: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/GoogleIn/id_token`.
+            internal var idToken: Swift.String
+            /// - Remark: Generated from `#/components/schemas/GoogleIn/nonce`.
+            internal var nonce: Swift.String
+            /// Creates a new `GoogleIn`.
+            ///
+            /// - Parameters:
+            ///   - inviteCode: Needed the first time only
+            ///   - name: Used if the invite has no name on it
+            ///   - device: e.g. "iPhone 17 Pro", for your list of phones
+            ///   - link: Add this way of signing in to the account you're signed in to, instead of signing in as someone else
+            ///   - idToken:
+            ///   - nonce:
+            internal init(
+                inviteCode: Swift.String? = nil,
+                name: Swift.String? = nil,
+                device: Swift.String? = nil,
+                link: Swift.Bool? = nil,
+                idToken: Swift.String,
+                nonce: Swift.String
+            ) {
+                self.inviteCode = inviteCode
+                self.name = name
+                self.device = device
+                self.link = link
+                self.idToken = idToken
+                self.nonce = nonce
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case inviteCode = "invite_code"
+                case name
+                case device
+                case link
+                case idToken = "id_token"
+                case nonce
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/HTTPValidationError`.
         internal struct HTTPValidationError: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/HTTPValidationError/detail`.
@@ -691,6 +850,31 @@ extension Components {
                 case energy
             }
         }
+        /// - Remark: Generated from `#/components/schemas/HouseholdOut`.
+        internal struct HouseholdOut: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/HouseholdOut/members`.
+            internal var members: [Components.Schemas.Member]
+            /// Unused and still good; codes are never shown again
+            ///
+            /// - Remark: Generated from `#/components/schemas/HouseholdOut/invites`.
+            internal var invites: [Components.Schemas.InviteOut]
+            /// Creates a new `HouseholdOut`.
+            ///
+            /// - Parameters:
+            ///   - members:
+            ///   - invites: Unused and still good; codes are never shown again
+            internal init(
+                members: [Components.Schemas.Member],
+                invites: [Components.Schemas.InviteOut]
+            ) {
+                self.members = members
+                self.invites = invites
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case members
+                case invites
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/HrIn`.
         internal struct HrIn: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/HrIn/avg_hr`.
@@ -724,6 +908,236 @@ extension Components {
                 case maxHr = "max_hr"
                 case kcalActive = "kcal_active"
                 case zoneSeconds = "zone_seconds"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/IdentityOut`.
+        internal struct IdentityOut: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/IdentityOut/id`.
+            internal var id: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/IdentityOut/created_at`.
+            internal var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/IdentityOut/provider`.
+            internal enum ProviderPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case apple = "apple"
+                case phone = "phone"
+                case google = "google"
+                case dev = "dev"
+            }
+            /// - Remark: Generated from `#/components/schemas/IdentityOut/provider`.
+            internal var provider: Components.Schemas.IdentityOut.ProviderPayload
+            /// For a phone, its last digits; null otherwise
+            ///
+            /// - Remark: Generated from `#/components/schemas/IdentityOut/label`.
+            internal var label: Swift.String?
+            /// Creates a new `IdentityOut`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - createdAt:
+            ///   - provider:
+            ///   - label: For a phone, its last digits; null otherwise
+            internal init(
+                id: Swift.Int,
+                createdAt: Foundation.Date,
+                provider: Components.Schemas.IdentityOut.ProviderPayload,
+                label: Swift.String? = nil
+            ) {
+                self.id = id
+                self.createdAt = createdAt
+                self.provider = provider
+                self.label = label
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case createdAt = "created_at"
+                case provider
+                case label
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/InviteCreate`.
+        internal struct InviteCreate: Codable, Hashable, Sendable {
+            /// Who it's for; becomes their name in the app
+            ///
+            /// - Remark: Generated from `#/components/schemas/InviteCreate/name`.
+            internal var name: Swift.String?
+            /// Creates a new `InviteCreate`.
+            ///
+            /// - Parameters:
+            ///   - name: Who it's for; becomes their name in the app
+            internal init(name: Swift.String? = nil) {
+                self.name = name
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case name
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/InviteMade`.
+        internal struct InviteMade: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/InviteMade/id`.
+            internal var id: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/InviteMade/name`.
+            internal var name: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/InviteMade/created_at`.
+            internal var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/InviteMade/expires_at`.
+            internal var expiresAt: Foundation.Date
+            /// Shown only in this answer, e.g. K7QMB-X2RTN
+            ///
+            /// - Remark: Generated from `#/components/schemas/InviteMade/code`.
+            internal var code: Swift.String
+            /// Creates a new `InviteMade`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - name:
+            ///   - createdAt:
+            ///   - expiresAt:
+            ///   - code: Shown only in this answer, e.g. K7QMB-X2RTN
+            internal init(
+                id: Swift.Int,
+                name: Swift.String? = nil,
+                createdAt: Foundation.Date,
+                expiresAt: Foundation.Date,
+                code: Swift.String
+            ) {
+                self.id = id
+                self.name = name
+                self.createdAt = createdAt
+                self.expiresAt = expiresAt
+                self.code = code
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case createdAt = "created_at"
+                case expiresAt = "expires_at"
+                case code
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/InviteOut`.
+        internal struct InviteOut: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/InviteOut/id`.
+            internal var id: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/InviteOut/name`.
+            internal var name: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/InviteOut/created_at`.
+            internal var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/InviteOut/expires_at`.
+            internal var expiresAt: Foundation.Date
+            /// Creates a new `InviteOut`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - name:
+            ///   - createdAt:
+            ///   - expiresAt:
+            internal init(
+                id: Swift.Int,
+                name: Swift.String? = nil,
+                createdAt: Foundation.Date,
+                expiresAt: Foundation.Date
+            ) {
+                self.id = id
+                self.name = name
+                self.createdAt = createdAt
+                self.expiresAt = expiresAt
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case createdAt = "created_at"
+                case expiresAt = "expires_at"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/MeOut`.
+        internal struct MeOut: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MeOut/id`.
+            internal var id: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/MeOut/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/MeOut/is_owner`.
+            internal var isOwner: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/MeOut/identities`.
+            internal var identities: [Components.Schemas.IdentityOut]
+            /// Creates a new `MeOut`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - name:
+            ///   - isOwner:
+            ///   - identities:
+            internal init(
+                id: Swift.Int,
+                name: Swift.String,
+                isOwner: Swift.Bool,
+                identities: [Components.Schemas.IdentityOut]
+            ) {
+                self.id = id
+                self.name = name
+                self.isOwner = isOwner
+                self.identities = identities
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case isOwner = "is_owner"
+                case identities
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/MeUpdate`.
+        internal struct MeUpdate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/name`.
+            internal var name: Swift.String
+            /// Creates a new `MeUpdate`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            internal init(name: Swift.String) {
+                self.name = name
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case name
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Member`.
+        internal struct Member: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Member/id`.
+            internal var id: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/Member/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Member/is_owner`.
+            internal var isOwner: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/Member/joined`.
+            internal var joined: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/Member/providers`.
+            internal var providers: [Swift.String]
+            /// Creates a new `Member`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - name:
+            ///   - isOwner:
+            ///   - joined:
+            ///   - providers:
+            internal init(
+                id: Swift.Int,
+                name: Swift.String,
+                isOwner: Swift.Bool,
+                joined: Foundation.Date,
+                providers: [Swift.String]
+            ) {
+                self.id = id
+                self.name = name
+                self.isOwner = isOwner
+                self.joined = joined
+                self.providers = providers
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case isOwner = "is_owner"
+                case joined
+                case providers
             }
         }
         /// - Remark: Generated from `#/components/schemas/MoveDay`.
@@ -843,6 +1257,23 @@ extension Components {
                 case repsHigh = "reps_high"
                 case progressed
                 case atMax = "at_max"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/NonceOut`.
+        internal struct NonceOut: Codable, Hashable, Sendable {
+            /// Give Apple its SHA-256 (hex), or Google the value itself; send the value back with the token
+            ///
+            /// - Remark: Generated from `#/components/schemas/NonceOut/nonce`.
+            internal var nonce: Swift.String
+            /// Creates a new `NonceOut`.
+            ///
+            /// - Parameters:
+            ///   - nonce: Give Apple its SHA-256 (hex), or Google the value itself; send the value back with the token
+            internal init(nonce: Swift.String) {
+                self.nonce = nonce
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case nonce
             }
         }
         /// - Remark: Generated from `#/components/schemas/NoteEvent`.
@@ -1001,6 +1432,164 @@ extension Components {
                 case minutes
                 case rounds
                 case steps
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PhoneSession`.
+        internal struct PhoneSession: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PhoneSession/id`.
+            internal var id: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/PhoneSession/device`.
+            internal var device: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PhoneSession/created_at`.
+            internal var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/PhoneSession/last_used_at`.
+            internal var lastUsedAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/PhoneSession/current`.
+            internal var current: Swift.Bool
+            /// Creates a new `PhoneSession`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - device:
+            ///   - createdAt:
+            ///   - lastUsedAt:
+            ///   - current:
+            internal init(
+                id: Swift.Int,
+                device: Swift.String,
+                createdAt: Foundation.Date,
+                lastUsedAt: Foundation.Date,
+                current: Swift.Bool
+            ) {
+                self.id = id
+                self.device = device
+                self.createdAt = createdAt
+                self.lastUsedAt = lastUsedAt
+                self.current = current
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case device
+                case createdAt = "created_at"
+                case lastUsedAt = "last_used_at"
+                case current
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PhoneStart`.
+        internal struct PhoneStart: Codable, Hashable, Sendable {
+            /// US, or with + and the country code
+            ///
+            /// - Remark: Generated from `#/components/schemas/PhoneStart/phone`.
+            internal var phone: Swift.String
+            /// For a number that's new here
+            ///
+            /// - Remark: Generated from `#/components/schemas/PhoneStart/invite_code`.
+            internal var inviteCode: Swift.String?
+            /// Creates a new `PhoneStart`.
+            ///
+            /// - Parameters:
+            ///   - phone: US, or with + and the country code
+            ///   - inviteCode: For a number that's new here
+            internal init(
+                phone: Swift.String,
+                inviteCode: Swift.String? = nil
+            ) {
+                self.phone = phone
+                self.inviteCode = inviteCode
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case phone
+                case inviteCode = "invite_code"
+            }
+        }
+        /// The same answer for every number, known or not.
+        ///
+        /// - Remark: Generated from `#/components/schemas/PhoneStarted`.
+        internal struct PhoneStarted: Codable, Hashable, Sendable {
+            /// Send it back with the code
+            ///
+            /// - Remark: Generated from `#/components/schemas/PhoneStarted/request_id`.
+            internal var requestId: Swift.String
+            /// Seconds the code lasts, if one was sent
+            ///
+            /// - Remark: Generated from `#/components/schemas/PhoneStarted/expires_in`.
+            internal var expiresIn: Swift.Int
+            /// Creates a new `PhoneStarted`.
+            ///
+            /// - Parameters:
+            ///   - requestId: Send it back with the code
+            ///   - expiresIn: Seconds the code lasts, if one was sent
+            internal init(
+                requestId: Swift.String,
+                expiresIn: Swift.Int
+            ) {
+                self.requestId = requestId
+                self.expiresIn = expiresIn
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case requestId = "request_id"
+                case expiresIn = "expires_in"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PhoneVerify`.
+        internal struct PhoneVerify: Codable, Hashable, Sendable {
+            /// Needed the first time only
+            ///
+            /// - Remark: Generated from `#/components/schemas/PhoneVerify/invite_code`.
+            internal var inviteCode: Swift.String?
+            /// Used if the invite has no name on it
+            ///
+            /// - Remark: Generated from `#/components/schemas/PhoneVerify/name`.
+            internal var name: Swift.String?
+            /// e.g. "iPhone 17 Pro", for your list of phones
+            ///
+            /// - Remark: Generated from `#/components/schemas/PhoneVerify/device`.
+            internal var device: Swift.String?
+            /// Add this way of signing in to the account you're signed in to, instead of signing in as someone else
+            ///
+            /// - Remark: Generated from `#/components/schemas/PhoneVerify/link`.
+            internal var link: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/PhoneVerify/phone`.
+            internal var phone: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PhoneVerify/request_id`.
+            internal var requestId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PhoneVerify/code`.
+            internal var code: Swift.String
+            /// Creates a new `PhoneVerify`.
+            ///
+            /// - Parameters:
+            ///   - inviteCode: Needed the first time only
+            ///   - name: Used if the invite has no name on it
+            ///   - device: e.g. "iPhone 17 Pro", for your list of phones
+            ///   - link: Add this way of signing in to the account you're signed in to, instead of signing in as someone else
+            ///   - phone:
+            ///   - requestId:
+            ///   - code:
+            internal init(
+                inviteCode: Swift.String? = nil,
+                name: Swift.String? = nil,
+                device: Swift.String? = nil,
+                link: Swift.Bool? = nil,
+                phone: Swift.String,
+                requestId: Swift.String,
+                code: Swift.String
+            ) {
+                self.inviteCode = inviteCode
+                self.name = name
+                self.device = device
+                self.link = link
+                self.phone = phone
+                self.requestId = requestId
+                self.code = code
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case inviteCode = "invite_code"
+                case name
+                case device
+                case link
+                case phone
+                case requestId = "request_id"
+                case code
             }
         }
         /// - Remark: Generated from `#/components/schemas/Plan`.
@@ -1401,6 +1990,55 @@ extension Components {
                 case items
                 case cardio
                 case coverage
+            }
+        }
+        /// The ways to sign in that this server has on.
+        ///
+        /// - Remark: Generated from `#/components/schemas/Providers`.
+        internal struct Providers: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Providers/apple`.
+            internal var apple: Swift.Bool
+            /// Null when Google sign-in is off
+            ///
+            /// - Remark: Generated from `#/components/schemas/Providers/google_client_id`.
+            internal var googleClientId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Providers/phone`.
+            internal var phone: Swift.Bool
+            /// No text service is set up: the code is in the server's log
+            ///
+            /// - Remark: Generated from `#/components/schemas/Providers/phone_codes_in_log`.
+            internal var phoneCodesInLog: Swift.Bool
+            /// Test logins are on: never on a real server
+            ///
+            /// - Remark: Generated from `#/components/schemas/Providers/dev`.
+            internal var dev: Swift.Bool
+            /// Creates a new `Providers`.
+            ///
+            /// - Parameters:
+            ///   - apple:
+            ///   - googleClientId: Null when Google sign-in is off
+            ///   - phone:
+            ///   - phoneCodesInLog: No text service is set up: the code is in the server's log
+            ///   - dev: Test logins are on: never on a real server
+            internal init(
+                apple: Swift.Bool,
+                googleClientId: Swift.String? = nil,
+                phone: Swift.Bool,
+                phoneCodesInLog: Swift.Bool,
+                dev: Swift.Bool
+            ) {
+                self.apple = apple
+                self.googleClientId = googleClientId
+                self.phone = phone
+                self.phoneCodesInLog = phoneCodesInLog
+                self.dev = dev
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case apple
+                case googleClientId = "google_client_id"
+                case phone
+                case phoneCodesInLog = "phone_codes_in_log"
+                case dev
             }
         }
         /// - Remark: Generated from `#/components/schemas/RecommendationOut`.
@@ -1939,6 +2577,31 @@ extension Components {
                 case units
                 case favorites
                 case banned
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SignInOut`.
+        internal struct SignInOut: Codable, Hashable, Sendable {
+            /// Send as `Authorization: Bearer ...`. Shown only in this answer
+            ///
+            /// - Remark: Generated from `#/components/schemas/SignInOut/token`.
+            internal var token: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SignInOut/me`.
+            internal var me: Components.Schemas.MeOut
+            /// Creates a new `SignInOut`.
+            ///
+            /// - Parameters:
+            ///   - token: Send as `Authorization: Bearer ...`. Shown only in this answer
+            ///   - me:
+            internal init(
+                token: Swift.String,
+                me: Components.Schemas.MeOut
+            ) {
+                self.token = token
+                self.me = me
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case token
+                case me
             }
         }
         /// - Remark: Generated from `#/components/schemas/SkipEvent`.
