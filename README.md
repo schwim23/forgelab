@@ -38,7 +38,7 @@ The api binds to **127.0.0.1:8081** only. The plan says 8080, but Readcast alrea
 ### Create a device token
 
 ```sh
-make token NAME=iphone     # prints the token once; type it into the app's Settings
+make token NAME=iphone     # prints the token once; paste it on the sign-in screen, under Use a device token
 make tokens                # list names
 docker compose exec api python -m app.tokens revoke iphone
 ```
@@ -161,7 +161,8 @@ docker compose exec -T db pg_restore -U forgelab -d forgelab < backups/forgelab_
 make up                            # migrates it forward again; to stay on the old version, check that out first
 ```
 
-**Updating to the household version (migrations 0005 to 0008):** run `make backup-now` first, and not
+**Updating to the household version (migrations 0005 to 0008):** update the server before the phones (the
+new app needs its settings; the old app works with the new server), run `make backup-now` first, and not
 around 03:15, when the nightly dump holds the tables. To go back while there's still one user, run
 `docker compose run --rm api alembic downgrade 0004` with the new version, then check the old one out.
 Once someone has joined, `downgrade` refuses (it would mix their data): restore the dump as above.
@@ -331,11 +332,14 @@ open ForgeLab.xcodeproj      # scheme ForgeLab, your iPhone, Run
 
 - **Signing:** automatic, with your team from `ios/Team.xcconfig` (git-ignored):
   `DEVELOPMENT_TEAM = <your team ID>`.
+  The app id needs the Sign in with Apple capability; Xcode adds it on the first signed build, or turn it
+  on under Identifiers at developer.apple.com. A free personal team can't have it.
 - **Server:** `ios/Config/Server.xcconfig` sets `FORGE_SERVER`, the tailnet address. Every build
   carries it; the phone needs the Tailscale app on.
-- **Token:** on first launch, Today says to add one. Tap the gear, paste the token from
-  `make token NAME=iphone`, then **Save the token**. It stays in the phone's Keychain, never in the repo.
-  **Check the connection** says whether Prometheus accepts it.
+- **Signing in:** the first screen offers Sign in with Apple, with an invite code the first time. The
+  owner can open **Use a device token** and paste the one from `make token NAME=iphone`. An app updated
+  from before sign-in stays signed in. The session is kept in the phone's Keychain, never in the repo.
+  Settings > **Check the connection** says who you're signed in as.
 
 ### Voice (M3)
 
@@ -485,6 +489,8 @@ TEST_RUNNER_FORGE_TEST_SERVER=http://127.0.0.1:8081 TEST_RUNNER_FORGE_TEST_TOKEN
   With the coach off they check the rules fallback.
 - `TapThroughTests` (UI): a whole session using only taps in the simulator. Add
   `TEST_RUNNER_FORGE_SCREENSHOTS=<folder>` to save a screenshot of each screen.
+- `TwoUsersTests` (UI): the owner and someone new on one phone, each with a short workout, seeing only
+  their own. The test server also needs `AUTH_DEV_LOGIN=true`; never set that on Prometheus.
 
 ### The API client
 
