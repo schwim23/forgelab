@@ -16,15 +16,24 @@ struct ProfilePick: Codable, Equatable, Sendable {
         return saved.id
     }
 
-    private static let key = "profilePick"
+    /// One each; 0 is from before the app had users.
+    private static func key(_ person: Int) -> String { person == 0 ? "profilePick" : "profilePick.\(person)" }
 
-    static func load(_ defaults: UserDefaults = .standard) -> ProfilePick? {
-        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(ProfilePick.self, from: $0) }
+    static func load(_ defaults: UserDefaults = .standard, person: Int = 0) -> ProfilePick? {
+        defaults.data(forKey: key(person)).flatMap { try? JSONDecoder().decode(ProfilePick.self, from: $0) }
     }
 
-    func save(_ defaults: UserDefaults = .standard) {
-        defaults.set(try? JSONEncoder().encode(self), forKey: Self.key)
+    func save(_ defaults: UserDefaults = .standard, person: Int = 0) {
+        defaults.set(try? JSONEncoder().encode(self), forKey: Self.key(person))
     }
+
+    static func adopt(_ owner: Int, _ defaults: UserDefaults = .standard) {
+        guard let old = defaults.data(forKey: key(0)) else { return }
+        if defaults.data(forKey: key(owner)) == nil { defaults.set(old, forKey: key(owner)) }
+        defaults.removeObject(forKey: key(0))
+    }
+
+    static func clear(_ defaults: UserDefaults = .standard, person: Int) { defaults.removeObject(forKey: key(person)) }
 }
 
 enum ProfileSlug {

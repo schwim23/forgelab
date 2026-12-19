@@ -257,7 +257,8 @@ private func travelPlan(mode: String) throws -> Schemas.Plan {
         let error = APIError.refused(409, detail!)
         #expect(error.errorDescription == "The rules said no: added weight within 7 days")
         #expect(error.isPermanent)
-        #expect(APIError.refused(401, "nope").errorDescription == APIError.status(401).errorDescription)
+        #expect(APIError.refused(401, "Not signed in").errorDescription == APIError.status(401).errorDescription)
+        #expect(APIError.refused(401, "That code isn't right.").errorDescription == "That code isn't right.")
         #expect(APIError.detail(Data(#"{"detail": [{"loc": ["body"]}]}"#.utf8)) == nil)  // a 422's list: no one line
     }
 }

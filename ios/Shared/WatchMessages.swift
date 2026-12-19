@@ -59,3 +59,26 @@ enum NoHeartRate {
         bpm == nil && waited >= patience ? note : nil
     }
 }
+
+/// Who's signed in, sent from the phone with WatchConnectivity (updateApplicationContext: only the latest
+/// counts, and it's delivered when the Watch app next runs). The mirrored workout doesn't use it.
+struct WatchAccount: Codable, Equatable, Sendable {
+    var token: String
+    var userId: Int?
+    var name: String?
+
+    private static let key = "account"
+
+    /// nil: signed out. Said outright, so the Watch forgets the last person.
+    static func context(_ account: WatchAccount?) -> [String: Any] {
+        [key: account.flatMap { try? JSONEncoder().encode($0) } ?? Data()]
+    }
+
+    enum News: Equatable { case signedIn(WatchAccount), signedOut, nothing }
+
+    static func read(_ context: [String: Any]) -> News {
+        guard let data = context[key] as? Data else { return .nothing }
+        if data.isEmpty { return .signedOut }
+        return (try? JSONDecoder().decode(WatchAccount.self, from: data)).map(News.signedIn) ?? .nothing
+    }
+}

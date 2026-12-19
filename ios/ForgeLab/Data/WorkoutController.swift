@@ -183,8 +183,20 @@ final class WorkoutController: VoiceTarget {
 
     // MARK: Saved copy
 
-    private static var file: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("workout.json")
+    /// One each; "workout.json" is from before the app had users.
+    static func file(_ person: Int) -> URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(person == 0 ? "workout.json" : "workout-\(person).json")
+    }
+
+    static func adopt(_ owner: Int) {
+        let (old, new) = (file(0), file(owner))
+        guard FileManager.default.fileExists(atPath: old.path) else { return }
+        if FileManager.default.fileExists(atPath: new.path) {
+            try? FileManager.default.removeItem(at: old)
+        } else {
+            try? FileManager.default.moveItem(at: old, to: new)
+        }
     }
 
     private struct Saved: Codable {
@@ -195,13 +207,13 @@ final class WorkoutController: VoiceTarget {
     }
 
     func save() {
-        let url = Self.file
+        let url = Self.file(app?.person ?? 0)
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? JSONEncoder.api.encode(Saved(workout: workout, summarySaved: summarySaved, hr: hr, wrappedUp: wrappedUp)).write(to: url, options: .atomic)
     }
 
     static func restore(app: AppModel) -> WorkoutController? {
-        guard let data = try? Data(contentsOf: file), let saved = try? JSONDecoder.api.decode(Saved.self, from: data) else { return nil }
+        guard let data = try? Data(contentsOf: file(app.person)), let saved = try? JSONDecoder.api.decode(Saved.self, from: data) else { return nil }
         let controller = WorkoutController(app: app, workout: saved.workout)
         controller.summarySaved = saved.summarySaved
         controller.hr = saved.hr
@@ -210,5 +222,5 @@ final class WorkoutController: VoiceTarget {
         return controller
     }
 
-    static func clearSaved() { try? FileManager.default.removeItem(at: file) }
+    static func clearSaved(_ person: Int) { try? FileManager.default.removeItem(at: file(person)) }
 }

@@ -11,9 +11,12 @@ final class Outbox {
     var kind: String  // start, event, finish
     var payload: Data
     var createdAt: Date
+    /// Whose it is: their user id. 0 was queued before the app had users, and is the owner's.
+    var person: Int = 0
 
-    init(order: Int, sessionId: String, kind: String, payload: Data) {
+    init(order: Int, sessionId: String, kind: String, payload: Data, person: Int) {
         (self.order, self.sessionId, self.kind, self.payload, self.createdAt) = (order, sessionId, kind, payload, Date())
+        self.person = person
     }
 }
 
@@ -26,10 +29,12 @@ protocol Uploader: Sendable {
 
 /// Sends the outbox in order: a session's start, then its events in batches, then its finish.
 /// Every event carries a client id, so sending a batch twice never logs anything twice.
+/// Only the signed-in person's entries are sent or counted; anyone else's wait for them to come back.
 @MainActor @Observable
 final class SyncQueue {
     private let context: ModelContext
     private let uploader: @MainActor () -> Uploader?
+    private(set) var person: Int
     private(set) var waiting = 0
     private(set) var lastError: String?
     private(set) var dropped = 0
@@ -38,8 +43,9 @@ final class SyncQueue {
     private var flushing = false
     static let batch = 200
 
-    init(context: ModelContext, uploader: @escaping @MainActor () -> Uploader?) {
+    init(context: ModelContext, person: Int = 0, uploader: @escaping @MainActor () -> Uploader?) {
         self.context = context
+        self.person = person
         self.uploader = uploader
         count()
     }
@@ -56,13 +62,30 @@ final class SyncQueue {
         add(session: session, kind: "finish", body)
     }
 
+    /// Someone else is signed in now (or nobody: 0).
+    func switchTo(_ person: Int) {
+        guard person != self.person else { return }
+        self.person = person
+        (lastError, dropped, finished) = (nil, 0, [:])
+        count()
+    }
+
+    /// Gives entries from before the app had users to the owner.
+    func adopt(_ owner: Int) {
+        for item in (try? context.fetch(FetchDescriptor<Outbox>(predicate: #Predicate { $0.person == 0 }))) ?? [] { item.person = owner }
+        try? context.save()
+        if person == 0 { person = owner }
+        count()
+    }
+
     /// Sends whatever's waiting. Stops at the first failure that a retry could fix, and tries again next time.
     func flush() async {
         guard !flushing else { return }
         flushing = true
         defer { flushing = false; count() }
         guard let uploader = uploader() else { return }
-        while let first = pending(limit: 1).first {
+        let person = person
+        while self.person == person, let first = pending(limit: 1).first {
             do {
                 switch first.kind {
                 case "start":
@@ -70,7 +93,7 @@ final class SyncQueue {
                     remove([first])
                 case "finish":
                     let out = try await uploader.finish(session: first.sessionId, try decode(first.payload))
-                    finished[first.sessionId] = out
+                    if self.person == person { finished[first.sessionId] = out }
                     remove([first])
                 default:
                     let items = pending(limit: Self.batch).prefix { $0.kind == "event" && $0.sessionId == first.sessionId }
@@ -78,9 +101,10 @@ final class SyncQueue {
                     try await uploader.events(session: first.sessionId, events)
                     remove(Array(items))
                 }
-                lastError = nil
+                if self.person == person { lastError = nil }
             } catch let error as APIError where error.isPermanent {
                 // The server turned it down for good; holding it would block everything behind it.
+                if self.person != person { remove([first]); return }
                 dropped += 1
                 lastError = "Prometheus turned down a \(first.kind) (\(describe(error))); it was dropped."
                 remove([first])
@@ -88,7 +112,7 @@ final class SyncQueue {
                 dropped += 1
                 remove([first])
             } catch {
-                lastError = describe(error)
+                if self.person == person { lastError = describe(error) }
                 return
             }
         }
@@ -97,13 +121,14 @@ final class SyncQueue {
     private func add(session: String, kind: String, _ value: some Encodable) {
         guard let data = try? JSONEncoder.api.encode(value) else { return }
         let last = (try? context.fetch(FetchDescriptor<Outbox>(sortBy: [SortDescriptor(\.order, order: .reverse)])))?.first
-        context.insert(Outbox(order: (last?.order ?? 0) + 1, sessionId: session, kind: kind, payload: data))
+        context.insert(Outbox(order: (last?.order ?? 0) + 1, sessionId: session, kind: kind, payload: data, person: person))
         try? context.save()
         count()
     }
 
     private func pending(limit: Int) -> [Outbox] {
-        var fetch = FetchDescriptor<Outbox>(sortBy: [SortDescriptor(\.order)])
+        let person = person
+        var fetch = FetchDescriptor<Outbox>(predicate: #Predicate { $0.person == person }, sortBy: [SortDescriptor(\.order)])
         fetch.fetchLimit = limit
         return (try? context.fetch(fetch)) ?? []
     }
@@ -114,7 +139,8 @@ final class SyncQueue {
     }
 
     private func count() {
-        waiting = (try? context.fetchCount(FetchDescriptor<Outbox>())) ?? 0
+        let person = person
+        waiting = (try? context.fetchCount(FetchDescriptor<Outbox>(predicate: #Predicate { $0.person == person }))) ?? 0
     }
 
     private func decode<T: Decodable>(_ data: Data) throws -> T { try JSONDecoder.api.decode(T.self, from: data) }

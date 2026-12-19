@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OpenAPIRuntime
 import SwiftData
 
 /// A server answer kept for when Prometheus can't be reached: the recommendation, history, the last plan.
@@ -18,6 +19,20 @@ final class AppModel {
     let context: ModelContext
     private(set) var queue: SyncQueue!
     private(set) var token: String?
+    /// Who's signed in. Kept on the phone, so it's known with no connection. Nil with a token is an app
+    /// updated from before sign-in that hasn't reached the server since: it's the owner's.
+    private(set) var me: Schemas.MeOut?
+    /// Whose data is on the phone's screens, for everything kept here: their user id, or 0 before that's known.
+    var person: Int { me?.id ?? 0 }
+    /// Goes up whenever someone signs in or out, so an answer to an older question can be dropped.
+    private(set) var visit = 0
+    /// Said once on the sign-in screen: why you're there, or what's still waiting to be sent.
+    var signInNote: String?
+    private let defaults: UserDefaults
+    /// Tells the Watch who's signed in.
+    let watchAccount = WatchAccountLink()
+    /// For tests: answers in place of the server.
+    private let transport: (any ClientTransport)?
     var health: String?  // nil while fine; otherwise what's wrong, in plain words
     var recommendation: Schemas.RecommendationOut?
     var history: Schemas.HistoryOut?
@@ -51,50 +66,56 @@ final class AppModel {
     var workoutOnScreen = false
     var tab = Tab.today
     /// Build's picker, which Today's Start fills in.
-    var request = Schemas.PlanRequest(focus: .upper, minutes: ._30, profile: ProfilePick.home, run: true, runDistanceMi: 0.5,
-                                      intensity: .standard, skip: [])
+    var request = AppModel.newRequest
+    static var newRequest: Schemas.PlanRequest {
+        .init(focus: .upper, minutes: ._30, profile: ProfilePick.home, run: true, runDistanceMi: 0.5, intensity: .standard, skip: [])
+    }
 
     enum Tab: Hashable { case today, build, coach, history }
 
-    init(context: ModelContext) {
+    init(context: ModelContext, defaults: UserDefaults = .standard, transport: (any ClientTransport)? = nil) {
         defer {
             cast.setUp()
             TVSceneDelegate.app = self
         }
-        self.context = context
+        (self.context, self.defaults, self.transport) = (context, defaults, transport)
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["FORGE_FRESH"] != nil { Self.wipe(context, defaults) }  // a UI test's clean start
+        #endif
         token = Keychain.token
-        recommendation = load("recommendation")
-        history = load("history")
-        plan = load("plan")
-        planProfile = load("planProfile") ?? ProfilePick.home
-        profiles = load("profiles") ?? []
-        travelSessions = load("travelSessions") ?? [:]
-        reviews = load("reviews")
-        settings = load("settings")
-        request.profile = ProfilePick.resolve(.load(), available: profiles.map(\.id), now: Date())
-        queue = SyncQueue(context: context) { [weak self] in
+        me = defaults.data(forKey: "me").flatMap { try? JSONDecoder.api.decode(Schemas.MeOut.self, from: $0) }
+        queue = SyncQueue(context: context, person: person) { [weak self] in
             guard let self, let client = self.client else { return nil }
             return APIUploader(client: client)
         }
+        if token != nil || me != nil { readCache() }
+        watchAccount.send(token: token, me: me)
         watch.listen()
         watch.phoneRunning = { [weak self] in self?.workout.map { !$0.workout.isFinished } ?? false }
         watch.onPulse = { [weak self] in self?.workout?.pulse() }
         watch.onDoneSet = { [weak self] in self?.workout?.wristDone() }
-        if let saved = WorkoutController.restore(app: self) {
-            (workout, showWorkout) = (saved, true)
-            if !saved.workout.isFinished {
-                saved.attach()
-                startVoice()
-            }
+        if token != nil || me != nil { restoreWorkout() }
+    }
+
+    private func restoreWorkout() {
+        guard workout == nil, let saved = WorkoutController.restore(app: self) else { return }
+        (workout, showWorkout) = (saved, true)
+        if !saved.workout.isFinished {
+            saved.attach()
+            startVoice()
         }
     }
 
-    var client: Client? { token == nil ? nil : Server.client(token: token) }
+    var client: Client? { token == nil ? nil : client(token: token) }
+
+    func client(token: String?, timeout: TimeInterval = 15) -> Client? {
+        Server.client(token: token, timeout: timeout, transport: transport) { [weak self] refused in await self?.refused(refused) }
+    }
 
     /// For calls that wait on the coach: day shaping, gym descriptions, reviews.
     func coachClient() throws -> Client {
         _ = try authed()
-        guard let client = Server.client(token: token, timeout: 45) else { throw APIError.noServer }
+        guard let client = client(token: token, timeout: 45) else { throw APIError.noServer }
         return client
     }
 
@@ -107,11 +128,153 @@ final class AppModel {
         return profiles.first { $0.id == id }?.name ?? id
     }
 
-    func setToken(_ value: String) {
-        let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        Keychain.save(value)
-        token = value.isEmpty ? nil : value
+    // MARK: Who's signed in
+
+    /// Signed in, with the server's word for who it is. The same person again (a link, or signing back in
+    /// after a 401) keeps what's on screen; anyone else starts from their own.
+    func enter(token: String, me: Schemas.MeOut?) {
+        visit += 1
+        Keychain.save(token)
+        self.token = token
+        signInNote = nil
+        become(me)
+        Task { await queue.flush() }
     }
+
+    private func become(_ new: Schemas.MeOut?) {
+        let (old, id) = (person, new?.id ?? 0)
+        let wasSignedOut = old == 0 && recommendation == nil && history == nil && workout == nil
+        // What was kept before the app had users was the owner's: device tokens always were.
+        if let new, new.isOwner { adopt(new.id) }
+        me = new
+        defaults.set(new.flatMap { try? JSONEncoder.api.encode($0) }, forKey: "me")
+        queue.switchTo(id)
+        let updated = old == 0 && new?.isOwner == true && !wasSignedOut  // the same person, now with a name
+        if old != 0 && old != id { forget(old) }
+        if old != id && !updated || wasSignedOut {
+            readCache()
+            restoreWorkout()
+        }
+        watchAccount.send(token: token, me: me)
+    }
+
+    /// The same person, with something about them changed.
+    func update(_ new: Schemas.MeOut) { if new.id == person { become(new) } }
+
+    private func adopt(_ owner: Int) {
+        queue.adopt(owner)
+        WorkoutController.adopt(owner)
+        ProfilePick.adopt(owner, defaults)
+        for row in (try? context.fetch(FetchDescriptor<Cached>())) ?? [] where !row.key.contains("/") {
+            let key = "\(owner)/\(row.key)"
+            if (try? context.fetchCount(FetchDescriptor<Cached>(predicate: #Predicate { $0.key == key }))) ?? 0 > 0 {
+                context.delete(row)
+            } else {
+                row.key = key
+            }
+        }
+        try? context.save()
+    }
+
+    /// Asks the server who this is. No connection changes nothing; a 401 signs out (`refused`).
+    func loadMe() async throws {
+        let visit = visit
+        switch try await authed().meMeGet() {
+        case .ok(let ok):
+            let new = try ok.body.json
+            try still(visit)
+            if new != me { become(new) }
+        case .undocumented(404, _): return  // a server from before sign-in: the device token still works
+        case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+        }
+    }
+
+    /// The server no longer takes this token: revoked, run out, or removed from the household. What isn't
+    /// sent yet stays, for when they're back. A running workout carries on; signing in waits for its end.
+    func refused(_ refused: String) {
+        guard token == refused else { return }  // an answer to an earlier sign-in
+        visit += 1
+        Keychain.save("")
+        token = nil
+        signInNote = "You've been signed out. Sign in again to carry on."
+        watchAccount.send(token: nil, me: nil)
+    }
+
+    /// Sends what's waiting, then signs out here and on the server. Not during a workout.
+    func signOut() async {
+        guard workout == nil, let client else { return }
+        let start = visit
+        await queue.flush()
+        guard start == visit else { return }  // a 401 got there first
+        guard workout == nil else { return }
+        let (left, name) = (queue.waiting, me?.name)
+        // Leave first: whatever the server answers, this phone is signed out.
+        leave()
+        if left > 0 {
+            signInNote = "\(left) update\(left == 1 ? " hasn't" : "s haven't") reached Prometheus. They'll be sent when \(name ?? "the same person") signs in here again."
+        }
+        _ = try? await client.signOutAuthSignOutPost()
+    }
+
+    private func leave() {
+        visit += 1
+        let id = person
+        Keychain.save("")
+        forget(id)
+        (token, me) = (nil, nil)
+        defaults.removeObject(forKey: "me")
+        queue.switchTo(0)
+        readCache()
+        watchAccount.send(token: nil, me: nil)
+    }
+
+    /// Deletes the kept copies of someone's data. Which sessions were on a travel profile stays, as only
+    /// the phone knows; so does what's unsent. Both are tagged, and only ever shown to or sent as them.
+    private func forget(_ person: Int) {
+        for row in (try? context.fetch(FetchDescriptor<Cached>())) ?? []
+        where Self.owner(row.key) == person && !row.key.hasSuffix("travelSessions") { context.delete(row) }
+        try? context.save()
+        ProfilePick.clear(defaults, person: person)
+    }
+
+    /// "2/history" is user 2's; "history" is from before the app had users.
+    private static func owner(_ key: String) -> Int { key.split(separator: "/").count == 2 ? Int(key.prefix { $0 != "/" }) ?? 0 : 0 }
+
+    /// Fills the screens with what's kept for this person, and nothing of anyone else's.
+    private func readCache() {
+        let signedIn = token != nil || me != nil
+        recommendation = signedIn ? load("recommendation") : nil
+        history = signedIn ? load("history") : nil
+        plan = signedIn ? load("plan") : nil
+        planProfile = (signedIn ? load("planProfile") : nil) ?? ProfilePick.home
+        profiles = (signedIn ? load("profiles") : nil) ?? []
+        travelSessions = (signedIn ? load("travelSessions") : nil) ?? [:]
+        reviews = signedIn ? load("reviews") : nil
+        settings = signedIn ? load("settings") : nil
+        coachStatus = nil
+        tab = .today
+        request = Self.newRequest
+        request.profile = ProfilePick.resolve(.load(defaults, person: person), available: profiles.map(\.id), now: Date())
+    }
+
+    /// Throws if someone signed in or out since `visit`: the answer belongs to whoever asked.
+    func still(_ visit: Int) throws {
+        if visit != self.visit { throw CancellationError() }
+    }
+
+    #if DEBUG
+    private static func wipe(_ context: ModelContext, _ defaults: UserDefaults) {
+        Keychain.save("")
+        defaults.removeObject(forKey: "me")
+        try? context.delete(model: Cached.self)
+        try? context.delete(model: Outbox.self)
+        try? context.save()
+        for id in 0..<50 {
+            WorkoutController.clearSaved(id)
+            ProfilePick.clear(defaults, person: id)
+        }
+    }
+    #endif
 
     func authed() throws -> Client {
         guard Server.url != nil else { throw APIError.noServer }
@@ -123,7 +286,7 @@ final class AppModel {
 
     /// On launch: say plainly when Prometheus can't be reached. A downloaded session still runs.
     func checkHealth() async {
-        guard let client = Server.client(token: nil) else { health = APIError.noServer.errorDescription; return }
+        guard let client = client(token: nil) else { health = APIError.noServer.errorDescription; return }
         do {
             switch try await client.healthHealthGet() {
             case .ok(let ok):
@@ -134,22 +297,27 @@ final class AppModel {
         } catch {
             health = describe(error)
         }
-        if health == nil && token == nil { health = APIError.noToken.errorDescription }
     }
 
     func loadRecommendation() async throws {
+        let visit = visit
         switch try await authed().recommendationRecommendationGet() {
         case .ok(let ok):
-            recommendation = try ok.body.json
+            let new = try ok.body.json
+            try still(visit)
+            recommendation = new
             save("recommendation", recommendation)
         case .undocumented(let code, _): throw APIError.status(code)
         }
     }
 
     func loadHistory() async throws {
+        let visit = visit
         switch try await authed().historyHistoryGet(query: .init(days: 90)) {
         case .ok(let ok):
-            history = try ok.body.json
+            let new = try ok.body.json
+            try still(visit)
+            history = new
             save("history", history)
         case .undocumented(let code, _): throw APIError.status(code)
         }
@@ -161,8 +329,12 @@ final class AppModel {
         request.profile = request.profile ?? ProfilePick.home
         // Distance per round is a treadmill thing; bike and bodyweight intervals are timed.
         if request.run == false || (profile.map { $0.cardio != .treadmill } ?? false) { request.runDistanceMi = nil }
+        let visit = visit
         switch try await authed().createPlanPlansPost(body: .json(request)) {
-        case .created(let created): setPlan(try created.body.json, profile: request.profile!)
+        case .created(let created):
+            let new = try created.body.json
+            try still(visit)
+            setPlan(new, profile: request.profile!)
         case .undocumented(let code, let payload): throw await APIError.from(code, payload)
         }
     }
@@ -172,15 +344,18 @@ final class AppModel {
         planProfile = profile
         save("plan", plan)
         save("planProfile", planProfile)
-        ProfilePick(id: profile, lastUsed: Date()).save()
+        ProfilePick(id: profile, lastUsed: Date()).save(defaults, person: person)
     }
 
     // MARK: Profiles
 
     func loadProfiles() async throws {
+        let visit = visit
         switch try await authed().listProfilesProfilesGet() {
         case .ok(let ok):
-            profiles = try ok.body.json
+            let new = try ok.body.json
+            try still(visit)
+            profiles = new
             save("profiles", profiles)
             if profile == nil { request.profile = ProfilePick.home }
         case .undocumented(let code, let payload): throw await APIError.from(code, payload)
@@ -207,8 +382,10 @@ final class AppModel {
     }
 
     func deleteProfile(_ id: String) async throws {
+        let visit = visit
         switch try await authed().deleteProfileProfilesProfileIdDelete(path: .init(profileId: id)) {
         case .noContent:
+            try still(visit)
             profiles.removeAll { $0.id == id }
             save("profiles", profiles)
             if request.profile == id { request.profile = ProfilePick.home }
@@ -219,8 +396,12 @@ final class AppModel {
     // MARK: Coach
 
     func loadCoachStatus() async throws {
+        let visit = visit
         switch try await authed().statusCoachStatusGet() {
-        case .ok(let ok): coachStatus = try ok.body.json
+        case .ok(let ok):
+            let new = try ok.body.json
+            try still(visit)
+            coachStatus = new
         case .undocumented(let code, let payload): throw await APIError.from(code, payload)
         }
     }
@@ -230,9 +411,11 @@ final class AppModel {
         var day = day
         day.date = Date().day
         day.profile = day.profile ?? request.profile ?? ProfilePick.home
+        let visit = visit
         switch try await coachClient().coachDayCoachDayPost(body: .json(day)) {
         case .created(let created):
             let new = try created.body.json
+            try still(visit)
             setPlan(new, profile: day.profile!)
             request.profile = day.profile
             request.focus = new.plan.focus
@@ -244,9 +427,11 @@ final class AppModel {
     /// The coach's review of a finished session (written when it was saved; this fetches it, or has
     /// it written now). Its headline is the two-line recap on the summary.
     func recap(session id: String) async throws -> Schemas.ReviewOut {
+        let visit = visit
         switch try await coachClient().recapSessionsSessionIdRecapPost(path: .init(sessionId: id)) {
         case .ok(let ok):
             let review = try ok.body.json
+            try still(visit)
             replace(review)
             return review
         case .undocumented(let code, let payload): throw await APIError.from(code, payload)
@@ -284,23 +469,31 @@ final class AppModel {
     }
 
     func loadReviews() async throws {
+        let visit = visit
         switch try await authed().reviewsCoachReviewsGet(query: .init(limit: 20)) {
         case .ok(let ok):
-            reviews = try ok.body.json
+            let new = try ok.body.json
+            try still(visit)
+            reviews = new
             save("reviews", reviews)
         case .undocumented(let code, let payload): throw await APIError.from(code, payload)
         }
     }
 
     func writeWeeklyReview() async throws {
+        let visit = visit
         switch try await coachClient().weeklyCoachReviewsWeeklyPost() {
-        case .created(let created): replace(try created.body.json)
+        case .created(let created):
+            let new = try created.body.json
+            try still(visit)
+            replace(new)
         case .undocumented(let code, let payload): throw await APIError.from(code, payload)
         }
     }
 
     /// Accept or dismiss a suggestion. Accepting is checked by the rules again; a 409 says why not.
     func answer(_ review: Schemas.ReviewOut, suggestion index: Int, accept: Bool) async throws {
+        let visit = visit
         let output: Schemas.ReviewOut
         if accept {
             switch try await authed().acceptCoachReviewsReviewIdSuggestionsIndexAcceptPost(path: .init(reviewId: review.id, index: index)) {
@@ -313,6 +506,7 @@ final class AppModel {
             case .undocumented(let code, let payload): throw await APIError.from(code, payload)
             }
         }
+        try still(visit)
         replace(output)
     }
 
@@ -325,9 +519,12 @@ final class AppModel {
     }
 
     func loadSettings() async throws {
+        let visit = visit
         switch try await authed().getSettingsSettingsGet() {
         case .ok(let ok):
-            settings = try ok.body.json
+            let new = try ok.body.json
+            try still(visit)
+            settings = new
             save("settings", settings)
         case .undocumented(let code, let payload): throw await APIError.from(code, payload)
         }
@@ -391,7 +588,7 @@ final class AppModel {
     }
 
     func closeWorkout() {
-        WorkoutController.clearSaved()
+        WorkoutController.clearSaved(person)
         liveActivity.end(nil)
         Task { await voice.stop() }
         showWorkout = false
@@ -404,7 +601,11 @@ final class AppModel {
 
     // MARK: Cache
 
+    /// Each person's copies have their user id in front: "2/history".
+    private func cacheKey(_ key: String) -> String { person == 0 ? key : "\(person)/\(key)" }
+
     func save<T: Encodable>(_ key: String, _ value: T?) {
+        let key = cacheKey(key)
         let existing = try? context.fetch(FetchDescriptor<Cached>(predicate: #Predicate { $0.key == key })).first
         guard let value, let data = try? JSONEncoder.api.encode(value) else {
             if let existing { context.delete(existing) }
@@ -416,6 +617,7 @@ final class AppModel {
     }
 
     func load<T: Decodable>(_ key: String) -> T? {
+        let key = cacheKey(key)
         guard let item = try? context.fetch(FetchDescriptor<Cached>(predicate: #Predicate { $0.key == key })).first else { return nil }
         return try? JSONDecoder.api.decode(T.self, from: item.data)
     }

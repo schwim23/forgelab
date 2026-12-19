@@ -28,11 +28,13 @@ struct Root: View {
     @State private var wasAway = false
 
     var body: some View {
-        TabView(selection: $app.tab) {
-            Tab("Today", systemImage: "sun.max", value: AppModel.Tab.today) { TodayView().safeAreaInset(edge: .bottom) { WorkoutBar() } }
-            Tab("Build", systemImage: "square.stack.3d.up", value: AppModel.Tab.build) { BuildView().safeAreaInset(edge: .bottom) { WorkoutBar() } }
-            Tab("Coach", systemImage: "sparkles", value: AppModel.Tab.coach) { CoachView().safeAreaInset(edge: .bottom) { WorkoutBar() } }
-            Tab("History", systemImage: "clock.arrow.circlepath", value: AppModel.Tab.history) { HistoryView().safeAreaInset(edge: .bottom) { WorkoutBar() } }
+        Group {
+            // A workout that was running when the token stopped working carries on; signing in waits for its end.
+            if app.token == nil && app.workout == nil {
+                SignInView(app: app)
+            } else {
+                tabs
+            }
         }
         .environment(app)
         .fullScreenCover(isPresented: $app.showWorkout) {
@@ -40,6 +42,7 @@ struct Root: View {
         }
         .task {
             await app.checkHealth()
+            try? await app.loadMe()
             await app.queue.flush()
         }
         // A tap on the Live Activity, or coming back to the app, goes to the running workout.
@@ -51,6 +54,7 @@ struct Root: View {
             wasAway = false
             Task {
                 await app.checkHealth()
+                try? await app.loadMe()
                 await app.queue.flush()
             }
         }
@@ -61,5 +65,15 @@ struct Root: View {
                 if app.queue.waiting > 0 { await app.queue.flush() }
             }
         }
+    }
+
+    private var tabs: some View {
+        TabView(selection: $app.tab) {
+            Tab("Today", systemImage: "sun.max", value: AppModel.Tab.today) { TodayView().safeAreaInset(edge: .bottom) { WorkoutBar() } }
+            Tab("Build", systemImage: "square.stack.3d.up", value: AppModel.Tab.build) { BuildView().safeAreaInset(edge: .bottom) { WorkoutBar() } }
+            Tab("Coach", systemImage: "sparkles", value: AppModel.Tab.coach) { CoachView().safeAreaInset(edge: .bottom) { WorkoutBar() } }
+            Tab("History", systemImage: "clock.arrow.circlepath", value: AppModel.Tab.history) { HistoryView().safeAreaInset(edge: .bottom) { WorkoutBar() } }
+        }
+        .id(app.person)  // nothing typed or scrolled to by the last person
     }
 }
