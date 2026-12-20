@@ -1056,36 +1056,35 @@
      },
      {
       "type": "rest",
-      "exercise_id": "wall_chest_stretch",
-      "name": "Next: Wall chest stretch",
-      "cue": "Forearm on a wall or door frame, elbow at shoulder height",
+      "exercise_id": "elbows_back",
+      "name": "Next: Elbows-back chest stretch",
+      "cue": "Stand tall with your hands on your lower back",
       "seconds": 10,
       "swap_options": []
      },
      {
       "type": "stretch",
-      "exercise_id": "wall_chest_stretch",
-      "name": "Wall chest stretch",
-      "cue": "Turn away until the front of the chest pulls gently. Breathe out slowly and let the shoulder drop",
+      "exercise_id": "elbows_back",
+      "name": "Elbows-back chest stretch",
+      "cue": "Draw the elbows together and feel the chest open. Breathe in deeply and lift the breastbone",
       "seconds": 30,
-      "swap_options": [],
-      "side": "left"
+      "swap_options": []
      },
      {
       "type": "rest",
-      "exercise_id": "wall_chest_stretch",
-      "name": "Switch sides",
+      "exercise_id": "elbows_back",
+      "name": "Ease off",
+      "cue": "Come out of it, then once more",
       "seconds": 5,
       "swap_options": []
      },
      {
       "type": "stretch",
-      "exercise_id": "wall_chest_stretch",
-      "name": "Wall chest stretch",
-      "cue": "Turn away until the front of the chest pulls gently. Breathe out slowly and let the shoulder drop",
+      "exercise_id": "elbows_back",
+      "name": "Elbows-back chest stretch",
+      "cue": "Draw the elbows together and feel the chest open. Breathe in deeply and lift the breastbone",
       "seconds": 30,
-      "swap_options": [],
-      "side": "right"
+      "swap_options": []
      },
      {
       "type": "rest",
@@ -1184,19 +1183,36 @@
      },
      {
       "type": "rest",
-      "exercise_id": "chair_forward_fold",
-      "name": "Next: Chair forward fold",
-      "cue": "Sit on the edge of a chair that won\u2019t roll and hold its back",
+      "exercise_id": "chair_side_reach",
+      "name": "Next: Chair side reach",
+      "cue": "Sit tall and hold the seat with one hand",
       "seconds": 10,
       "swap_options": []
      },
      {
       "type": "stretch",
-      "exercise_id": "chair_forward_fold",
-      "name": "Chair forward fold",
-      "cue": "Lean forward with straight arms and feel the upper back and shoulders. Breathe out slowly as you lean",
-      "seconds": 40,
+      "exercise_id": "chair_side_reach",
+      "name": "Chair side reach",
+      "cue": "Reach the other arm up and over and feel that side open. Breathe into the long side",
+      "seconds": 18,
+      "swap_options": [],
+      "side": "left"
+     },
+     {
+      "type": "rest",
+      "exercise_id": "chair_side_reach",
+      "name": "Switch sides",
+      "seconds": 4,
       "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "chair_side_reach",
+      "name": "Chair side reach",
+      "cue": "Reach the other arm up and over and feel that side open. Breathe into the long side",
+      "seconds": 18,
+      "swap_options": [],
+      "side": "right"
      },
      {
       "type": "rest",

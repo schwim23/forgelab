@@ -149,7 +149,7 @@ private func clockRuns(_ w: inout Workout, to end: Double, from begin: Double = 
         let parts = try plan("strength").parts
         #expect(ShortLine.lines(parts[1]).map(\.detail) == ["2 × 8–12 @ 45 lb", "2 × 8–12 @ 40 lb", "2 × 8–12 @ 45 lb", "2 × 8–12 @ 40 lb"])
         let holds = ShortLine.lines(try plan("cooldown").parts[0])
-        #expect(holds.map(\.detail) == ["0:30 each side", "0:30 each side", "0:30 each side", "2 × 0:30"])
+        #expect(holds.map(\.detail) == ["0:30 each side", "0:30 each side", "2 × 0:30", "2 × 0:30"])
     }
 }
 

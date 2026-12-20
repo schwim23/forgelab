@@ -121,6 +121,7 @@ photos:
   desk_push_up: Incline_Push-Up  # hands on a box, not a desk
   elbows_back: Elbows_Back
   clasped_hands_chest: Standing_Biceps_Stretch
+  open_arms_chest: Dynamic_Chest_Stretch
   overhead_reach: Upward_Stretch
   wall_lat_stretch: One_Arm_Against_Wall
   upper_back_reach: Upper_Back_Stretch
@@ -142,7 +143,7 @@ photos:
   shoulder_rolls: Shoulder_Circles
   shoulder_shrugs: Shoulder_Raise
   chair_side_reach: Chair_Lower_Back_Stretch
-  chair_forward_fold: Chair_Upper_Body_Stretch
+  chair_chest_stretch: Chair_Upper_Body_Stretch
   chair_twist: Spinal_Stretch
   standing_hip_flexor: Standing_Hip_Flexors
   chair_leg_extension: Chair_Leg_Extended_Stretch
@@ -193,6 +194,5 @@ none:
   band_face_pull: only on a cable
   band_curl: none
   band_pallof_press: only on a cable
-  wall_chest_stretch: none of one arm on a wall
   burpee: listed there, but without photos
   powerblock_thruster: only the squat, not the press overhead

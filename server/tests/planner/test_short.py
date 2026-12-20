@@ -104,14 +104,32 @@ def test_each_side_gets_the_same_time_and_the_switch_is_counted(lib):
 # --------------------------------------------------------------------------- images
 
 
-def test_every_move_has_photos_or_is_named_as_having_none(lib):
+# The moves with AI-made pairs on the live server (server/README.md, "AI images"). They're checked by eye before they
+# go there, and not in this repo, so this is the list to change when one is added.
+AI_IMAGES = set("""
+    band_chest_press band_curl band_face_pull band_pallof_press band_pulldown band_row bear_crawl
+    bodyweight_reverse_lunge bodyweight_split_squat burpee cable_hip_abduction cable_pull_apart cable_romanian_deadlift
+    cat_cow cobra front_rack_carry good_morning_bodyweight half_kneeling_cable_lift half_kneeling_single_arm_press
+    hamstring_stretch heel_elevated_goblet_squat hip_hinge_drill hollow_hold lat_stretch lateral_lunge overhead_carry
+    pike_push_up plank_shoulder_tap powerblock_staggered_rdl powerblock_thruster powerblock_z_press prone_w_pull
+    prone_y_t_raise quad_stretch single_arm_cable_overhead_press single_arm_cable_press single_leg_rdl_bodyweight
+    smith_lunge smith_split_squat suitcase_carry thread_the_needle
+""".split())
+
+
+def test_every_move_has_photos_or_ai_images(lib):
     photos = photo_map()
+    assert AI_IMAGES <= set(photos.none)
+    pictured = set(photos.photos) | AI_IMAGES
+    short = {e.id for e in lib.exercises.values() if any("/" in t or t in ("finish", "burst") for t in e.tags)}
+    assert short <= pictured, short - pictured
     for where in places(lib):
         history = History()
         for i in range(12):
             for kind, style in EVERY:
                 plan = build(where, kind, style, history, on=DAY + timedelta(days=i)).plan
-                assert ids(plan) <= set(photos.photos) | set(photos.none)
+                shown = ids(plan) | {o.exercise_id for s in steps(plan) for o in s.swap_options}
+                assert shown <= pictured, shown - pictured
                 # what has no picture is a treadmill or a bike
                 assert all(s.exercise_id or s.zone or s.name in ("Next: the treadmill", "Next: the bike")
                            for s in steps(plan))

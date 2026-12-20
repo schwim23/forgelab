@@ -21,7 +21,7 @@ enum Sides {
         "single_leg_rdl_bodyweight", "bodyweight_reverse_lunge", "bodyweight_split_squat", "single_leg_glute_bridge",
         "band_pallof_press",
         // Short sessions' moves. Their plans name the side of each step; this list is for anywhere else.
-        "ankle_circles", "crossover_lunge", "all_fours_leg_raise", "wall_chest_stretch", "wall_lat_stretch",
+        "ankle_circles", "crossover_lunge", "all_fours_leg_raise", "wall_lat_stretch",
         "all_fours_quad_stretch", "side_lying_quad_stretch", "lying_hamstring_stretch", "standing_hamstring_stretch",
         "seated_hamstring_stretch", "knee_to_chest", "knee_across_body", "wall_calf_stretch", "soleus_stretch",
         "seated_calf_stretch", "seated_twist", "standing_side_bend", "side_neck_stretch", "chair_side_reach",

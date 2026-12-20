@@ -992,7 +992,7 @@ exercises:
     measure: seconds
     rep_range: [30, 30]
     load_increment_lb: 0
-    tags: [upper, full, cooldown/chest]
+    tags: [upper, full]
     cues:
       - Forearm on the upright, elbow at shoulder height
       - Turn away until the front of the chest pulls gently
@@ -1568,21 +1568,20 @@ exercises:
       - Clasp your hands behind your back, arms straight
       - Lift the hands a little and feel the chest and upper arms
       - Breathe slowly and keep the shoulders down
-  - id: wall_chest_stretch
-    name: Wall chest stretch
+  - id: open_arms_chest
+    name: Open-arms chest stretch
     slot: stretch
     pattern: stretch
     station: floor
     equipment: []
-    unilateral: true
     measure: seconds
     rep_range: [30, 30]
     load_increment_lb: 0
     tags: [cooldown/chest, reset/chest]
     cues:
-      - Forearm on a wall or door frame, elbow at shoulder height
-      - Turn away until the front of the chest pulls gently
-      - Breathe out slowly and let the shoulder drop
+      - Stand tall with your arms straight out to the sides, palms forward
+      - Draw both arms back and feel the front of the chest pull
+      - Breathe out slowly and let the arms drift back a little more
   - id: overhead_reach
     name: Overhead reach
     slot: stretch
@@ -1892,8 +1891,8 @@ exercises:
       - Sit tall and hold the seat with one hand
       - Reach the other arm up and over and feel that side open
       - Breathe into the long side
-  - id: chair_forward_fold
-    name: Chair forward fold
+  - id: chair_chest_stretch
+    name: Chair chest stretch
     slot: stretch
     pattern: stretch
     station: floor
@@ -1901,10 +1900,10 @@ exercises:
     measure: seconds
     rep_range: [30, 30]
     load_increment_lb: 0
-    tags: [reset/back]
+    tags: [reset/chest]
     cues:
-      - Sit on the edge of a chair that won’t roll and hold its back
-      - Lean forward with straight arms and feel the upper back and shoulders
+      - Sit on the edge of a chair that won’t roll and hold its back behind you
+      - Lean forward with straight arms and feel the chest and front of the shoulders
       - Breathe out slowly as you lean
   - id: chair_twist
     name: Chair twist
