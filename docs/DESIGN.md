@@ -108,11 +108,20 @@ from Claude gets the same ones: Claude picks the focus, time and place, and neve
    or a jog that builds to their moderate pace. Speeds are the person's own zones, at the low end.
 2. **Two to four moving stretches** by length, from the pool for the focus (upper, lower, full body, core). An upper day
    always has one light cable move for the shoulder blades; core days with runs also get one that gets the legs ready to run.
-3. **A light ramp set of the first lift:** about half the working weight, 8 reps, or 5 a side. It isn't logged, so it never
-   changes the next weights. Core days have no first lift, so no ramp set.
+3. **A light ramp set of the first lift:** about half the working weight, 8 reps, or 5 a side. No clock. It isn't logged, so
+   it never changes the next weights. Core days have no first lift, so no ramp set.
 
 **Cool-down:** a walk at 3.0 mph, or slower if their walk is, then held stretches for the muscles trained: a minute each,
-30 seconds a side, or two 30-second holds. Four muscles, or two in a 20-minute session. Minutes left over go to more stretches.
+30 seconds a side, or 60 for a stretch of both sides at once. Four muscles, or two in a 20-minute session. Minutes left over
+go to more stretches.
+
+- **Strength moves have no clock.** Lifts are sets of reps you log. Warm-up moves close to strength work (push-ups, squats,
+  light cable and dumbbell moves) are reps too: tap Done when you've done them. Only holds, runs, rests and moving stretches are timed.
+- **A timed move gets the time its reps take:** reps times the seconds one good rep takes (`TIMED_REPS`), for each side. Five
+  of the world's greatest stretch is 30 seconds a side.
+- **Time to change:** 10 seconds to get into each timed warm-up or cool-down move and 5 to change sides, on the clock and
+  counted in the session's length. The phone adds them (`Card.swift`); the move is introduced then, not while you're doing it.
+- **Never the same stretch twice in a row.**
 
 - **No repeats:** a focus doesn't get the same moves, opener or stretches twice running; each pick is the one done longest ago.
 - **Every step says** its seconds or reps, its speed and grade on the treadmill, its side, and how it should feel; stretches
@@ -163,7 +172,7 @@ change the length; nothing else does.
 | Stretch 5 | What | Offered by itself |
 | --- | --- | --- |
 | Before (primer) | Six moving stretches, 40 seconds each | With a workout built in the last 3 hours and not started |
-| After (cool-down) | Four muscles, two 30-second holds each, one a side where there are sides | Within 3 hours of a workout, or on a class day |
+| After (cool-down) | Four muscles, about a minute each: 30 seconds a side, or one hold for both | Within 3 hours of a workout, or on a class day |
 | Desk (reset) | Standing or in a chair, no equipment: four stretches and two active moves | Otherwise |
 
 - **60 seconds a muscle** after training follows the ACSM position stand: 60 seconds in total per stretch, two or
@@ -307,7 +316,7 @@ A summary card: time, sets and total weight moved, run distance, time in each he
 
 ### Apple Watch
 
-A small companion: heart rate, zone, timer, a tap to finish a set, and a wrist tap 5 seconds before each rest ends. It runs the heart-rate session (see Heart rate).
+A small companion: heart rate, zone, timer, a small countdown of the timed set or rest beside it, a tap to finish a set, and a wrist tap 5 seconds before each rest ends. It runs the heart-rate session (see Heart rate).
 
 ## Apple TV and watching shows
 
@@ -351,8 +360,8 @@ Voice runs on the iPhone through the AirPods: on-device speech to text, a fixed 
 | You say | What happens |
 | --- | --- |
 | "Done" / "Ten at fifty" / "Eight reps, felt easy" | Logs the set (reps, weight, effort) and starts rest |
-| "Next" / "Skip" / "Swap this" | Moves on, skips, or offers two swaps for the same muscle with your equipment ("Smith bench or cable press?") |
-| "Rest" / "Thirty more seconds" / "Pause" / "Resume" | Controls the timers |
+| "Next" / "Skip" / "Swap this" | Logs the set you're on as shown and goes to the next one, rest over; skips; or offers two swaps for the same muscle with your equipment ("Smith bench or cable press?") |
+| "Rest" / "Thirty more seconds" / "Pause" / "Resume" | Controls the timers. "Coach, pause", "next", "resume" and "skip" work while the coach is talking too |
 | "Start the run" / "I'm at seven eight" | Starts the run countdown; records the speed you actually set |
 | "How am I doing?" | Heart rate, zone, calories so far, minutes left, sets done against plan |
 | "What's next?" / "How many left?" | Reads the next move or remaining rounds |

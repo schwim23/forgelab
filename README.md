@@ -2,7 +2,7 @@
 
 A home gym coach for one household. Pick a focus and a time, and it builds a session of lifting, short runs
 and stretching from your own history, then coaches you through it by voice, with heart rate from the Apple
-Watch and the workout on the TV if you like. Warm-ups and cool-downs fit what you train and change each time. Short on time? Quick 10 is a ten-minute workout and Stretch 5 is
+Watch and the workout on the TV if you like. Warm-ups and cool-downs fit what you train and change each time. Lifts go at your own pace, set by set; only holds, runs, rests and stretches have a clock. Short on time? Quick 10 is a ten-minute workout and Stretch 5 is
 five minutes of stretching. Connect Apple Health and it makes the session easier when your heart data says you're worn out, and shows your VO2 max over time. A workout you build and save in Claude shows up on Today. Each person has their own workouts, goals and settings.
 
 ## How it fits together
