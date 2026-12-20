@@ -2,8 +2,8 @@
 
 A home gym coach for one household. Pick a focus and a time, and it builds a session of lifting, short runs
 and stretching from your own history, then coaches you through it by voice, with heart rate from the Apple
-Watch and the workout on the TV if you like. Short on time? Quick 10 is a ten-minute workout and Stretch 5 is
-five minutes of stretching. Each person has their own workouts, goals and settings.
+Watch and the workout on the TV if you like. Warm-ups and cool-downs fit what you train and change each time. Short on time? Quick 10 is a ten-minute workout and Stretch 5 is
+five minutes of stretching. A workout you build and save in Claude shows up on Today. Each person has their own workouts, goals and settings.
 
 ## How it fits together
 
@@ -16,7 +16,7 @@ five minutes of stretching. Each person has their own workouts, goals and settin
 
 The server listens only on its own machine and is reached over [Tailscale](https://tailscale.com), so
 nothing is on the public internet, unless you choose to let Claude read your training: then one small
-read-only service is. Everyone signs in with Apple, by invitation.
+service is, which can read it, build workouts and add places to train. Everyone signs in with Apple, by invitation.
 
 ```
 server/    the api, planner, migrations, backups

@@ -75,8 +75,8 @@ Every treadmill segment uses one of your zones, and the run formats rotate throu
 
 | Zone | Speed | Where the app uses it |
 | --- | --- | --- |
-| Walk | about 3.5 mph | Recovery between intervals, incline walks |
-| Easy | 6.0 to 7.0 mph | Warm-up jog, cool-down jog, longer steady runs |
+| Walk | about 3.5 mph | Recovery between intervals, incline walks. The cool-down walk is 3.0 |
+| Easy | 6.0 to 7.0 mph | Warm-up jog, longer steady runs |
 | Moderate | 7.2 to 7.6 mph | Runs inside circuits (0.25 to 0.5 mi), tempo blocks |
 | Hard | 8.3 to 8.8 mph | Intervals of 30 seconds to 2 minutes, 0.25 mi repeats |
 | Very hard or sprint | 10 to 11 mph | 15 to 30 second sprints with a full walk recovery |
@@ -96,6 +96,30 @@ Every session has the same five parts; time decides how big each part is.
 | Cool-down and held stretches for the muscles worked | 6 | 6 | 6 |
 
 When time runs short the app cuts in this order: finisher, then circuit rounds, then strength sets. The warm-up and stretches shrink to 3 minutes but are never dropped.
+
+### Warm-ups and cool-downs
+
+`server/app/planner/edges.py` builds both, for every session except the short ones, which share its parts. A workout saved
+from Claude gets the same ones: Claude picks the focus, time and place, and never writes its own.
+
+**Warm-up**, in this order:
+
+1. **Treadmill:** a one-minute walk, then one of three openers in turn: an easy jog, an incline walk at the person's own grade,
+   or a jog that builds to their moderate pace. Speeds are the person's own zones, at the low end.
+2. **Two to four moving stretches** by length, from the pool for the focus (upper, lower, full body, core). An upper day
+   always has one light cable move for the shoulder blades; core days with runs also get one that gets the legs ready to run.
+3. **A light ramp set of the first lift:** about half the working weight, 8 reps, or 5 a side. It isn't logged, so it never
+   changes the next weights. Core days have no first lift, so no ramp set.
+
+**Cool-down:** a walk at 3.0 mph, or slower if their walk is, then held stretches for the muscles trained: a minute each,
+30 seconds a side, or two 30-second holds. Four muscles, or two in a 20-minute session. Minutes left over go to more stretches.
+
+- **No repeats:** a focus doesn't get the same moves, opener or stretches twice running; each pick is the one done longest ago.
+- **Every step says** its seconds or reps, its speed and grade on the treadmill, its side, and how it should feel; stretches
+  add how to breathe.
+- **No bike** in a warm-up or cool-down at home. A hotel with only a bike uses it.
+- **A move needs a picture** to be picked. Those waiting for one are `active: false` in `shared/exercises.yaml`.
+
 
 ### Planner rules
 
@@ -123,7 +147,7 @@ change the length; nothing else does.
 | Main: pairs | 7:00 | Two pairs of compound lifts, two sets each, 8 to 12 reps, stopping with 2 left |
 | Main: bursts | 7:00 | Three 20-second bursts, very hard, 1:40 easy between. Treadmill or bike at the person's own sprint and easy paces, the speed called 10 seconds early; or squat jumps, thrusters, burpees and skaters |
 | Main: circuit | 7:00 | Four moves, 40 seconds on and 20 off, then the first three again |
-| Cool-down | 1:00 | A walk at the person's cool-down pace, then one stretch |
+| Cool-down | 1:00 | A walk at 3.0 mph, then one stretch |
 
 - **Which main part:** from the goals. Strength: pairs. Endurance: bursts. Burning calories, all three or none: the
   circuit. Bursts give way to the circuit the day before a class or within 7 days of a sprint. Any can be picked.
@@ -151,6 +175,16 @@ change the length; nothing else does.
 - **What counts:** a stretch isn't training, isn't reviewed by the coach and changes no weights. Quick 10 is logged,
   reviewed and used for weights like any other, but isn't a hard day; its sprints do count toward one sprint day a week.
 
+### A structure you ask for
+
+Through Claude (the MCP server's `build_workout`) you can ask for a shape, such as "upper strength and a steady 2.5 miles, no circuit or finisher". `server/app/planner/structure.py` builds it from fields, not from prose: the length (20 to 90 minutes), the run's kind and miles, which blocks to have or leave out (strength, circuit, finisher, incline walk), what the main lifts work, and lifts by name. What isn't said stays as usual.
+
+- **Left out means left out.** A block you didn't want never comes back to fill time; the lifts get more sets or company instead.
+- **The run goes in first.** Steady is one continuous run at the easy pace (moderate on a harder day), after the lifting. Intervals are a minute hard and a minute walking. Miles for circuit runs are split between its rounds.
+- **Too much for the time:** the warm-up and cool-down shrink to their shortest, then the run is cut to the quarter mile that fits, and it says how long the whole run would take. Without a treadmill it's the same time on the bike; without either, no run.
+- **The rules still hold:** recovery, bans, the equipment at that place and the weights. Intervals the day before a class become a steady run.
+- **What's said comes from the plan.** The description is written from the finished plan, never from the request or the coach's words. The plan is then checked against the request, and everything missing is listed with the reason: in Claude, and as a note on the plan in the app.
+
 ### Travel mode
 
 Away from home the same planner builds the session from what the hotel has.
@@ -174,13 +208,13 @@ Three sessions the app might generate in phase 1, built only from your gym; "2 i
 
 ### Upper, 30 minutes (your example, built out)
 
-1. **Warm-up, 4 min:** treadmill 2 min walk building to an easy jog at 6.0 to 6.5 mph, then 10 cable pull-aparts on the FT2, 10 arm circles each way, 10 push-ups.
+1. **Warm-up, 4 min:** treadmill walk 1 min at 3.5 mph and easy jog at 6.0 mph, then 5 inchworms, 10 light face pulls on the FT2, and a light ramp set of 8 on the bench press.
 2. **Hybrid circuit, 3 rounds, about 20 min:**
    - PowerBlock bench press, 8 to 10 reps, 2 in reserve
    - FT2 lat pulldown, 10 to 12 reps
    - Crunch, 15 reps
    - Treadmill 0.5 mi at 7.5 mph, moderate (4 minutes), then straight back to the bench
-3. **Cool-down, 6 min:** 1 min walk, then 30 seconds each: chest stretch on the FT2 upright (each side), lat stretch holding the FT2 frame (each side), child's pose, cross-body shoulder stretch (each side).
+3. **Cool-down, 6 min:** walk at 3.0 mph, then a minute each: chest stretch, lat stretch holding the FT2 frame, cross-body shoulder stretch, quad stretch.
 
 Total running: 1.5 mi.
 
@@ -188,26 +222,26 @@ The next Upper day hits the same muscles with new moves: Smith incline press, cl
 
 ### Lower, 45 minutes
 
-1. **Warm-up, 5 min:** treadmill incline walk 3 min at 3.5 mph and 6 percent, then 10 bodyweight squats, 10 leg swings each side, 10 glute bridges.
+1. **Warm-up, 5 min:** treadmill walk 1 min and incline walk at 3.5 mph and 8 percent, then the world's greatest stretch, 10 leg swings each side, 10 glute bridges, and a light ramp set of 8 on the Smith squat.
 2. **Strength block, 18 min:**
    - Smith squat, 4 sets of 6 to 8, 2 in reserve, 2 min rest; dead bug 8 each side during each rest
    - PowerBlock Romanian deadlift, 3 sets of 8 to 10; Pallof press 10 each side during each rest
 3. **Hybrid circuit, 2 rounds, 14 min:** reverse lunge 8 each leg, cable pull-through 12, plank 40 seconds, treadmill 0.25 mi at 7.4 mph, moderate (about 2 minutes).
 4. **Finisher, 2 min:** treadmill walk at 3.5 mph and 8 percent incline.
-5. **Cool-down, 6 min:** 30 seconds each side: hip flexor stretch, hamstring stretch on the bench, figure-4 glute stretch, quad stretch.
+5. **Cool-down, 6 min:** walk at 3.0 mph, then 30 seconds each side: hip flexor stretch, hamstring stretch on the bench, figure-4 glute stretch, quad stretch.
 
 The next Lower day keeps the Smith squat and Romanian deadlift for their second week, and the circuit becomes Bulgarian split squat, PowerBlock hip thrust, side plank and 0.25 mi at 7.4 mph.
 
 ### Full body, 60 minutes (weekend)
 
-1. **Warm-up, 6 min:** treadmill 3 min walk to an easy jog at 6.0 to 6.5 mph, then goblet squat with a light dumbbell 10, cable pull-aparts 10, hip hinges 5.
+1. **Warm-up, 6 min:** treadmill walk at 3.5 mph, jog at 6.0 mph and 30 seconds at 7.2 mph, then 4 moves such as inchworms, T-spine turns and hip hinges, and a light ramp set of 8 on the bench press.
 2. **Strength block, 30 min:**
    - Smith bench press 4 sets of 6 to 8, paired with seated cable row 4 sets of 8 to 10
    - PowerBlock goblet squat 3 sets of 10, paired with PowerBlock overhead press 3 sets of 8 to 10
    - PowerBlock farmer carry, 3 trips of about 40 steps
 3. **Hybrid circuit, 2 rounds, 12 min:** cable woodchop 10 each side, side plank 30 seconds each side, treadmill 0.25 mi at 7.5 mph, moderate.
 4. **Finisher, 6 min:** 3 rounds of 1 min hard at 8.3 to 8.5 mph and 1 min walking at 3.5 mph. In phase 3 this becomes 4 rounds of 20 seconds at 10 mph and 70 seconds walking.
-5. **Cool-down, 6 min:** walk 1 min, then held stretches for chest, lats, hips and hamstrings.
+5. **Cool-down, 6 min:** walk 1 min at 3.0 mph, then held stretches for chest, lats, hips and hamstrings.
 
 ### A sample week
 
