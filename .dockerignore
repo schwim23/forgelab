@@ -1,12 +1,35 @@
-# The image is built from the repo root. Keep passwords, dumps and keys out of it.
+# The image is built from the repo root (server/compose.yaml), so this is the file Docker reads: one in server/ would
+# do nothing. Keep passwords, keys, dumps and photos out of the image, and what it has no use for.
 .git
+.github
+.claude
 **/.env
 **/.env.*
-**/__pycache__
-**/.venv
+**/*.p8
+**/*.pem
+**/*.key
+**/*.p12
+**/*.mobileprovision
+**/secrets
 server/backups
 server/rclone
 server/restore
+**/*.dump
+**/*.sql.gz
+**/*.age
+**/photos/
+**/*.jpg
+**/*.jpeg
+**/*.png
+**/*.heic
+**/__pycache__
+**/.venv
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+**/.cache
+**/.coverage
+**/.DS_Store
 ios
-**/*.p8
-**/*.pem
+cast
+docs
