@@ -250,6 +250,26 @@ def gather(db: Session, start: date, end: date, lib: Library) -> dict:
             "sessions": sessions, "lifts": lifts, "outside": outside, "body_weight": body_weight}
 
 
+def _checked(db: Session, body: ReviewBody, lib: Library, end: date) -> list[dict]:
+    sets, easy_until = load_set_history(db, end), get_settings_row(db).easy_until
+    return [check_suggestion(s, lib, sets, easy_until, end) for s in body.suggestions if s.kind in KINDS][:MAX_SUGGESTIONS]
+
+
+def recount_weeks(db: Session, day: date) -> None:
+    """After a workout on `day` is deleted: the weekly reviews of that week, written again without it. By the plain
+    rules, so deleting never costs a call to Claude; what they answered to a suggestion stays. Doesn't commit."""
+    lib = load_library(db)
+    for row in db.scalars(select(CoachReview).where(CoachReview.kind == "weekly", CoachReview.period_start <= day,
+                                                    CoachReview.period_end >= day)):
+        body = rules_review(gather(db, row.period_start, row.period_end, lib), lib, load_person(db))
+        answered = [s for s in row.suggestions or [] if s.get("status") in ("accepted", "dismissed")]
+        seen = {(s["kind"], s.get("exercise_id")) for s in answered}
+        row.suggestions = answered + [s for s in _checked(db, body, lib, row.period_end)
+                                      if (s["kind"], s.get("exercise_id")) not in seen]
+        row.body = body.model_dump(exclude={"suggestions"})
+        row.built_by, row.model, row.fallback_reason = "rules", None, "a workout in it was deleted"
+
+
 def write_review(db: Session, kind: str, start: date, end: date, coach: Coach | None,
                  session_id: uuid.UUID | None = None, off_reason: str = "") -> CoachReview:
     lib = load_library(db)
@@ -273,10 +293,7 @@ def write_review(db: Session, kind: str, start: date, end: date, coach: Coach | 
     if body is None:
         body = rules_review(facts, lib, load_person(db))
 
-    settings = get_settings_row(db)
-    sets = load_set_history(db, end)
-    checked = [check_suggestion(s, lib, sets, settings.easy_until, end)
-               for s in body.suggestions if s.kind in KINDS][:MAX_SUGGESTIONS]
+    checked = _checked(db, body, lib, end)
     row = CoachReview(kind=kind, session_id=session_id, period_start=start, period_end=end,
                       built_by=built_by, model=model, fallback_reason=fallback,
                       body=body.model_dump(exclude={"suggestions"}), suggestions=checked)

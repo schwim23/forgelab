@@ -154,7 +154,7 @@ class SettingsOut(BaseModel):
     program: Program | None
     weekday_minutes: SessionMinutes = Field(description="Length suggested Monday to Friday")
     weekend_minutes: SessionMinutes
-    incline_pct: int = Field(description="Treadmill grade for a walking finisher")
+    incline_pct: int = Field(description="Treadmill grade for incline walks")
     full_body_class: str = Field(description="What they call the class logged as `alpha_fit`")
     cardio_class: str = Field(description="What they call the class logged as `peloton`")
     equipment_profile: str = Field(description="The profile to start from in Build; `home` if it's been deleted")
@@ -259,6 +259,8 @@ class PlanOut(BaseModel):
         "rules", description='"ai" when the coach picked the focus and moves, "rules" otherwise')
     coach: dict | None = Field(None, description="Coach-built plans: reason, picks used and "
                                "dropped, or why it fell back to the rules")
+    name: str | None = Field(None, description="What it's called, if it was saved from Claude")
+    profile: str = Field("home", description="The equipment profile it was built for")
     plan: Plan
 
 

@@ -5,14 +5,14 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..config import local_date
 from ..coach.client import Coach, get_coach, off_reason
-from ..coach.review import write_review
+from ..coach.review import recount_weeks, write_review
 from ..db import get_db, new_session
 from ..models import CoachReview, Exercise, HrSummary, PlanRow, RunSegment, SessionRow, SetLog
 from ..planner.progression import next_target
@@ -21,7 +21,7 @@ from ..schemas import (
     Best, EventsIn, EventsOut, FinishIn, FinishOut, NextWeight, RunEvent, SessionCreate,
     ReviewOut, SessionOut, SetEvent,
 )
-from ..services import load_library
+from ..services import counted_sessions, load_library, saved_by_claude
 from .coach import review_out
 
 log = logging.getLogger("forgelab.sessions")
@@ -211,7 +211,8 @@ def write_session_review(user_id: int, session_id: uuid.UUID, coach: Coach | Non
     the finish response is sent, in its own db session; a failure never touches the session."""
     try:
         with new_session(user_id) as db:
-            _session_review(db, db.get(SessionRow, session_id), coach)
+            if s := db.get(SessionRow, session_id):  # unless it's been deleted meanwhile
+                _session_review(db, s, coach)
     except Exception:  # noqa: BLE001 - a review must never break finishing a workout
         log.exception("session review failed for %s", session_id)
 
@@ -225,4 +226,30 @@ def recap(session_id: uuid.UUID, db: Session = Depends(get_db),
         raise HTTPException(409, "Finish the session first")
     if db.get(PlanRow, s.plan_id).focus == "stretch":
         raise HTTPException(409, "A stretch has no review")
-    return review_out(_session_review(db, s, coach))
+    try:
+        return review_out(_session_review(db, s, coach))
+    except IntegrityError as exc:  # deleted while it was being written
+        raise HTTPException(404, "No such session") from exc
+
+
+@router.delete("/sessions/{session_id}", status_code=204,
+               summary="Delete a workout for good: its sets, runs, heart rate, effort and review")
+def delete_session(session_id: uuid.UUID, db: Session = Depends(get_db)) -> None:
+    """Everything that adds up workouts reads them live, so it stops counting at once. A weekly review is stored text:
+    the ones covering it are written again without it, by the plain rules. Its plan goes too, unless it's one saved
+    from Claude that was started and thrown away: that one is ready to start again."""
+    s = _session(db, session_id, lock=True)  # a review being written waits here, then finds nothing to belong to
+    day, plan_id, unfinished = local_date(s.started_at), s.plan_id, s.status != "finished"
+    counted = any(other.id == s.id for other, _ in counted_sessions(db, day))
+    for model in (SetLog, RunSegment, HrSummary, CoachReview):
+        db.execute(delete(model).where(model.session_id == session_id))
+    db.delete(s)
+    db.flush()
+    plan = db.get(PlanRow, plan_id)
+    again = db.scalar(select(SessionRow.id).where(SessionRow.plan_id == plan_id).limit(1))
+    if again is None and not (unfinished and saved_by_claude(plan)):
+        db.delete(plan)
+        db.flush()
+    if counted:
+        recount_weeks(db, day)
+    db.commit()

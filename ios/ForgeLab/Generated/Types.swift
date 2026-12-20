@@ -132,6 +132,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /plans/short`.
     /// - Remark: Generated from `#/paths//plans/short/post(create_short_plan_plans_short_post)`.
     func createShortPlanPlansShortPost(_ input: Operations.CreateShortPlanPlansShortPost.Input) async throws -> Operations.CreateShortPlanPlansShortPost.Output
+    /// Workouts saved from Claude and not started yet, newest first
+    ///
+    /// Kept for 14 days. Started like any other plan.
+    ///
+    /// - Remark: HTTP `GET /plans/saved`.
+    /// - Remark: Generated from `#/paths//plans/saved/get(list_saved_plans_plans_saved_get)`.
+    func listSavedPlansPlansSavedGet(_ input: Operations.ListSavedPlansPlansSavedGet.Input) async throws -> Operations.ListSavedPlansPlansSavedGet.Output
     /// A plan built earlier
     ///
     /// - Remark: HTTP `GET /plans/{plan_id}`.
@@ -165,6 +172,15 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /sessions/{session_id}/recap`.
     /// - Remark: Generated from `#/paths//sessions/{session_id}/recap/post(recap_sessions__session_id__recap_post)`.
     func recapSessionsSessionIdRecapPost(_ input: Operations.RecapSessionsSessionIdRecapPost.Input) async throws -> Operations.RecapSessionsSessionIdRecapPost.Output
+    /// Delete a workout for good: its sets, runs, heart rate, effort and review
+    ///
+    /// Everything that adds up workouts reads them live, so it stops counting at once. A weekly review is stored text:
+    /// the ones covering it are written again without it, by the plain rules. Its plan goes too, unless it's one saved
+    /// from Claude that was started and thrown away: that one is ready to start again.
+    ///
+    /// - Remark: HTTP `DELETE /sessions/{session_id}`.
+    /// - Remark: Generated from `#/paths//sessions/{session_id}/delete(delete_session_sessions__session_id__delete)`.
+    func deleteSessionSessionsSessionIdDelete(_ input: Operations.DeleteSessionSessionsSessionIdDelete.Input) async throws -> Operations.DeleteSessionSessionsSessionIdDelete.Output
     /// Log a class done elsewhere so the rotation counts it
     ///
     /// `alpha_fit` is a hard full-body class that works the legs, `peloton` a cardio class; what the
@@ -483,6 +499,15 @@ extension APIProtocol {
             body: body
         ))
     }
+    /// Workouts saved from Claude and not started yet, newest first
+    ///
+    /// Kept for 14 days. Started like any other plan.
+    ///
+    /// - Remark: HTTP `GET /plans/saved`.
+    /// - Remark: Generated from `#/paths//plans/saved/get(list_saved_plans_plans_saved_get)`.
+    internal func listSavedPlansPlansSavedGet(headers: Operations.ListSavedPlansPlansSavedGet.Input.Headers = .init()) async throws -> Operations.ListSavedPlansPlansSavedGet.Output {
+        try await listSavedPlansPlansSavedGet(Operations.ListSavedPlansPlansSavedGet.Input(headers: headers))
+    }
     /// A plan built earlier
     ///
     /// - Remark: HTTP `GET /plans/{plan_id}`.
@@ -569,6 +594,17 @@ extension APIProtocol {
             path: path,
             headers: headers
         ))
+    }
+    /// Delete a workout for good: its sets, runs, heart rate, effort and review
+    ///
+    /// Everything that adds up workouts reads them live, so it stops counting at once. A weekly review is stored text:
+    /// the ones covering it are written again without it, by the plain rules. Its plan goes too, unless it's one saved
+    /// from Claude that was started and thrown away: that one is ready to start again.
+    ///
+    /// - Remark: HTTP `DELETE /sessions/{session_id}`.
+    /// - Remark: Generated from `#/paths//sessions/{session_id}/delete(delete_session_sessions__session_id__delete)`.
+    internal func deleteSessionSessionsSessionIdDelete(path: Operations.DeleteSessionSessionsSessionIdDelete.Input.Path) async throws -> Operations.DeleteSessionSessionsSessionIdDelete.Output {
+        try await deleteSessionSessionsSessionIdDelete(Operations.DeleteSessionSessionsSessionIdDelete.Input(path: path))
     }
     /// Log a class done elsewhere so the rotation counts it
     ///

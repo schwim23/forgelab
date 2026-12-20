@@ -1459,6 +1459,68 @@ internal struct Client: APIProtocol {
             }
         )
     }
+    /// Workouts saved from Claude and not started yet, newest first
+    ///
+    /// Kept for 14 days. Started like any other plan.
+    ///
+    /// - Remark: HTTP `GET /plans/saved`.
+    /// - Remark: Generated from `#/paths//plans/saved/get(list_saved_plans_plans_saved_get)`.
+    internal func listSavedPlansPlansSavedGet(_ input: Operations.ListSavedPlansPlansSavedGet.Input) async throws -> Operations.ListSavedPlansPlansSavedGet.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.ListSavedPlansPlansSavedGet.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/plans/saved",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.ListSavedPlansPlansSavedGet.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            [Components.Schemas.PlanOut].self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
     /// A plan built earlier
     ///
     /// - Remark: HTTP `GET /plans/{plan_id}`.
@@ -1856,6 +1918,48 @@ internal struct Client: APIProtocol {
                         preconditionFailure("bestContentType chose an invalid content type.")
                     }
                     return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Delete a workout for good: its sets, runs, heart rate, effort and review
+    ///
+    /// Everything that adds up workouts reads them live, so it stops counting at once. A weekly review is stored text:
+    /// the ones covering it are written again without it, by the plain rules. Its plan goes too, unless it's one saved
+    /// from Claude that was started and thrown away: that one is ready to start again.
+    ///
+    /// - Remark: HTTP `DELETE /sessions/{session_id}`.
+    /// - Remark: Generated from `#/paths//sessions/{session_id}/delete(delete_session_sessions__session_id__delete)`.
+    internal func deleteSessionSessionsSessionIdDelete(_ input: Operations.DeleteSessionSessionsSessionIdDelete.Input) async throws -> Operations.DeleteSessionSessionsSessionIdDelete.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.DeleteSessionSessionsSessionIdDelete.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/sessions/{}",
+                    parameters: [
+                        input.path.sessionId
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .delete
+                )
+                suppressMutabilityWarning(&request)
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 204:
+                    return .noContent(.init())
                 default:
                     return .undocumented(
                         statusCode: response.status.code,

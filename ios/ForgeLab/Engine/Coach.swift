@@ -15,12 +15,20 @@ enum Cue {
             if card.sets > 1 { line += ", \(card.partKind == "strength" ? "set" : "round") \(word(card.setNo)) of \(word(card.sets))" }
             return ([line, sides(card), amount(card)].compactMap { $0 }).joined(separator: ". ") + "."
         case .run:
+            if card.isByTime, let mph = card.targetMph {  // "Incline walk, eighty seconds at three point five, eight percent incline."
+                let incline = card.inclinePct.map { ", \(word($0)) percent incline" } ?? ""
+                return "\(card.name), \(duration(card.plannedSeconds)) at \(VoiceNumbers.speed(mph))\(incline)."
+            }
             if card.onTreadmill, let d = card.distanceMi, let mph = card.targetMph {
                 return "Run: \(distance(d)) at \(VoiceNumbers.speed(mph))."
             }
             let effort = (card.zone ?? "easy").zoneName.lowercased()
             let what = card.mode == "bike" ? "Bike, \(effort) effort" : "\(card.name), \(effort) effort"
             return "\(what), \(duration(card.plannedSeconds))."
+        case .stretch where card.isEdge:
+            let cue = card.cue?.nilIfEmpty
+            if let cue, cue.hasPrefix("Once more") { return cue + "." }  // the same stretch again
+            return [card.name, sides(card), amount(card), cue].compactMap { $0 }.joined(separator: ". ") + "."
         case .hold, .stretch:
             if let sides = sides(card) { return [card.name, sides, amount(card)].compactMap { $0 }.joined(separator: ". ") + "." }
             return card.plannedSeconds > 0 ? "\(card.name), \(duration(card.plannedSeconds))." : "\(card.name)."
@@ -70,6 +78,9 @@ enum Cue {
             case let (nil, h?): target.append(word(h))
             default: if let s = card.seconds { target.append(duration(Double(s))) }
             }
+            if let w = card.weight { target.append("at \(VoiceNumbers.spoken(w))") }
+        } else if card.kind == .stretch, !card.isPaced, let n = card.repsHigh ?? card.repsLow {  // a warm-up move
+            target.append("\(word(n)) reps")
             if let w = card.weight { target.append("at \(VoiceNumbers.spoken(w))") }
         } else if card.plannedSeconds > 0 {
             target.append(duration(card.plannedSeconds))

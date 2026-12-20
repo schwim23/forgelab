@@ -159,7 +159,8 @@ def test_the_workout_is_the_one_the_app_would_build(client, auth, mcp, key, coac
         "minutes": 45, "energy": 4, "soreness": ["legs"], "notes": "easy on the knees"}).json()
     assert [m["name"] for s in out["sections"] for m in s["moves"]] == [
         s["name"] for p in app_out["plan"]["parts"] for s in p["steps"]]
-    assert (out["built_by"], out["focus"], out["why"]) == ("ai", "upper", DAY["reason"])
+    assert (out["built_by"], out["focus"], out["couldnt_do"]) == ("ai", "upper", [])
+    assert DAY["reason"] not in str(out)  # written before the plan was, so it may not be true of it
     assert out["date"] == today().isoformat() and out["location"] == "Home" and out["coach_unavailable"] is None
     asked = coach.calls[0]
     assert (asked["minutes"], asked["energy_1_to_5"], asked["sore"], asked["notes"]) == (45, 4, ["legs"], "easy on the knees")
@@ -172,7 +173,7 @@ def test_nothing_is_saved_until_asked_and_then_what_was_shown(client, auth, mcp,
     assert call(mcp, "build_workout", key, workout_id=out["workout_id"])["saved"] is False and plans() == []
     for _ in range(2):  # asking twice saves one
         done = call(mcp, "build_workout", key, workout_id=out["workout_id"], save=True)
-        assert done["saved"] and done["sections"] == out["sections"] and "can't open" in done["note"]
+        assert done["saved"] and done["sections"] == out["sections"] and "on Today" in done["note"]
     assert len(plans()) == 1 and len(coach.calls) == 1
     saved = client.get(f"/plans/{out['workout_id']}", headers=auth).json()
     assert saved["built_by"] == "ai" and saved["coach"]["used"]

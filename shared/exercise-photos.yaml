@@ -107,6 +107,23 @@ photos:
   hip_flexor_stretch: Kneeling_Hip_Flexor
   figure_four_glute: Ankle_On_The_Knee
   overhead_triceps_stretch: Triceps_Stretch
+  light_face_pull: Face_Pull
+  light_straight_arm_pulldown: Straight-Arm_Pulldown
+  cable_external_rotation: External_Rotation_with_Cable
+  standing_spine_turn: Middle_Back_Stretch
+  side_leg_swing: Side_Leg_Raises  # swings across and out, holding a chair
+  slow_split_squat: Split_Squats
+  all_fours_hip_circle: Hip_Circles_prone
+  wall_knee_drive: Linear_Acceleration_Wall_Drill
+  easy_skip: Fast_Skipping  # moving forward, not on the spot
+  superman_lift: Superman
+  bar_lat_stretch: One_Handed_Hang  # on a pull-up bar, feet on the floor
+  side_lying_reach: Side-Lying_Floor_Stretch
+  seated_back_round: Upper_Back-Leg_Grab
+  bench_quad_stretch: Standing_Elevated_Quad_Stretch  # foot on a step, not a bench
+  seated_straddle: The_Straddle
+  bench_calf_stretch: Standing_Gastrocnemius_Calf_Stretch  # heel on a step, not a bench
+  butterfly_side_reach: Seated_Overhead_Stretch
   # short sessions
   march_in_place: Standing_Hip_Circles  # standing, then one knee at hip height
   knee_circles: Knee_Circles
@@ -173,7 +190,13 @@ none:
   cable_pull_apart: only with a band
   hip_hinge_drill: none
   cat_cow: only the cat half
-  chest_stretch: none against an upright
+  chest_stretch: none against an upright; not used until it has images
+  all_fours_spine_rotation: none; not used until it has images
+  couch_stretch: none with the shin up a wall; not used until it has images
+  ninety_ninety_stretch: the one called 90/90 is a hamstring stretch lying down; not used until it has images
+  pigeon_stretch: none; not used until it has images
+  childs_pose_side_reach: only straight ahead; not used until it has images
+  rail_calf_stretch: the calf raises are weighted or on a machine; not used until it has images
   lat_stretch: none holding a frame
   hamstring_stretch: only lying down
   quad_stretch: only lying down, or with the foot on a step

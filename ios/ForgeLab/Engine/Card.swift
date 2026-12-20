@@ -19,7 +19,10 @@ enum Sides {
         "worlds_greatest_stretch", "chest_stretch", "lat_stretch", "cross_body_shoulder", "hip_flexor_stretch",
         "hamstring_stretch", "figure_four_glute", "quad_stretch", "thread_the_needle", "overhead_triceps_stretch",
         "single_leg_rdl_bodyweight", "bodyweight_reverse_lunge", "bodyweight_split_squat", "single_leg_glute_bridge",
-        "band_pallof_press",
+        "band_pallof_press", "cable_external_rotation", "slow_split_squat", "side_leg_swing", "all_fours_hip_circle",
+        "all_fours_spine_rotation", "bar_lat_stretch", "side_lying_reach", "butterfly_side_reach", "childs_pose_side_reach",
+        "couch_stretch", "bench_quad_stretch", "ninety_ninety_stretch", "pigeon_stretch", "bench_calf_stretch",
+        "rail_calf_stretch",
         // Short sessions' moves. Their plans name the side of each step; this list is for anywhere else.
         "ankle_circles", "crossover_lunge", "all_fours_leg_raise", "wall_lat_stretch",
         "all_fours_quad_stretch", "side_lying_quad_stretch", "lying_hamstring_stretch", "standing_hamstring_stretch",
@@ -67,6 +70,8 @@ struct Card: Codable, Hashable, Sendable {
     var side: Sides.Side? = nil
     /// A card of an exact session: the clock runs it, whatever it is, and starts it.
     var paced: Bool? = nil
+    /// The treadmill's grade, on an incline walk.
+    var inclinePct: Int? = nil
 
     var isPaced: Bool { paced == true }
     /// A lift whose reps you log: not one done for time.
@@ -122,6 +127,10 @@ struct Card: Codable, Hashable, Sendable {
 
     /// A run on the treadmill: a distance at a speed. Bike and bodyweight intervals are a timer and an effort.
     var onTreadmill: Bool { kind == .run && mode == nil }
+    /// A treadmill step given in seconds (a warm-up walk, a finisher's burst), not a run of so many miles.
+    var isByTime: Bool { onTreadmill && seconds != nil && !name.hasPrefix("Run") }
+    /// A warm-up move or a stretch: worth saying how it should feel.
+    var isEdge: Bool { partKind == "warmup" || partKind == "cooldown" }
 
     /// "Bike, moderate effort" for a run that isn't on a treadmill.
     var effort: String? {
@@ -183,6 +192,7 @@ struct PlanShape: Sendable {
         var swapOptions: [SwapChoice] = []
         var mode: String? = nil
         var side: Sides.Side? = nil
+        var inclinePct: Int? = nil
     }
     var focus: String
     var minutes: Int
@@ -203,7 +213,7 @@ extension Card {
                      kind: step.type, exerciseId: step.exerciseId, name: step.name, cue: step.cue,
                      repsLow: step.repsLow, repsHigh: step.repsHigh, weight: step.weight, seconds: step.seconds,
                      distanceMi: step.distanceMi, zone: step.zone, targetMph: step.targetMph, swapOptions: step.swapOptions,
-                     mode: step.mode)
+                     mode: step.mode, inclinePct: step.inclinePct)
             }
             let steps = Array(part.steps.enumerated())
             if part.kind == "strength" {
@@ -260,7 +270,7 @@ extension Card {
                                   kind: step.type, exerciseId: step.exerciseId, name: step.name, cue: step.cue,
                                   repsLow: step.repsLow, repsHigh: step.repsHigh, weight: step.weight, seconds: step.seconds,
                                   distanceMi: step.distanceMi, zone: step.zone, targetMph: step.targetMph,
-                                  swapOptions: step.swapOptions, mode: step.mode, side: step.side, paced: true))
+                                  swapOptions: step.swapOptions, mode: step.mode, side: step.side, paced: true, inclinePct: step.inclinePct))
             }
         }
         // Getting ready for a set shows its reps and weight, in time to pick it up, and it can be swapped already.

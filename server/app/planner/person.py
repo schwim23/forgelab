@@ -92,7 +92,7 @@ STYLES: dict[frozenset[str], Style] = {
 class Person:
     zones: PaceZones = PaceZones()
     goals: frozenset[str] = frozenset()
-    incline_pct: int = 4                    # treadmill grade for a walking finisher
+    incline_pct: int = 4                    # treadmill grade for incline walks
     rest_weekday: int | None = None         # 0 = Monday
     weekday_minutes: int = 45
     weekend_minutes: int = 45

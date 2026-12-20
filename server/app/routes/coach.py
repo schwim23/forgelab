@@ -17,7 +17,7 @@ from ..coach.shape import DayInput, settle, shape_day
 from ..config import get_settings, today
 from ..db import current_user_id, get_db
 from ..models import BodyWeight, CoachReview, PlanRow
-from ..planner import recommend
+from ..planner import Structure, recommend
 from ..schemas import (
     BodyWeightIn, BodyWeightOut, CoachStatus, DayRequest, PlanOut, PlanRequest, ReviewOut,
 )
@@ -45,7 +45,8 @@ def status() -> CoachStatus:
                        reason=None if s.coach_ready else off_reason())
 
 
-def build_day(db: Session, body: DayRequest, coach: Coach | None, why_off: str = "") -> PlanRow:
+def build_day(db: Session, body: DayRequest, coach: Coach | None, why_off: str = "",
+              structure: Structure | None = None) -> PlanRow:
     """The coach's plan for the day, or the rules' without one. Not stored. The MCP server builds here too."""
     on = body.date or today()
     try:
@@ -57,11 +58,11 @@ def build_day(db: Session, body: DayRequest, coach: Coach | None, why_off: str =
     rec = recommend(history, on, person)
     decision = shape_day(
         DayInput(minutes=body.minutes, focus=body.focus, energy=body.energy,
-                 soreness=tuple(body.soreness), notes=body.notes),
+                 soreness=tuple(body.soreness), notes=body.notes, structure=structure),
         lib, history, on, rec, person, coach, "" if coach else why_off or off_reason())
     req = PlanRequest(focus=decision.focus, minutes=body.minutes, run=body.run,
                       intensity=decision.intensity, date=on, profile=body.profile)
-    row = build(db, req, decision.lib, decision.built_by, decision.coach)
+    row = build(db, req, decision.lib, decision.built_by, decision.coach, structure)
     row.coach = settle(decision, {s["exercise_id"] for p in row.plan_json["parts"] for s in p["steps"]
                                   if s["exercise_id"]})
     return row

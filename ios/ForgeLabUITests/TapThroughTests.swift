@@ -152,6 +152,92 @@ final class TapThroughTests: XCTestCase {
         }
     }
 
+    /// A workout saved from Claude: on Today, opens, discarded after a false start, run, then deleted from History.
+    /// Needs one saved on the test server for `owner` (build_workout with save, or ios/README.md, "Tests").
+    func testAWorkoutFromClaudeThenDeletingIt() throws {
+        guard let server = env["FORGE_TEST_SERVER"], env["FORGE_TEST_TOKEN"] != nil else {
+            throw XCTSkip("Set FORGE_TEST_SERVER and FORGE_TEST_TOKEN to run this")
+        }
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchEnvironment["FORGE_SERVER"] = server
+        app.launchArguments += ["-voiceEnabled", "NO", "-watchEnabled", "NO"]
+        app.launchEnvironment["FORGE_FRESH"] = "1"
+        app.launch()
+        let login = app.textFields["devLogin"]
+        XCTAssertTrue(login.waitForExistence(timeout: 10))
+        login.tap()
+        login.typeText("owner")
+        app.buttons["Test sign-in"].tap()
+        XCTAssertTrue(app.buttons["Quick 10"].waitForExistence(timeout: 10))
+        let saved = app.buttons.matching(identifier: "savedWorkout")
+        guard saved.firstMatch.waitForExistence(timeout: 10) else { throw XCTSkip("No workout saved from Claude on this server") }
+        let count = saved.count
+        shot("c1-today")
+
+        // A false start goes away, and the workout is there to start again.
+        begin(saved.firstMatch, shots: true)
+        endWorkout()
+        app.buttons["Discard"].tap()
+        XCTAssertTrue(app.buttons["Discard this workout"].waitForExistence(timeout: 5))
+        shot("c3-discard")
+        app.buttons["Discard this workout"].tap()
+        let back = NSPredicate(format: "count == \(count)")
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: back, evaluatedWith: saved)], timeout: 15), .completed)
+        app.buttons["History"].tap()
+        XCTAssertTrue(app.staticTexts["Sessions"].waitForExistence(timeout: 10))
+        let rows = app.descendants(matching: .any).matching(identifier: "historySession")
+        let before = rows.count
+        app.buttons["Today"].tap()
+
+        // Saved this time, so it's in History; then deleted there.
+        begin(saved.firstMatch, shots: false)
+        for _ in 0..<12 {  // through the warm-up
+            for name in ["Next", "Run done", "Start the run"] where app.buttons[name].exists && app.buttons[name].isHittable { app.buttons[name].tap(); break }
+        }
+        shot("c4-ramp-or-lift")
+        endWorkout()
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10))
+        app.buttons["Done"].tap()
+        app.buttons["History"].tap()
+        let one = NSPredicate(format: "count == \(before + 1)")
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: one, evaluatedWith: rows)], timeout: 15), .completed)
+        rows.firstMatch.swipeLeft()
+        XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
+        shot("c5-swipe")
+        app.buttons["Delete"].tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.label.contains(" min?"))
+        shot("c6-confirm")
+        alert.buttons["Delete"].tap()
+        let gone = NSPredicate(format: "count == \(before)")
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: gone, evaluatedWith: rows)], timeout: 15), .completed)
+        shot("c7-deleted")
+    }
+
+    private func begin(_ saved: XCUIElement, shots: Bool) {
+        while !saved.isHittable { app.swipeUp() }
+        saved.tap()
+        let start = app.buttons["Start the workout"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        if shots { shot("c2-preview") }
+        while !start.isHittable { app.swipeUp() }
+        if shots { shot("c2-preview-end") }
+        start.tap()
+        XCTAssertTrue(app.buttons["Hide"].waitForExistence(timeout: 10))
+        if shots { shot("c2-started") }
+    }
+
+    private func endWorkout() {
+        app.buttons["More"].tap()
+        app.buttons["End the workout"].tap()
+        XCTAssertTrue(app.buttons["End it and go to the summary"].waitForExistence(timeout: 5))
+        app.buttons["End it and go to the summary"].tap()
+        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 10))
+    }
+
     private func shot(_ name: String) {
         guard let folder = env["FORGE_SCREENSHOTS"] else { return }
         let url = URL(fileURLWithPath: folder).appendingPathComponent("\(name).png")

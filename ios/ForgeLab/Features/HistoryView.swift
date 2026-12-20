@@ -7,15 +7,24 @@ struct HistoryView: View {
     @State private var problem: String?
     @State private var exported: URL?
     @State private var exporting = false
+    @State private var deleting: Schemas.HistorySession?
 
     var body: some View {
         NavigationStack {
             List {
                 if let problem { Problem(text: problem) }
+                if app.queue.waiting > 0 || app.queue.lastError != nil { SyncLine() }
                 if let history = app.history {
                     Section("Sessions") {
                         if history.sessions.isEmpty && history.outside.isEmpty { Text("Nothing yet.").foregroundStyle(Color.ash).accessibilityIdentifier("historyEmpty") }
-                        ForEach(history.sessions, id: \.id) { SessionRow(session: $0, travel: app.travelSessions[$0.id]) }
+                        ForEach(history.sessions, id: \.id) { session in
+                            SessionRow(session: session, travel: app.travelSessions[session.id])
+                                .swipeActions(allowsFullSwipe: false) {
+                                    if session.id != app.workout?.sessionId {  // end the running one first
+                                        Button("Delete", systemImage: "trash") { deleting = session }.tint(.red)
+                                    }
+                                }
+                        }
                         ForEach(history.outside, id: \.id) { outside in
                             HStack {
                                 Text(app.classNames.title(outside.kind))
@@ -42,6 +51,13 @@ struct HistoryView: View {
             .sheet(item: Binding(get: { exported.map(SharedFile.init) }, set: { if $0 == nil { exported = nil } })) { file in
                 ShareSheet(items: [file.url])
             }
+            .alert(deleting?.deleteTitle ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                   presenting: deleting) { session in
+                Button("Delete", role: .destructive) { Task { await app.deleteSession(session.id) } }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("Its sets, runs, heart rate and coach review go for good, and nothing counts it any more. A copy in Apple Health stays.")
+            }
             .refreshable { await load() }
             .task { await load() }
         }
@@ -67,6 +83,11 @@ struct HistoryView: View {
             problem = app.history == nil ? describe(error) : "Showing the last copy: \(describe(error))"
         }
     }
+}
+
+extension Schemas.HistorySession {
+    /// "Delete Upper, Wed, Dec 16, 45 min?"
+    var deleteTitle: String { "Delete \(focus.focusName), \(date.shortDay), \(minutes ?? planMinutes) min?" }
 }
 
 struct SessionRow: View {

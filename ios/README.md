@@ -47,6 +47,13 @@ The Watch app installs with the iPhone app. If it doesn't, register the Watch on
 - **Quick 10 and Stretch 5** (Today) run by the clock from the tap on Start, to the second. Finish a set early and the
   time goes to the rest; if it runs out first, log the reps during the rest. A stretch leaves a workout you've built
   ready to start. [docs/DESIGN.md](../docs/DESIGN.md), "Short sessions", says how they're built.
+- **Saved from Claude** (Today): workouts saved with the MCP server's `build_workout`, under the name they were given,
+  until they're started or two weeks old. Each runs like any other, on the equipment it was built for, without changing
+  your usual gym or the workout you have in Build. Its preview says if something asked for couldn't be done. They're kept on the phone, so one opens with no connection.
+- **Deleting a workout:** swipe left on it in History. It goes for good, from the server too, and nothing counts it any
+  more; a weekly review that did is written again without it. With no connection, the delete waits in the queue like everything else. If you end a workout by hand within five
+  minutes, the summary also offers **Discard**. The copy in Apple Health stays, except one this phone saved for a
+  workout you discard.
 - **Exercise photos:** the Workout screen flips between a move's two photos, if it has them; ones made by AI say
   "AI image". They come from the
   server for the moves in your plan and their swaps, stay on the phone, and are deleted when you sign out.
@@ -93,6 +100,9 @@ TEST_RUNNER_FORGE_TEST_SERVER=http://127.0.0.1:8081 TEST_RUNNER_FORGE_TEST_TOKEN
 # afterwards, in server/: stop it and delete its data
 docker compose -p forgelab-mac down -v
 ```
+
+One test, for a workout saved from Claude, needs one on that server: build a plan for that token (`POST /plans`), then set
+its `options` in the database to include `{"saved_from": "claude", "name": "Push day"}`. Without one it's skipped.
 
 `TEST_RUNNER_FORGE_SCREENSHOTS=<folder>` also saves a picture of each screen.
 

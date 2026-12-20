@@ -8,11 +8,13 @@ extension Card {
         case .run:
             if let effort { return effort }
             guard let d = distanceMi, let mph = targetMph else { return nil }
-            if isPaced { return "\(ForgeLab.mph(mph)) mph" }
+            if isPaced || isByTime {
+                return ["\(ForgeLab.mph(mph)) mph", inclinePct.map { "\($0)% incline" }].compactMap { $0 }.joined(separator: " · ")
+            }
             return "\(miles(d)) mi at \(ForgeLab.mph(mph)) mph"
         case .lift:
             return [reps, weight.map { "\(number($0)) lb" }].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
-        case .rest where getsReady:
+        case .rest where getsReady, .stretch where !isPaced:
             return [reps, weight.map { "\(number($0)) lb" }].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
         case .stretch where isPaced, .hold where isPaced:
             return weight.map { "\(number($0)) lb" }

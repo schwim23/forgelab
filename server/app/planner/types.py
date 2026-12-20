@@ -15,7 +15,8 @@ from pydantic import BaseModel, Field
 Focus = Literal["upper", "lower", "full", "core"]
 Intensity = Literal["easier", "standard", "harder"]
 PlanFocus = Literal["upper", "lower", "full", "core", "quick", "stretch"]  # the last two: short.py
-PartKind = Literal["warmup", "strength", "circuit", "finisher", "cooldown", "bursts", "stretch"]
+PartKind = Literal["warmup", "strength", "circuit", "run", "finisher", "cooldown", "bursts", "stretch"]
+RunKind = Literal["steady", "intervals", "circuit", "none"]  # circuit: short runs between its moves
 StepType = Literal["lift", "run", "hold", "rest", "stretch"]
 Zone = Literal["walk", "easy", "moderate", "hard", "sprint"]
 
@@ -76,6 +77,7 @@ class Step(BaseModel):
     mode: Literal["bike", "bodyweight"] | None = Field(
         None, description="Run steps only: null is the treadmill; bike or bodyweight intervals "
                           "on travel profiles without one (no speed or distance then)")
+    incline_pct: int | None = Field(None, description="Treadmill steps done on a grade, such as an incline walk")
     side: Literal["left", "right"] | None = Field(
         None, description="Short sessions give each side its own step; elsewhere a one-sided move is one step")
 
@@ -217,7 +219,8 @@ class DayRecord:
     `moves` maps exercise id -> the part it was done in ("strength" for main lifts,
     "strength_pair" for core paired during rest, "circuit", ...). `zones` lists the run
     zones used, which is how the sprint rule sees last week's sprints. Outside sessions
-    can be in the future (a booked class), which the day-before rule reads. `alpha_fit` is the
+    can be in the future (a booked class), which the day-before rule reads. `opener` is how the
+    session's warm-up started (builder.OPENERS), so the next one can differ. `alpha_fit` is the
     stored kind for a hard full-body class and `peloton` for a cardio class, whatever the
     person calls theirs (Person.class_names).
     """
@@ -227,6 +230,7 @@ class DayRecord:
     focus: str | None = None
     moves: dict[str, str] = field(default_factory=dict)
     zones: frozenset[str] = frozenset()
+    opener: str | None = None
 
 
 @dataclass(frozen=True)
@@ -238,6 +242,25 @@ class History:
     def before_or_on(self, on: date) -> list[DayRecord]:
         return [d for d in self.days if d.day <= on]
 
+    def last_of(self, focus: str, on: date) -> DayRecord | None:
+        """Their own latest session with this focus."""
+        return next((d for d in reversed(self.before_or_on(on)) if d.kind == "own" and d.focus == focus), None)
+
+
+@dataclass(frozen=True)
+class Structure:
+    """A session shaped on request (structure.py). None, or nothing listed, leaves that to the usual rules."""
+
+    minutes: int
+    run: RunKind | None = None
+    run_mi: float | None = None
+    strength: bool | None = None
+    circuit: bool | None = None
+    finisher: bool | None = None
+    incline: bool | None = None  # an incline walk
+    areas: tuple[str, ...] = ()  # slots for the main lifts
+    lifts: tuple[str, ...] = ()  # names or ids
+
 
 @dataclass(frozen=True)
 class PlanOptions:
@@ -248,3 +271,4 @@ class PlanOptions:
     intensity: str = "standard"
     skip: frozenset[str] = frozenset()
     cardio: str = "treadmill"          # treadmill | bike | bodyweight
+    structure: Structure | None = None  # `minutes` above is then the nearest usual length

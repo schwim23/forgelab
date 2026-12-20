@@ -356,7 +356,7 @@ struct Ring: View {
             VStack {
                 Text(clock(left)).font(.system(size: size * 0.28, weight: .heavy)).monospacedDigit()
                 if card.kind == .run {
-                    Text(card.onTreadmill ? (card.isPaced ? "\(mph(card.targetMph ?? 0)) mph" : "\(miles(card.distanceMi ?? 0)) mi") : (card.zone ?? "easy").zoneName)
+                    Text(card.onTreadmill ? (card.isPaced || card.isByTime ? "\(mph(card.targetMph ?? 0)) mph" : "\(miles(card.distanceMi ?? 0)) mi") : (card.zone ?? "easy").zoneName)
                         .font(.title3).foregroundStyle(card.onTreadmill ? Color.ash : Color.zone(card.zone))
                 }
                 if workout.isPaused { Text("Paused").font(.title3.bold()).foregroundStyle(Color.ember) }

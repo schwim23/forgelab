@@ -11,6 +11,7 @@ from pathlib import Path
 
 from app.exercise_library import load_rows, to_exercise
 from app.planner.builder import build_plan, plan_moves
+from app.planner.edges import opener_of
 from app.planner.recovery import recommend
 from app.planner.person import Person
 from app.profiles import apply_profile
@@ -92,7 +93,7 @@ def fake_history(lib: Library, start: date, weeks: int = 8, seed: int = 1, perso
         zones_used = {s.zone for p in plan.parts if p.kind in ("circuit", "finisher")
                       for s in p.steps if s.type == "run" and s.zone}
         days.append(DayRecord(day=on, kind="own", focus=focus, moves=plan_moves(plan),
-                              zones=frozenset(zones_used)))
+                              zones=frozenset(zones_used), opener=opener_of(plan)))
         for part in plan.parts:
             for step in part.steps:
                 ex = lib.get(step.exercise_id)

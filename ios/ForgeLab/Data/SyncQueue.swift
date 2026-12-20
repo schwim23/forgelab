@@ -2,13 +2,13 @@ import Foundation
 import Observation
 import SwiftData
 
-/// One thing waiting to reach Prometheus: a session start, an event or a finish. Kept in SwiftData,
+/// One thing waiting to reach Prometheus: a session start, an event, a finish or a delete. Kept in SwiftData,
 /// so a dropped connection, a server restart or a closed app loses nothing.
 @Model
 final class Outbox {
     var order: Int
     var sessionId: String
-    var kind: String  // start, event, finish
+    var kind: String  // start, event, finish, delete
     var payload: Data
     var createdAt: Date
     /// Whose it is: their user id. 0 was queued before the app had users, and is the owner's.
@@ -20,11 +20,12 @@ final class Outbox {
     }
 }
 
-/// The three calls the queue makes. The real one is `APIUploader`; tests use a fake.
+/// The calls the queue makes. The real one is `APIUploader`; tests use a fake.
 protocol Uploader: Sendable {
     func start(_ body: Schemas.SessionCreate) async throws
     func events(session: String, _ events: [Schemas.EventsIn.EventsPayloadPayload]) async throws
     func finish(session: String, _ body: Schemas.FinishIn) async throws -> Schemas.FinishOut
+    func delete(session: String) async throws
 }
 
 /// Sends the outbox in order: a session's start, then its events in batches, then its finish.
@@ -62,6 +63,25 @@ final class SyncQueue {
         add(session: session, kind: "finish", body)
     }
 
+    /// Deletes a session for good. It waits its turn behind whatever else is queued for it, so a session thrown
+    /// away with no connection still reaches the server whole and then goes.
+    func delete(session: String) {
+        add(session: session, kind: "delete", session)
+    }
+
+    /// Sessions whose delete hasn't reached the server yet.
+    var deleting: Set<String> { Set(queued("delete").map(\.sessionId)) }
+
+    /// Plans whose start hasn't reached the server yet.
+    var starting: Set<String> {
+        Set(queued("start").compactMap { (try? decode($0.payload) as Schemas.SessionCreate)?.planId })
+    }
+
+    private func queued(_ kind: String) -> [Outbox] {
+        let person = person
+        return (try? context.fetch(FetchDescriptor<Outbox>(predicate: #Predicate { $0.person == person && $0.kind == kind }))) ?? []
+    }
+
     /// Someone else is signed in now (or nobody: 0).
     func switchTo(_ person: Int) {
         guard person != self.person else { return }
@@ -94,6 +114,9 @@ final class SyncQueue {
                 case "finish":
                     let out = try await uploader.finish(session: first.sessionId, try decode(first.payload))
                     if self.person == person { finished[first.sessionId] = out }
+                    remove([first])
+                case "delete":
+                    try await uploader.delete(session: first.sessionId)
                     remove([first])
                 default:
                     let items = pending(limit: Self.batch).prefix { $0.kind == "event" && $0.sessionId == first.sessionId }
@@ -185,6 +208,13 @@ struct APIUploader: Uploader {
     func finish(session: String, _ body: Schemas.FinishIn) async throws -> Schemas.FinishOut {
         switch try await client.finishSessionsSessionIdFinishPost(path: .init(sessionId: session), body: .json(body)) {
         case .ok(let ok): return try ok.body.json
+        case .undocumented(let code, _): throw APIError.status(code)
+        }
+    }
+
+    func delete(session: String) async throws {
+        switch try await client.deleteSessionSessionsSessionIdDelete(path: .init(sessionId: session)) {
+        case .noContent, .undocumented(404, _): return  // gone already
         case .undocumented(let code, _): throw APIError.status(code)
         }
     }

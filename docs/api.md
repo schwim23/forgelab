@@ -30,12 +30,14 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
 | GET /recommendation | Focus the planner suggests today and why |
 | POST /plans | Build a full session plan |
 | POST /plans/short | Build a ten-minute workout or a five-minute stretch |
+| GET /plans/saved | Workouts saved from Claude and not started yet, newest first |
 | GET /plans/{plan_id} | A plan built earlier |
 | POST /plans/{plan_id}/swap | Two other moves from the same slot |
 | POST /sessions | Start a session from a plan; returns the session id |
 | POST /sessions/{session_id}/events | Batched set logs, run segments, skips, swaps and notes |
 | POST /sessions/{session_id}/finish | Heart-rate summary, effort, energy, sore spots; returns bests and next weights |
 | POST /sessions/{session_id}/recap | The session's progress review; its headline is the two-line recap |
+| DELETE /sessions/{session_id} | Delete a workout for good: its sets, runs, heart rate, effort and review |
 | POST /outside | Log a class done elsewhere so the rotation counts it |
 | GET /history | Recent sessions and per-move weight history |
 | GET /export/workouts.csv | One row per session, the workout log's columns |

@@ -133,14 +133,17 @@ def pick_pair(
                   prefer_station="floor", avoid_patterns=patterns, prefer=lib.prefer)
 
 
-def pick_simple(
-    slot: str, focus: str, count: int, lib: Library, rng: random.Random, skip: frozenset[str],
+def rotate(
+    candidates: list[Exercise], count: int, lib: Library, history: History, on: date, rng: random.Random,
+    avoid: frozenset[str] = frozenset(),
 ) -> list[Exercise]:
-    """Warm-up or stretch moves tagged for the focus (no variety rule)."""
-    pool = [e for e in lib.pool(slot) if focus in e.tags and e.id not in skip]
-    if len(pool) <= count:
-        return pool
-    return sorted(rng.sample(pool, count), key=lambda e: pool.index(e))
+    """Warm-up moves or stretches: never one in `avoid` (last time's) while there's another, then the ones done
+    longest ago, with a nudge for favorites."""
+    far = date.min
+    order = {e.id: (e.id in avoid, last_used(history, on, e.id) or far,
+                    0 if e.id in lib.favorites and rng.random() < FAVORITE_BIAS else 1, rng.random())
+             for e in candidates}
+    return sorted(candidates, key=lambda e: order[e.id])[:count]
 
 
 def swap_candidates(

@@ -5,10 +5,11 @@ A workout that was built but not saved is kept in memory for a while, so what ge
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from collections import defaultdict, deque
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, replace
 from datetime import date as Date
 from threading import Lock
 from typing import Literal
@@ -23,11 +24,13 @@ from sqlalchemy.orm import Session
 from ..coach.client import get_coach
 from ..config import today
 from ..models import EquipmentProfile, PlanRow
+from ..planner import Structure, describe
+from ..planner.builder import MINUTES
 from ..planner.types import Plan, Step
 from ..profiles import HOME
 from ..routes.coach import build_day
 from ..schemas import DayRequest
-from ..services import get_settings_row
+from ..services import SAVED_DAYS, get_settings_row
 from .reader import reader
 from .writer import writer
 
@@ -47,19 +50,24 @@ class Move(BaseModel):
     distance_mi: float | None = None
     pace: str | None = Field(None, description="How hard, for a run: walk, easy, moderate, hard or sprint")
     mph: float | None = None
+    incline_pct: int | None = Field(None, description="Treadmill grade")
     cue: str | None = None
 
 
 class Section(BaseModel):
-    kind: str = Field(description="warmup, strength, circuit, finisher or cooldown")
+    kind: str = Field(description="warmup, strength, circuit, run, finisher or cooldown")
     minutes: int
     rounds: int = Field(description="How many times through the moves")
     moves: list[Move]
 
 
+FOCUS_NAMES = {"upper": "Upper body", "lower": "Lower body", "full": "Full body", "core": "Core and running"}
+
+
 class Built(BaseModel):
     workout_id: str = Field(description="To save this one later, for the next two hours")
     saved: bool
+    name: str = Field(description="What it's called in the app")
     date: Date
     location: str
     location_notes: str | None
@@ -67,11 +75,47 @@ class Built(BaseModel):
     minutes: int
     intensity: str = Field(description="easier, standard or harder")
     sections: list[Section]
-    why: str = Field(description="Why this workout today")
+    description: str = Field(description="What's in it, read off the plan itself. Describe it this way, not as it was asked for")
+    couldnt_do: list[str] = Field(description="What they asked for that isn't in it, and why. Always tell them")
     built_by: Literal["ai", "rules"] = Field(description="ai: the coach picked the moves. rules: the plain rules did")
     coach_unavailable: str | None = Field(description="If the rules built it, why the coach didn't")
     warnings: list[str]
     note: str | None = None
+
+
+@dataclass(frozen=True)
+class Ask:
+    """What build_workout was asked. None: not said."""
+
+    minutes: int | None = None
+    location: str | None = None
+    focus: str | None = None
+    energy: int | None = None
+    sore: list[str] | None = None
+    notes: str | None = None
+    name: str | None = None
+    run_type: str | None = None
+    run_miles: float | None = None
+    strength: bool | None = None
+    circuit: bool | None = None
+    finisher: bool | None = None
+    incline_walk: bool | None = None
+    strength_areas: list[str] | None = None
+    lifts: list[str] | None = None
+
+    def changed(self, new: Ask) -> Ask:
+        """This one, with what's said in `new` in its place."""
+        said = {f.name: v for f in fields(new) if (v := getattr(new, f.name)) is not None}
+        if said.get("run_type") and "run_miles" not in said:
+            said["run_miles"] = None  # those miles were for the other run
+        if said.get("run_miles") and "run_type" not in said and self.run_type == "none":
+            said["run_type"] = None  # now they do want one
+        return replace(self, **said)
+
+    @property
+    def shaped(self) -> bool:
+        return any(getattr(self, f) not in (None, []) for f in (
+            "run_type", "run_miles", "strength", "circuit", "finisher", "incline_walk", "strength_areas", "lifts"))
 
 
 @dataclass
@@ -80,6 +124,7 @@ class Draft:
     plan: dict  # PlanRow's columns
     shown: Built
     ends: float
+    ask: Ask | None = None
 
 
 class Drafts:
@@ -140,32 +185,68 @@ def _usual_minutes(db: Session, on: Date) -> int:
     return row.weekday_minutes if on.weekday() < 5 else row.weekend_minutes
 
 
-def build(user_id: int, minutes: int | None, location: str | None, focus: str, energy: int | None,
-          sore: list[str], notes: str, run: bool, save_it: bool) -> Built:
+# Structure in the notes reaches the coach, but only the fields shape the plan.
+SHAPE_WORDS = re.compile(r"\b(steady|intervals?|circuits?|finishers?|incline|treadmill|\d+(\.\d+)?[ -]?(mi|miles?))\b", re.I)
+
+
+def build(user_id: int, ask: Ask, save_it: bool) -> Built:
     on = today()
     with reader(user_id) as db:
-        pid, place, place_notes = _location(db, location)
-        day = DayRequest(minutes=minutes or _usual_minutes(db, on), profile=pid, focus=focus, energy=energy,
-                         soreness=sore, notes=notes, run=run, date=on)
+        pid, place, place_notes = _location(db, ask.location)
+        minutes = ask.minutes or _usual_minutes(db, on)
+        usual = min(MINUTES, key=lambda m: (abs(m - minutes), m))
+        structure = None
+        if ask.shaped or minutes != usual:
+            structure = Structure(
+                minutes, ask.run_type, ask.run_miles, ask.strength, ask.circuit, ask.finisher, ask.incline_walk,
+                tuple(ask.strength_areas or ()), tuple(" ".join(x.split()) for x in ask.lifts or () if x.strip()))
+        day = DayRequest(minutes=usual, profile=pid, focus=ask.focus or "any", energy=ask.energy,
+                         soreness=ask.sore or [], notes=ask.notes or "", run=ask.run_type != "none", date=on)
         coach, why_off = get_coach(), ""
         if coach and not allowance.take(user_id):
             coach, why_off = None, f"that's {COACH_A_DAY} from the coach in a day"
         try:
-            row = build_day(db, day, coach, why_off)
+            row = build_day(db, day, coach, why_off, structure)
         except HTTPException as exc:  # the rules can't make one out of this
             raise ToolError(str(exc.detail)) from exc
     plan = {c: getattr(row, c) for c in ("plan_date", "focus", "minutes", "options", "plan_json", "seed", "built_by",
                                          "coach")}
+    # How the app knows it from a plan of its own (services.saved_plans), and what it calls it.
+    named = FOCUS_NAMES[row.focus] + ("" if pid == HOME else f" at {place}")
+    plan["options"] = {**plan["options"], "saved_from": "claude", "name": " ".join((ask.name or "").split()) or named}
+    # The coach wrote its reason before the plan was built, so it can promise what isn't there. Say what is, here and in
+    # the app.
+    plan["coach"] = {**(plan["coach"] or {}), "reason": describe(Plan.model_validate(plan["plan_json"]))}
     shown = _shown(plan, place, place_notes)
-    drafts.add(Draft(user_id, plan, shown, time.monotonic() + KEEP_SECONDS))
-    return save(user_id, shown.workout_id, True) if save_it else shown
+    if not ask.shaped and SHAPE_WORDS.search(ask.notes or ""):
+        shown.couldnt_do.append("The notes don't change the run or the blocks. If they asked for a kind of run, a distance, "
+                                "or to have or leave out a block, build it again with run_type, run_miles, circuit, "
+                                "finisher and the other fields.")
+    drafts.add(Draft(user_id, plan, shown, time.monotonic() + KEEP_SECONDS, ask))
+    return save(user_id, shown.workout_id, "", True) if save_it else shown
 
 
-def save(user_id: int, workout_id: str, save_it: bool) -> Built:
+def rebuild(user_id: int, workout_id: str, changes: Ask, save_it: bool) -> Built:
+    """A new one: the earlier request, with changes."""
+    draft = drafts.get(user_id, workout_id)
+    if draft is None or draft.ask is None:
+        raise ToolError("That workout isn't here any more. Build a new one with everything they want in it.")
+    was = draft.ask if draft.ask.focus not in (None, "any") else replace(draft.ask, focus=draft.shown.focus)
+    out = build(user_id, was.changed(changes), save_it)
+    if draft.shown.saved:
+        out = out.model_copy(update={"note": " ".join(filter(None, [
+            out.note, "The earlier one is still saved, so it stays on Today too."]))})
+    return out
+
+
+def save(user_id: int, workout_id: str, name: str, save_it: bool) -> Built:
     draft = drafts.get(user_id, workout_id)
     if draft is None:
         raise ToolError("That workout isn't here any more, so nothing was saved. Build a new one.")
     if save_it and not draft.shown.saved:
+        if name := " ".join(name.split()):
+            draft.plan["options"] = {**draft.plan["options"], "name": name}
+            draft.shown = draft.shown.model_copy(update={"name": name})
         with writer(user_id) as db:
             db.add(PlanRow(id=uuid.UUID(workout_id), **draft.plan))
             try:
@@ -173,24 +254,26 @@ def save(user_id: int, workout_id: str, save_it: bool) -> Built:
             except IntegrityError:  # asked twice at once: the other one saved it
                 db.rollback()
         draft.shown = draft.shown.model_copy(update={
-            "saved": True, "note": "Saved to their Forge Lab account. The iPhone app can't open a workout saved from "
-                                   "here yet, so tell them that."})
+            "saved": True, "note": "Saved. It's on Today in their iPhone app, ready to start, for the next "
+                                   f"{SAVED_DAYS} days."})
     return draft.shown
 
 
 def _shown(plan: dict, place: str, place_notes: str | None) -> Built:
     coach, built = plan["coach"] or {}, Plan.model_validate(plan["plan_json"])
     return Built(
-        workout_id=str(uuid.uuid4()), saved=False, date=plan["plan_date"], location=place, location_notes=place_notes,
+        workout_id=str(uuid.uuid4()), saved=False, name=plan["options"]["name"], date=plan["plan_date"],
+        location=place, location_notes=place_notes,
         focus=plan["focus"], minutes=plan["minutes"], intensity=plan["options"]["intensity"],
         sections=[Section(kind=p.kind, minutes=p.minutes, rounds=p.rounds, moves=[_move(s) for s in p.steps])
                   for p in built.parts],
-        why=coach.get("reason", ""), built_by=plan["built_by"], coach_unavailable=coach.get("fallback_reason"),
-        warnings=plan["options"].get("warnings", []))
+        description=coach.get("reason", ""), couldnt_do=list(plan["options"].get("couldnt", [])),
+        built_by=plan["built_by"], coach_unavailable=coach.get("fallback_reason"),
+        warnings=[w for w in plan["options"].get("warnings", []) if not w.startswith("Not as asked.")])
 
 
 def _move(s: Step) -> Move:
     reps = None if s.reps_low is None else str(s.reps_low) if s.reps_high in (None, s.reps_low) else (
         f"{s.reps_low}-{s.reps_high}")
     return Move(name=s.name, type=s.type, sets=s.sets, reps=reps, weight_lb=s.weight_lb, seconds=s.seconds,
-                distance_mi=s.distance_mi, pace=s.zone, mph=s.target_mph, cue=s.cue)
+                distance_mi=s.distance_mi, pace=s.zone, mph=s.target_mph, incline_pct=s.incline_pct, cue=s.cue)

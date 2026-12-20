@@ -18,6 +18,7 @@ from .models import (
     EquipmentProfile, ExercisePref, HrSummary, OutsideSession, PlanRow, RunSegment, SessionRow, SetLog, Setting,
 )
 from .planner.builder import plan_moves
+from .planner.edges import opener_of
 from .planner.person import Person
 from .planner.types import (
     DayRecord, History, Library, PaceZones, Plan, PowerBlockLimits, SetRecord,
@@ -167,6 +168,22 @@ def session_summaries(db: Session, since: date) -> list[HistorySession]:
     return out
 
 
+SAVED_DAYS = 14  # after that its weights are out of date
+
+
+def saved_by_claude(plan: PlanRow) -> bool:
+    return (plan.options or {}).get("saved_from") == "claude"
+
+
+def saved_plans(db: Session) -> list[PlanRow]:
+    """Workouts saved from Claude (mcp_server/workout.py) and not started yet, newest first."""
+    return list(db.scalars(select(PlanRow).where(
+        PlanRow.options["saved_from"].astext == "claude",
+        PlanRow.created_at >= datetime.now(timezone.utc) - timedelta(days=SAVED_DAYS),
+        ~select(SessionRow.id).where(SessionRow.plan_id == PlanRow.id).exists(),
+    ).order_by(PlanRow.created_at.desc()).limit(10)))
+
+
 STRETCH_WINDOW = timedelta(hours=3)  # how long a workout just built, or just done, decides the stretch
 
 
@@ -210,12 +227,12 @@ def load_history(db: Session, on: date, profile: str = HOME, lib: Library | None
         if day > on:
             continue
         plan = Plan.model_validate(p.plan_json)
-        planned_zones = {st.zone for part in plan.parts if part.kind in ("circuit", "finisher", "bursts")
+        planned_zones = {st.zone for part in plan.parts if part.kind in ("circuit", "run", "finisher", "bursts")
                          for st in part.steps if st.type == "run" and st.zone}
         days.append(DayRecord(
             day=day, kind="own", focus=p.focus,
             moves=session_moves(plan, s.notes or [], logged[s.id]),
-            zones=frozenset(planned_zones | zones[s.id]),
+            zones=frozenset(planned_zones | zones[s.id]), opener=opener_of(plan),
         ))
 
     # Outside sessions, including ones booked ahead (the day-before-a-class rule reads them).
