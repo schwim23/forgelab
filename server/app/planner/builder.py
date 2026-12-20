@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from . import edges, pace, slots
-from .edges import MIN_EDGE_S, STRETCH_HOLD_S, STRETCH_TRANSITION_S
+from .edges import MIN_EDGE_S, SECONDS_PER_REP, STRETCH_HOLD_S, stretch_seconds
 from .person import Person
 from .progression import next_target
 from .recovery import LEG_HEAVY_FOCI, class_tomorrow, legs_ready, sprint_allowed
@@ -69,7 +69,6 @@ MAX_FINISHER_ROUNDS = 4
 CIRCUIT_TRANSITION_S = 15   # walking to the next move in a circuit
 RUN_TRANSITION_S = 30       # getting on and off the treadmill inside a circuit
 STRENGTH_SETUP_S = 45       # loading and setting up each main lift
-SECONDS_PER_REP = 3
 CARRY_SET_S = 45
 
 
@@ -95,7 +94,7 @@ def work_seconds(step: Step, lib: Library) -> int:
         if ex and ex.measure == "steps":
             return CARRY_SET_S
         return (step.reps_high or 10) * SECONDS_PER_REP * sides
-    if step.type in ("hold", "stretch"):
+    if step.type == "hold":
         return (step.seconds or STRETCH_HOLD_S) * sides
     return step.seconds or 0
 
@@ -104,7 +103,7 @@ def estimate_step(step: Step, lib: Library, in_circuit: bool = False) -> int:
     if step.type in ("lift", "hold"):
         return (step.sets or 1) * (work_seconds(step, lib) + CIRCUIT_TRANSITION_S)
     if step.type == "stretch":
-        return work_seconds(step, lib) + STRETCH_TRANSITION_S
+        return stretch_seconds(step, lib)
     if step.type == "run":
         return (step.seconds or 0) + (RUN_TRANSITION_S if in_circuit else 0)
     return step.seconds or 0  # rest

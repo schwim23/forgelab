@@ -26,7 +26,9 @@ private func workout(_ parts: [PlanShape.Part], minutes: Int = 30) -> Workout {
 
 @Suite struct Flattening {
     @Test func aCircuitRepeatsItsMovesEachRound() throws {
-        let cards = Card.cards(from: try fixture("upper30"))
+        let all = Card.cards(from: try fixture("upper30"))
+        let cards = all.filter { !$0.isChange }
+        #expect(all.count - cards.count == cards.filter { $0.kind == .stretch }.count)  // time to change before each
         // Warm-up, 3 rounds of 4, cool-down; one warm-up move and three stretches are a card per side.
         #expect(cards.count == 6 + 3 * 4 + 8)
         let bench = cards.filter { $0.name == "Smith bench press" }

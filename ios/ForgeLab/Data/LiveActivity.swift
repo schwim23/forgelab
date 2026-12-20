@@ -28,7 +28,7 @@ extension Card {
 
     /// The same on the Watch, where one button does whatever comes next.
     func watchButton(running: Bool) -> String {
-        if kind == .rest || kind == .stretch { return "Next" }
+        if kind == .rest || kind == .stretch { return isTimed ? "Next" : "Done" }
         if isTimed && !(isPaced && logsReps) { return running ? "Done" : "Start" }
         return side == nil ? "Done set" : doneLabel
     }
@@ -46,6 +46,13 @@ extension Card {
 extension Workout {
     /// What comes after this, unless the card says so itself ("Next: Goblet squat").
     var nextName: String? { current?.getsReady == true ? nil : upNext?.fullName }
+
+    /// The countdown on the wrist: a clock that runs, or one that's paused or waits for Start. Nil with no clock.
+    func wristClock(at now: Date) -> WristClock? {
+        guard !isFinished, let card = current, card.isTimed else { return nil }
+        guard let left = remaining(at: now) else { return WristClock(left: card.plannedSeconds) }
+        return isPaused ? WristClock(left: left) : WristClock(ends: now.addingTimeInterval(left))
+    }
 
     /// What the Lock Screen shows right now. Pure, so it's tested; the clock's end is a date, so the
     /// system counts it down without the app waking up.

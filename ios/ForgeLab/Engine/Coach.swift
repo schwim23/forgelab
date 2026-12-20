@@ -37,6 +37,20 @@ enum Cue {
         }
     }
 
+    /// Said when a workout gets to a card. A move with a change before it is introduced there, in time to get into it.
+    static func line(_ w: Workout) -> String? {
+        guard let card = w.current else { return nil }
+        guard !card.isPaced else { return intro(card) }
+        if card.isChange {
+            guard card.getsReady, let move = w.upNext else { return card.name + "." }
+            return Card.next + intro(move)
+        }
+        if card.kind == .stretch, w.index > 0, w.cards[w.index - 1].isChange, w.cards[w.index - 1].itemId == card.itemId {
+            return card.side == .right ? "Right side." : "Go."
+        }
+        return intro(card)
+    }
+
     /// An exact session: the move and how to set it up while getting ready, then how it should feel and how to breathe.
     private static func paced(_ card: Card) -> String {
         var say: [String?]
@@ -186,7 +200,7 @@ struct CueTracker {
         let key = "\(w.cardsLeft)|\(card.itemId)|\(card.setNo)|\(card.name)|\(card.side?.rawValue ?? "")"
         if key != lastKey {
             (lastKey, lastLeft) = (key, w.remaining(at: now))
-            return [Cue.intro(card)]
+            return [Cue.line(w)].compactMap { $0 }
         }
         let left = w.remaining(at: now)
         defer { lastLeft = left ?? lastLeft }
@@ -211,6 +225,21 @@ final class CommandRunner {
     /// The two swaps offered after "swap this", until you pick one.
     private(set) var offered: [SwapChoice] = []
 
+    /// "Next": on to the next set. The set you're on counts as done, at the reps and weight on the screen ("skip" is for
+    /// one you didn't do), and a rest in between is over too. Time to get into a move stays, and so does an exact session's clock.
+    private func next(_ card: Card, on t: VoiceTarget) -> String? {
+        if t.workout.isPaused { t.resume() }
+        var reply: String?
+        if card.logsReps {
+            t.done(reps: t.reps, weight: t.weight, rir: nil)
+            reply = card.side == .left ? "Left side done." : Cue.logged(reps: t.reps, weight: t.weight)
+        } else {
+            t.next()
+        }
+        while !t.workout.isExact, let now = t.workout.current, now.kind == .rest, !now.isChange, !t.workout.isFinished { t.next() }
+        return reply
+    }
+
     /// Runs the command; returns what to say (nil: nothing, the next card's cue says it all).
     func run(_ command: VoiceCommand, on t: VoiceTarget, at now: Date = Date()) -> String? {
         let w = t.workout
@@ -230,8 +259,7 @@ final class CommandRunner {
             if card.side == .left { return "Left side done." }
             return Cue.logged(reps: r, weight: wt)
         case .next:
-            t.next()
-            return nil
+            return next(card, on: t)
         case .skip:
             guard card.kind != .rest else { t.next(); return nil }
             t.skip()

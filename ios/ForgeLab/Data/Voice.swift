@@ -54,6 +54,17 @@ final class VoiceCoach {
     private var gate = VoiceGate()
     private var lines = Utterances()
     private var speaking = false
+    /// After an interruption, the rest of the line ("… set, please") isn't another command.
+    private var quietUntil: Date?
+    private static let tail: TimeInterval = 1.5
+    private var wasOverItself = false
+    /// Whether only "coach" and a control word count now. When that ends, what was heard of the coach itself is dropped.
+    private var overItself: Bool {
+        let over = gate.overItself(speaking: speaking, at: Date()) || quietUntil.map { Date() < $0 } == true
+        if wasOverItself, !over { lines.dropEcho() }
+        wasOverItself = over
+        return over
+    }
     private var observers: [NSObjectProtocol] = []
 
     init() {
@@ -134,7 +145,15 @@ final class VoiceCoach {
         listener.onFinal = { [weak self] text in
             guard let self else { return }
             partial = nil
-            if let rest = lines.final(text) { heard(rest) }
+            let over = overItself
+            guard let rest = lines.final(text) else { return }
+            if over {
+                let words = Utterances.words(rest)
+                guard let i = words.lastIndex(where: VoiceGate.wakeWords.contains) else { return }
+                heard(words[i...].joined(separator: " "))
+            } else {
+                heard(rest)
+            }
         }
         listener.onStatus = { [weak self] text in
             voiceLog.notice("status: \(text, privacy: .public)")
@@ -142,8 +161,15 @@ final class VoiceCoach {
         }
         listener.onPartial = { [weak self] text in
             guard let self else { return }
-            partial = text
+            let over = overItself
+            partial = over ? nil : text
             lines.partial(text, at: Date())
+            if let word = lines.interruption(anywhere: over) {
+                speaker.hush()
+                partial = nil
+                quietUntil = Date().addingTimeInterval(Self.tail)
+                act(on: "coach \(word)", as: word)
+            }
         }
         await listener.start()
         guard on else { return }  // turned off while it was starting
@@ -176,7 +202,7 @@ final class VoiceCoach {
         controller.tick()  // the clocks move on with the screen hidden or the phone locked
         level = listener.level
         // A line the transcriber hasn't finalized yet, but that has stopped changing: act on it now.
-        if let line = lines.due(at: Date()) {
+        if !overItself, let line = lines.due(at: Date()) {
             partial = nil
             heard(line)
         }
@@ -190,7 +216,7 @@ final class VoiceCoach {
     }
 
     private func heard(_ text: String) {
-        guard let controller else { return }
+        guard controller != nil else { return }
         voiceLog.notice("heard: \(text, privacy: .public) [\(String(describing: self.route), privacy: .public)]")
         let words: String
         switch gate.judge(text, route: route, mode: mode, at: Date()) {
@@ -203,6 +229,11 @@ final class VoiceCoach {
             return
         case .command(let rest): words = rest
         }
+        act(on: text, as: words)
+    }
+
+    private func act(on text: String, as words: String) {
+        guard let controller else { return }
         passedOver = nil
         heard = text
         let command = VoiceGrammar.parse(words)
@@ -284,6 +315,9 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         synth.stopSpeaking(at: .immediate)
         onSpeaking(false)
     }
+
+    /// Cut short, because you spoke. It's done speaking when the synthesizer says so, or after what's said next.
+    func hush() { if synth.isSpeaking { synth.stopSpeaking(at: .immediate) } }
 
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
         Task { @MainActor in self.finished() }

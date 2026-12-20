@@ -59,6 +59,11 @@ def test_from_claude_to_the_phone_to_the_weeks_numbers(client, auth, member, mcp
     assert [s["name"] for s in steps(plan)] == [m["name"] for s in out["sections"] for m in s["moves"]]
     assert plan["plan"]["parts"][0]["kind"] == "warmup" and plan["plan"]["parts"][-1]["kind"] == "cooldown"
     assert steps(plan, "warmup")[-1]["name"].startswith("Light ramp set")
+    # only moves counted in time have a clock: every lift, and the ramp set, is by reps
+    lifts = [s for s in steps(plan) if s["type"] == "lift"] + steps(plan, "warmup")[-1:]
+    assert len(lifts) > 2 and all(s["reps_low"] and s["seconds"] is None for s in lifts)
+    held = [s["exercise_id"] for s in steps(plan) if s["type"] == "stretch"]
+    assert not [a for a, b in zip(held, held[1:]) if a == b]
     assert client.get("/plans/" + plan["id"], headers=ana).status_code == 404
     assert client.post("/sessions", headers=ana, json={"plan_id": plan["id"]}).status_code == 404
 

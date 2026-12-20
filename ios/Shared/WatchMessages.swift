@@ -15,11 +15,36 @@ enum WatchMessage: Codable, Equatable, Sendable {
     case discard
     /// Phone → Watch: the move on the phone's screen ("Side plank", "Left side · Set 1 of 3") and what its button does.
     case now(move: String, detail: String?, button: String)
+    /// Phone → Watch: the clock of the set or rest you're on; nil with none. A Watch app from before this ignores it.
+    case clock(WristClock?)
     /// Phone → Watch, at the start: max heart rate from Settings, for the zone on the wrist.
     case zones(maxHR: Double)
 
     var data: Data { (try? JSONEncoder().encode(self)) ?? Data() }
     static func from(_ data: Data) -> WatchMessage? { try? JSONDecoder().decode(WatchMessage.self, from: data) }
+}
+
+/// The countdown beside the workout's timer on the wrist. The Watch counts down to a time by itself, so the phone sends
+/// one only when it changes.
+struct WristClock: Codable, Equatable, Sendable {
+    /// When a running clock reaches zero.
+    var ends: Date?
+    /// Seconds on one that stands still: paused, or waiting for Start.
+    var left: Double?
+
+    /// Seconds to show, or nil once it's over and nothing newer came.
+    func seconds(at now: Date) -> Int? {
+        guard let ends else { return left.map { Int($0.rounded(.up)) } }
+        let left = ends.timeIntervalSince(now)
+        return left > -2 ? max(0, Int(left.rounded(.up))) : nil
+    }
+
+    /// The same clock, give or take the second it takes to send.
+    func isSame(as other: WristClock?) -> Bool {
+        guard let other else { return false }
+        if let a = ends, let b = other.ends { return abs(a.timeIntervalSince(b)) < 1 }
+        return ends == nil && other.ends == nil && left?.rounded() == other.left?.rounded()
+    }
 }
 
 /// When the Watch's workout should stop by itself. A running workout session keeps the Watch awake and its

@@ -3,6 +3,10 @@
 Warm-up: the treadmill (an opener that changes every time), dynamic moves for the day's focus, then a light set of the
 first lift. Cool-down: an easy walk, then held stretches for the muscles the session trained, about a minute each.
 
+Moving stretches run on a clock long enough for their reps (TIMED_REPS). Anything closer to strength work, the ramp set
+included, has reps and no clock: it's done when you say so. The phone leaves time to change between moves and sides,
+and the estimates count it.
+
 Nothing comes back from the last session with the same focus while there's another choice; after that, what was done
 longest ago comes first. At home nothing here uses the bike.
 """
@@ -20,9 +24,17 @@ from .progression import next_target, snap_powerblock
 from .types import Exercise, History, Library, Part, Plan, Step
 
 MIN_EDGE_S = 180            # warm-up and cool-down shrink to 3 minutes but never go
-WARMUP_MOVE_S = 30
-STRETCH_HOLD_S = 30         # a side, or twice for a stretch of both sides at once: about a minute a muscle
+SECONDS_PER_REP = 3
+# Warm-up moves done by the clock, and how long one good rep of each takes. The others are by reps, at your own pace.
+TIMED_REPS = {
+    "all_fours_hip_circle": 4, "all_fours_spine_rotation": 4, "arm_circles": 2, "cat_cow": 5, "easy_skip": 1,
+    "hip_hinge_drill": 4, "inchworm": 8, "leg_swing": 2, "side_leg_swing": 2, "standing_spine_turn": 3,
+    "wall_knee_drive": 2, "worlds_greatest_stretch": 6,
+}
+STRETCH_HOLD_S = 30         # a side; a stretch of both sides at once is one hold of twice that, a minute a muscle
+# Getting into the next move, and changing sides. The phone runs these as steps of their own (ios Card.swift).
 STRETCH_TRANSITION_S = 10
+SIDE_SWITCH_S = 5
 RAMP_LOAD = 0.5             # of the working weight
 RAMP_REPS = 8
 KEEP_WALK_S = 75            # what's left of a long cool-down walk after more stretches take its time
@@ -50,8 +62,22 @@ def lighter(ex: Exercise, weight: float | None, share: float, lib: Library) -> f
     return max(5.0, round(weight * share / 5) * 5.0)
 
 
-def ramp_set(ex: Exercise, weight: float | None, lib: Library, seconds: int, reps: int | None = None) -> Step:
-    """A light set of the first lift, done as part of the warm-up."""
+def move_seconds(ex: Exercise) -> int | None:
+    """How long a warm-up move's reps take, a side when it has sides; None for one done at your own pace."""
+    per_rep = TIMED_REPS.get(ex.id)
+    return -(-ex.rep_high * per_rep // 5) * 5 if per_rep else None
+
+
+def stretch_seconds(step: Step, lib: Library) -> int:
+    """A warm-up or cool-down move with both its sides, the change to it and the one between its sides."""
+    ex = lib.get(step.exercise_id)
+    sides = 2 if ex and ex.unilateral else 1
+    work = step.seconds or (step.reps_high or 10) * SECONDS_PER_REP
+    return work * sides + STRETCH_TRANSITION_S + (SIDE_SWITCH_S if sides == 2 and step.seconds else 0)
+
+
+def ramp_set(ex: Exercise, weight: float | None, lib: Library, seconds: int | None, reps: int | None = None) -> Step:
+    """A light set of the first lift, done as part of the warm-up. Only a short session puts it on the clock."""
     return Step(type="stretch", exercise_id=ex.id, name=f"Light ramp set: {ex.name}", seconds=seconds,
                 reps_low=reps, reps_high=reps, weight_lb=lighter(ex, weight, RAMP_LOAD, lib),
                 cue="Light and smooth, about half your working weight" if ex.weighted
@@ -131,15 +157,14 @@ def warmup(focus: str, budget_s: int, lib: Library, person: Person, history: His
     steps = [
         Step(type="stretch", exercise_id=ex.id, name=ex.name, cue=ex.cues[1] if len(ex.cues) > 1 else None,
              reps_low=ex.rep_low, reps_high=ex.rep_high,
-             seconds=WARMUP_MOVE_S // 2 if ex.unilateral else WARMUP_MOVE_S)
+             seconds=move_seconds(ex))
         for ex in _warmup_moves(focus, count, lib, history, on, rng, skip, cardio_day, doing)
     ]
     first = next((e for e in doing if e.slot != "core" and e.measure == "reps"), None)
     if first:
         weight = next_target(first, history.sets.get(first.id, ()), lib.powerblock).weight_lb
-        sides = 2 if first.unilateral else 1
-        steps.append(ramp_set(first, weight, lib, WARMUP_MOVE_S // sides, RAMP_REPS if sides == 1 else 5))
-    moves_s = len(steps) * (WARMUP_MOVE_S + STRETCH_TRANSITION_S)
+        steps.append(ramp_set(first, weight, lib, None, 5 if first.unilateral else RAMP_REPS))
+    moves_s = sum(stretch_seconds(s, lib) for s in steps)
     last = history.last_of(focus, on)
     opener = _opener(max(60, budget_s - moves_s), person, pace.edge_mode(mode, lib.away), rng,
                      last.opener if last else None, runs, incline)
@@ -158,17 +183,14 @@ def _muscles(focus: str, worked: Counter, history: History, on: date, pools: dic
                                                    -worked[r], COOLDOWN_REGIONS.index(r)))
 
 
-def _holds(ex: Exercise) -> list[Step]:
-    """A minute of one stretch: 30 seconds a side, or 30 seconds twice."""
-    def hold(cue: str) -> Step:
-        return Step(type="stretch", exercise_id=ex.id, name=ex.name, cue=cue or None, seconds=STRETCH_HOLD_S)
-
-    first = hold(". ".join(ex.cues[1:]))  # what to feel, and the breath
-    return [first] if ex.unilateral else [first, hold(". ".join(["Once more", *ex.cues[-1:]]))]
+def _hold(ex: Exercise) -> Step:
+    """A minute of one stretch, in one go: 30 seconds a side, or 60. Never the same one twice in a row."""
+    return Step(type="stretch", exercise_id=ex.id, name=ex.name, cue=". ".join(ex.cues[1:]) or None,
+                seconds=STRETCH_HOLD_S * (1 if ex.unilateral else 2))
 
 
 def cooldown(focus: str, budget_s: int, lib: Library, person: Person, history: History, on: date, rng: random.Random,
-             skip: frozenset[str], mode: str, runs: bool, doing: list[Exercise]) -> tuple[Part, list[list[Step]]]:
+             skip: frozenset[str], mode: str, runs: bool, doing: list[Exercise]) -> tuple[Part, list[Step]]:
     """The cool-down, and stretches for the other muscles trained, for `fill` when there's time left over."""
     worked = Counter(r for e in doing for r in SLOT_REGIONS.get(e.slot, ()))
     if runs:
@@ -180,34 +202,30 @@ def cooldown(focus: str, budget_s: int, lib: Library, person: Person, history: H
     count = 4 if budget_s >= 360 else 2
     chosen = [(region, found[0]) for region in _muscles(focus, worked, history, on, pools)
               if (found := slots.rotate(pools[region], 1, lib, history, on, rng, avoid))]
-    spare = [_holds(ex) for region, ex in chosen[count:] if worked[region]]
+    spare = [_hold(ex) for region, ex in chosen[count:] if worked[region]]
     chosen = sorted(chosen[:count], key=lambda c: COOLDOWN_REGIONS.index(c[0]))
-    steps = [s for _, ex in chosen for s in _holds(ex)]
-    walk = pace.cool_walk(person.zones, pace.edge_mode(mode, lib.away), max(60, budget_s - _held(steps, lib)))
+    steps = [_hold(ex) for _, ex in chosen]
+    walk = pace.cool_walk(person.zones, pace.edge_mode(mode, lib.away), max(60, budget_s - sum(stretch_seconds(s, lib) for s in steps)))
     return Part(kind="cooldown", minutes=0, steps=[walk, *steps]), spare
 
 
-def _held(steps: list[Step], lib: Library) -> int:
-    return sum((s.seconds or 0) * (2 if lib.get(s.exercise_id).unilateral else 1) + STRETCH_TRANSITION_S for s in steps)
-
-
-def fill(part: Part, spare: list[list[Step]], lib: Library) -> None:
+def fill(part: Part, spare: list[Step], lib: Library) -> None:
     """Fitting gives leftover time to the cool-down walk; another stretch is worth more than a long one."""
     walk = part.steps[0]
-    for holds in spare:
-        left = (walk.seconds or 0) - _held(holds, lib)
+    for hold in spare:
+        left = (walk.seconds or 0) - stretch_seconds(hold, lib)
         if left < KEEP_WALK_S:
             return
         pace.set_seconds(walk, left)
-        part.steps += holds
+        part.steps.append(hold)
 
 
 # --------------------------------------------------------------------------- fitting
 
 
 def droppable(part: Part, lib: Library) -> list[Step]:
-    """What goes next when an edge has to be shorter: the last warm-up move (the ramp set stays), or the last muscle,
-    both its holds. Never the only one."""
+    """What goes next when an edge has to be shorter: the last warm-up move (the ramp set stays), or the last muscle.
+    Never the only one."""
     steps = [s for s in part.steps if s.type == "stretch"
              and (part.kind != "warmup" or (lib.get(s.exercise_id) and lib.get(s.exercise_id).slot == "warmup"))]
     ids = list(dict.fromkeys(s.exercise_id for s in steps))

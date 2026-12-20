@@ -244,9 +244,19 @@ def test_stretches_hold_or_move_as_they_should(lib):
     primer, cooldown, reset = (steps(build(lib, "stretch", s).plan) for s in STYLES["stretch"])
     assert all(lib.get(s.exercise_id).slot == "warmup" for s in primer)
     assert all(lib.get(s.exercise_id).slot == "stretch" for s in cooldown)
-    assert {s.seconds for s in cooldown if s.type == "stretch"} == {30}
+    for s in cooldown:  # a minute a muscle: 30 seconds a side, or one hold for both
+        if s.type == "stretch":
+            assert s.seconds == (30 if lib.get(s.exercise_id).unilateral else 65)
     active = {s.exercise_id for s in reset if "reset/active" in lib.get(s.exercise_id).tags}
     assert len(active) == 2
+
+
+def test_never_the_same_stretch_twice_in_a_row(lib):
+    for where in places(lib):
+        for i in range(12):
+            for kind, style in EVERY:
+                got = [s for s in steps(build(where, kind, style, on=DAY + timedelta(days=i)).plan) if s.type == "stretch"]
+                assert not [a.name for a, b in zip(got, got[1:]) if (a.exercise_id, a.side) == (b.exercise_id, b.side)]
 
 
 def test_the_cooldown_is_for_what_was_trained_today(lib):

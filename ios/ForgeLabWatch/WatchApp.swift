@@ -25,7 +25,14 @@ final class WatchDelegate: NSObject, WKApplicationDelegate {
     }
 }
 
-/// Heart rate, zone, the session timer, Done and End; the phone runs the workout itself. The screen only
+/// An icon close to its text: there's little room on the wrist.
+private struct CloseLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 2) { configuration.icon; configuration.title }
+    }
+}
+
+/// Heart rate, zone, the session timer, the set's countdown, Done and End; the phone runs the workout itself. The screen only
 /// redraws each second while a workout runs: otherwise nothing here keeps the Watch awake.
 struct WatchView: View {
     let workout: WatchWorkout
@@ -76,6 +83,11 @@ struct WatchView: View {
                 if let start = workout.startedAt {
                     Text(Duration.seconds(now.timeIntervalSince(start)).formatted(.time(pattern: .minuteSecond)))
                         .font(compact ? .footnote : .title3).monospacedDigit()
+                }
+                if compact, let left = workout.clock?.seconds(at: now) {  // what's left of this set or rest
+                    Label(Duration.seconds(left).formatted(.time(pattern: .minuteSecond)), systemImage: "timer")
+                        .labelStyle(CloseLabel()).font(.footnote.bold()).monospacedDigit().foregroundStyle(zoneColor(nil))
+                        .accessibilityLabel("\(left) seconds left")
                 }
                 if note == nil || workout.calories != nil {
                     Text(workout.calories.map { String(format: "%.0f kcal", $0) } ?? "– kcal").font(.footnote)

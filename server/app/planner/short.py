@@ -43,7 +43,7 @@ COOL_WALK, COOL_READY, COOL_STRETCH = 35, 5, 20
 # Stretch 5
 READY = 10
 MOVE, SIDE, SIDE_SWITCH = 40, 18, 4         # primer and reset: six moves, 40 seconds each
-HOLD, HOLD_SWITCH = 30, 5                   # cool-down: four muscles, two 30-second holds each
+HOLD, HOLD_SWITCH = 30, 5                   # cool-down: four muscles, 30 seconds a side, or both sides in one hold
 
 BURST_MAX_HR = 0.85
 REPS = (8, 12)
@@ -389,8 +389,7 @@ def _stretch(p: Picker, style: str, on: date) -> list[Part]:
             raise PlanError("not enough stretches left: unban or stop skipping a few")
         steps.append(_ready(ex, READY))
         if style == "cooldown" and not ex.unilateral:
-            steps += [_move(ex, HOLD), Step(type="rest", exercise_id=ex.id, name="Ease off", seconds=HOLD_SWITCH,
-                                            cue="Come out of it, then once more"), _move(ex, HOLD)]
+            steps.append(_move(ex, 2 * HOLD + HOLD_SWITCH))  # never the same one twice in a row
         elif style == "cooldown":
             steps += _sides(ex, HOLD, HOLD_SWITCH)
         elif ex.unilateral:

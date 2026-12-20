@@ -31,12 +31,15 @@ def violations(plan: Plan, opts: PlanOptions, lib: Library, hist: History, on: d
         if part is None or estimate_part(part, lib) < 180:
             out.append(f"{edge} missing or under 3 minutes")
         for s in part.steps if part else []:
-            if not s.seconds or not s.cue:
-                out.append(f"{edge}: {s.name} has no time or no cue")
+            if not (s.seconds or s.reps_low) or not s.cue:
+                out.append(f"{edge}: {s.name} has no time or reps, or no cue")
             if s.type == "run" and s.mode is None and not s.target_mph:
                 out.append(f"{edge}: {s.name} has no speed")
             if s.type == "stretch" and not s.exercise_id:
                 out.append(f"{edge}: {s.name} has no picture")
+        held = [s.exercise_id for s in part.steps if s.type == "stretch"] if part else []
+        if any(a == b for a, b in zip(held, held[1:])):
+            out.append(f"{edge}: the same stretch twice in a row")
     if target == 30 and "strength" in kinds:
         out.append("30-minute plan has a strength block")
     if not opts.run and any(s.type == "run" for p in plan.parts if p.kind in ("circuit", "finisher")

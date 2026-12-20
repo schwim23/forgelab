@@ -7,9 +7,9 @@ import pytest
 
 from app.photos import photo_map
 from app.planner.builder import build_plan, estimate_part, plan_moves, shorten
-from app.planner.edges import COOLDOWN_REGIONS, FOCUS_REGIONS, opener_of
+from app.planner.edges import COOLDOWN_REGIONS, FOCUS_REGIONS, TIMED_REPS, opener_of, stretch_seconds
 from app.planner.person import GOALS, Person
-from app.planner.types import DayRecord, History, PaceZones, PlanOptions, SetRecord
+from app.planner.types import DayRecord, History, PaceZones, PlanOptions, SetRecord, Step, Structure
 from app.profiles import apply_profile, cardio_mode
 from tests.helpers import OWNER, library
 from tests.planner.test_short import AI_IMAGES, PROFILES, build as build_short, places
@@ -92,9 +92,9 @@ def test_the_warm_up_suits_the_day_and_ends_with_a_light_first_lift(lib, focus, 
         picked = moves(plan, "warmup", lib)
         assert len(picked) == {20: 2, 30: 2, 45: 3, 60: 4}[minutes]
         assert all({focus, "cardio"} & set(lib.get(i).tags) for i in picked)
-        assert 180 <= estimate_part(warm, lib) <= {20: 180, 30: 240, 45: 300, 60: 360}[minutes]
+        assert 180 <= estimate_part(warm, lib) <= {20: 240, 30: 240, 45: 300, 60: 360}[minutes]
         for s in warm.steps:
-            assert s.seconds and s.cue
+            assert (s.seconds or s.reps_low) and s.cue
             assert s.target_mph if s.type == "run" else (s.exercise_id and s.reps_low)
         lifts = [s for p in plan.parts if p.kind in ("strength", "circuit") for s in p.steps
                  if s.type == "lift" and lib.get(s.exercise_id).slot != "core" and lib.get(s.exercise_id).measure == "reps"]
@@ -105,6 +105,46 @@ def test_the_warm_up_suits_the_day_and_ends_with_a_light_first_lift(lib, focus, 
             assert warm.steps[-1].name.startswith("Light ramp set: ")
         if focus == "upper":
             assert sum(lib.get(i).station == "FT2" for i in picked) == 1
+
+
+def test_a_timed_move_has_time_for_its_reps_and_strength_work_has_no_clock(lib):
+    """A workout of 2026-12-20 had 5 of the world's greatest stretch, each side, in 15 seconds."""
+    # what one rep takes at the very least, from how the move is done
+    slow = {"worlds_greatest_stretch": 5, "inchworm": 6, "cat_cow": 4, "hip_hinge_drill": 3}
+    assert all(lib.get(i).slot == "warmup" and lib.get(i).station == "floor" for i in TIMED_REPS)
+    seen = set()
+    for shape in (None, Structure(50, "steady", 2.0, circuit=False)):  # the app's own, and one shaped in Claude
+        for focus in FOCI:
+            for plan in several(lib, focus, 45, 10, structure=shape):
+                for s in edge(plan, "warmup").steps:
+                    if s.type == "run":
+                        continue
+                    if s.name.startswith("Light ramp set") or s.exercise_id not in TIMED_REPS:
+                        assert s.seconds is None and s.reps_low, s.name
+                    else:
+                        assert s.seconds >= s.reps_high * max(TIMED_REPS[s.exercise_id], slow.get(s.exercise_id, 1))
+                        seen.add(s.exercise_id)
+                for p in plan.parts:
+                    if p.kind in ("strength", "circuit"):
+                        for s in p.steps:
+                            if s.type == "lift":
+                                assert s.reps_low and s.seconds is None, s.name
+                            elif s.exercise_id:
+                                assert lib.get(s.exercise_id).measure == "seconds"  # only planks and other holds
+    assert "worlds_greatest_stretch" in seen and len(seen) >= 8
+
+
+def test_changing_moves_and_sides_is_counted(lib):
+    def step(i, seconds=None, reps=None):
+        return Step(type="stretch", exercise_id=i, name=i, seconds=seconds, reps_low=reps, reps_high=reps)
+    assert stretch_seconds(step("worlds_greatest_stretch", 30, 5), lib) == 10 + 30 + 5 + 30
+    assert stretch_seconds(step("cobra", 60), lib) == 10 + 60
+    assert stretch_seconds(step("warmup_push_up", reps=10), lib) == 10 + 30
+    for focus in FOCI:
+        for part in next(several(lib, focus, 45)).parts:
+            if part.kind in ("warmup", "cooldown"):
+                assert estimate_part(part, lib) == sum(
+                    s.seconds if s.type == "run" else stretch_seconds(s, lib) for s in part.steps)
 
 
 def test_the_ramp_set_is_half_the_working_weight(lib):
@@ -130,7 +170,8 @@ def test_the_cool_down_holds_the_trained_muscles_for_a_minute_each(lib, focus, m
         steps = edge(plan, "cooldown").steps
         walk, holds = steps[0], steps[1:]
         assert (walk.zone, walk.target_mph) == ("walk", 3.0) and walk.seconds >= 60
-        assert all(s.type == "stretch" and s.seconds == 30 and "breath" in s.cue.lower() for s in holds)
+        assert all(s.type == "stretch" and "breath" in s.cue.lower() for s in holds)
+        assert len({s.exercise_id for s in holds}) == len(holds)  # one hold each, never the same one again
         held = {}
         for s in holds:
             held[s.exercise_id] = held.get(s.exercise_id, 0) + s.seconds * (2 if lib.get(s.exercise_id).unilateral else 1)
@@ -189,7 +230,7 @@ def test_cutting_takes_a_whole_stretch_and_keeps_the_ramp_set(lib):
         short = shorten(plan, lib, 8)
         assert estimate_part(edge(short, "warmup"), lib) >= 180 <= estimate_part(edge(short, "cooldown"), lib)
         for i in set(moves(short, "cooldown", lib)):
-            assert moves(short, "cooldown", lib).count(i) == (1 if lib.get(i).unilateral else 2)
+            assert moves(short, "cooldown", lib).count(i) == 1
         if focus != "core":
             assert edge(short, "warmup").steps[-1].name.startswith("Light ramp set")
 

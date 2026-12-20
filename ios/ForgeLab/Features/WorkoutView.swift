@@ -144,7 +144,7 @@ struct WorkoutView: View {
                 photos.layoutPriority(-1)
                 if card.isTimed { ring }
             }
-            if let cue = card.cue, card.kind != .rest || card.isPaced { Text(cue).font(.title3).foregroundStyle(Color.ash).multilineTextAlignment(.center) }
+            if let cue = card.cue, card.kind != .rest || card.isPaced || card.getsReady { Text(cue).font(.title3).foregroundStyle(Color.ash).multilineTextAlignment(.center) }
             if let next = w.nextName {
                 Text("Next: \(next)").font(.title3.bold()).foregroundStyle(Color.ash).padding(.top, pair == nil ? 6 : 0)
                     .lineLimit(pair == nil ? nil : 1).minimumScaleFactor(0.7)
@@ -200,7 +200,7 @@ struct WorkoutView: View {
                     Button("Next") { controller.next() }.buttonStyle(Primary())
                 }
             } else {
-                Button("Next") { controller.next() }.buttonStyle(Primary())
+                Button(card.isTimed ? "Next" : card.doneLabel) { controller.next() }.buttonStyle(Primary())
             }
             HStack {
                 if !card.swapOptions.isEmpty, card.exerciseId != nil {
@@ -224,6 +224,7 @@ struct WorkoutView: View {
             Text("\(controller.reps) reps").font(.title2.bold()).monospacedDigit()
         }
         .accessibilityLabel("Reps")
+        .accessibilityIdentifier("repsStepper")
     }
 
     private var speed: Double? { controller.workout.mph }

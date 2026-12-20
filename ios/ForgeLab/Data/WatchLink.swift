@@ -91,6 +91,15 @@ final class WatchLink: NSObject {
         send(message)
     }
 
+    private var lastClock: WristClock?
+
+    /// The running set's or rest's clock, for the small countdown on the wrist. Sent only when it changes.
+    func clock(_ clock: WristClock?) {
+        guard clock != lastClock, clock?.isSame(as: lastClock) != true else { return }
+        lastClock = clock
+        send(.clock(clock))
+    }
+
     /// Where this workout went in Apple Health, for the summary.
     private(set) var healthLine: String?
 
@@ -189,6 +198,7 @@ final class WatchLink: NSObject {
         if let max = log.zones?.maxHR { send(.zones(maxHR: max)) }
         if let end = lastRestEnd { send(.restEnds(end)) }
         if let lastNow { send(lastNow) }
+        if let lastClock { send(.clock(lastClock)) }
         waiting?.cancel()
         waiting = Task { [weak self] in
             try? await Task.sleep(for: .seconds(NoHeartRate.patience))
@@ -211,7 +221,7 @@ final class WatchLink: NSObject {
             onPulse()
         case .doneSet:
             onDoneSet()
-        case .restEnds, .end, .discard, .zones, .now:
+        case .restEnds, .end, .discard, .zones, .now, .clock:
             break
         }
     }
