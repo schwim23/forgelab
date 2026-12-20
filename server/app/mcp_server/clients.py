@@ -33,6 +33,7 @@ DOCUMENT_PATH = re.compile(r"/oauth/[A-Za-z0-9_\-/]{1,100}")
 MAX_BYTES = 16_384
 STALE_OK = 24 * 3600  # if claude.ai can't be reached, the last copy does for a day
 
+NAMELESS = "An AI client"  # one that registered without a name
 _documents: dict[str, tuple[float, float, OAuthClientInformationFull]] = {}  # id -> (fresh until, fetched, client)
 
 
@@ -116,7 +117,7 @@ async def register(client: OAuthClientInformationFull) -> None:
     uris = [str(u) for u in client.redirect_uris or []]
     if not uris or not set(uris) <= get_mcp_settings().redirects:
         raise RegistrationError("invalid_redirect_uri", "This server only connects to Claude")
-    name = " ".join((client.client_name or "").split())[:80] or "An AI client"
+    name = " ".join((client.client_name or "").split())[:80] or NAMELESS
     if not await anyio.to_thread.run_sync(store.save_client, client.client_id, name, uris):
         raise RegistrationError("invalid_client_metadata", "Too many clients have registered. Try again tomorrow")
     client.client_secret = client.client_secret_expires_at = None

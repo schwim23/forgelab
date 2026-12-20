@@ -45,7 +45,7 @@ final class AppModel {
     /// doesn't lose the workout.
     private(set) var short: Schemas.PlanOut?
     private(set) var shortProfile = ProfilePick.home
-    /// Workouts saved from Claude and not started yet, newest first.
+    /// Workouts an AI app saved and not started yet, newest first.
     private(set) var saved: [Schemas.PlanOut] = []
     /// Home first, then travel profiles, from GET /profiles.
     var profiles: [Schemas.ProfileOut] = []
@@ -350,7 +350,7 @@ final class AppModel {
         }
     }
 
-    /// The workouts saved from Claude, with what they need to run with no connection.
+    /// The workouts an AI app saved, with what they need to run with no connection.
     func loadSaved() async throws {
         let visit = visit
         switch try await authed().listSavedPlansPlansSavedGet() {

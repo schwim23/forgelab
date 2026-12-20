@@ -17,7 +17,7 @@ from ..planner.short import ShortOptions, build_short
 from ..planner.types import Library, Plan, Structure
 from ..profiles import cardio_mode
 from ..schemas import PlanOut, PlanRequest, RecommendationOut, ShortPlanRequest, SwapOut, SwapRequest
-from ..services import get_settings_row, load_history, load_library, load_person, saved_plans, stretch_for_now
+from ..services import get_settings_row, load_history, load_library, load_person, saved_by, saved_plans, stretch_for_now
 
 log = logging.getLogger("forgelab.plans")
 router = APIRouter(tags=["plans"])
@@ -35,7 +35,7 @@ def recommendation(on: Date | None = Query(None, alias="date"),
 def _plan_out(row: PlanRow) -> PlanOut:
     return PlanOut(id=row.id, plan_date=row.plan_date, seed=row.seed, created_at=row.created_at,
                    warnings=row.options.get("warnings", []),
-                   built_by=row.built_by, coach=row.coach, name=row.options.get("name"),
+                   built_by=row.built_by, coach=row.coach, name=row.options.get("name"), saved_by=saved_by(row),
                    profile=row.options.get("profile", "home"),
                    plan=Plan.model_validate(row.plan_json))
 
@@ -120,7 +120,7 @@ def create_short_plan(body: ShortPlanRequest, db: Session = Depends(get_db)) -> 
 
 
 @router.get("/plans/saved", response_model=list[PlanOut],
-            summary="Workouts saved from Claude and not started yet, newest first")
+            summary="Workouts saved by an AI app and not started yet, newest first")
 def list_saved_plans(db: Session = Depends(get_db)) -> list[PlanOut]:
     """Kept for 14 days. Started like any other plan."""
     return [_plan_out(row) for row in saved_plans(db)]

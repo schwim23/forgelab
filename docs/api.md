@@ -30,7 +30,7 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
 | GET /recommendation | Focus the planner suggests today and why |
 | POST /plans | Build a full session plan |
 | POST /plans/short | Build a ten-minute workout or a five-minute stretch |
-| GET /plans/saved | Workouts saved from Claude and not started yet, newest first |
+| GET /plans/saved | Workouts saved by an AI app and not started yet, newest first |
 | GET /plans/{plan_id} | A plan built earlier |
 | POST /plans/{plan_id}/swap | Two other moves from the same slot |
 | POST /sessions | Start a session from a plan; returns the session id |

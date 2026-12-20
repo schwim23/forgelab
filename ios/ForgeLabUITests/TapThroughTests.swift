@@ -222,6 +222,7 @@ final class TapThroughTests: XCTestCase {
         saved.tap()
         let start = app.buttons["Start the workout"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'From '")).firstMatch.exists)
         if shots { shot("c2-preview") }
         while !start.isHittable { app.swipeUp() }
         if shots { shot("c2-preview-end") }

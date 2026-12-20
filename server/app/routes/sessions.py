@@ -21,7 +21,7 @@ from ..schemas import (
     Best, EventsIn, EventsOut, FinishIn, FinishOut, NextWeight, RunEvent, SessionCreate,
     ReviewOut, SessionOut, SetEvent,
 )
-from ..services import counted_sessions, load_library, saved_by_claude
+from ..services import counted_sessions, load_library, saved_by_ai
 from .coach import review_out
 
 log = logging.getLogger("forgelab.sessions")
@@ -237,7 +237,7 @@ def recap(session_id: uuid.UUID, db: Session = Depends(get_db),
 def delete_session(session_id: uuid.UUID, db: Session = Depends(get_db)) -> None:
     """Everything that adds up workouts reads them live, so it stops counting at once. A weekly review is stored text:
     the ones covering it are written again without it, by the plain rules. Its plan goes too, unless it's one saved
-    from Claude that was started and thrown away: that one is ready to start again."""
+    by an AI app that was started and thrown away: that one is ready to start again."""
     s = _session(db, session_id, lock=True)  # a review being written waits here, then finds nothing to belong to
     day, plan_id, unfinished = local_date(s.started_at), s.plan_id, s.status != "finished"
     counted = any(other.id == s.id for other, _ in counted_sessions(db, day))
@@ -247,7 +247,7 @@ def delete_session(session_id: uuid.UUID, db: Session = Depends(get_db)) -> None
     db.flush()
     plan = db.get(PlanRow, plan_id)
     again = db.scalar(select(SessionRow.id).where(SessionRow.plan_id == plan_id).limit(1))
-    if again is None and not (unfinished and saved_by_claude(plan)):
+    if again is None and not (unfinished and saved_by_ai(plan)):
         db.delete(plan)
         db.flush()
     if counted:

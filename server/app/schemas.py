@@ -259,7 +259,9 @@ class PlanOut(BaseModel):
         "rules", description='"ai" when the coach picked the focus and moves, "rules" otherwise')
     coach: dict | None = Field(None, description="Coach-built plans: reason, picks used and "
                                "dropped, or why it fell back to the rules")
-    name: str | None = Field(None, description="What it's called, if it was saved from Claude")
+    name: str | None = Field(None, description="What it's called, if an AI app saved it")
+    saved_by: str | None = Field(None, description="The AI app that saved it, such as Claude. None if none did, or it "
+                                 "gave no name")
     profile: str = Field("home", description="The equipment profile it was built for")
     plan: Plan
 

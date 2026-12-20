@@ -41,6 +41,7 @@ class Found:
     grant_id: int
     user_id: int
     client_id: str
+    client_name: str
     scopes: list[str]
     resource: str
     expires_at: datetime
@@ -141,7 +142,7 @@ def _find(db: Session, token: str, kind: str) -> tuple[OAuthToken, OAuthGrant] |
 
 
 def _found(token: OAuthToken, grant: OAuthGrant) -> Found:
-    return Found(grant.id, grant.user_id, grant.client_id, grant.scopes, grant.resource, token.expires_at)
+    return Found(grant.id, grant.user_id, grant.client_id, grant.client_name, grant.scopes, grant.resource, token.expires_at)
 
 
 def find_access(token: str) -> Found | None:

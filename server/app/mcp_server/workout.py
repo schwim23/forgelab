@@ -30,7 +30,8 @@ from ..planner.types import Plan, Step
 from ..profiles import HOME
 from ..routes.coach import build_day
 from ..schemas import DayRequest
-from ..services import SAVED_DAYS, get_settings_row
+from ..services import SAVED_DAYS, SAVED_FROM, get_settings_row
+from .auth import client_name
 from .reader import reader
 from .writer import writer
 
@@ -211,9 +212,9 @@ def build(user_id: int, ask: Ask, save_it: bool) -> Built:
             raise ToolError(str(exc.detail)) from exc
     plan = {c: getattr(row, c) for c in ("plan_date", "focus", "minutes", "options", "plan_json", "seed", "built_by",
                                          "coach")}
-    # How the app knows it from a plan of its own (services.saved_plans), and what it calls it.
+    # How the app knows it from a plan of its own (services.saved_plans), and what it calls it. save() adds who saved it.
     named = FOCUS_NAMES[row.focus] + ("" if pid == HOME else f" at {place}")
-    plan["options"] = {**plan["options"], "saved_from": "claude", "name": " ".join((ask.name or "").split()) or named}
+    plan["options"] = {**plan["options"], "saved_from": SAVED_FROM, "name": " ".join((ask.name or "").split()) or named}
     # The coach wrote its reason before the plan was built, so it can promise what isn't there. Say what is, here and in
     # the app.
     plan["coach"] = {**(plan["coach"] or {}), "reason": describe(Plan.model_validate(plan["plan_json"]))}
@@ -247,6 +248,7 @@ def save(user_id: int, workout_id: str, name: str, save_it: bool) -> Built:
         if name := " ".join(name.split()):
             draft.plan["options"] = {**draft.plan["options"], "name": name}
             draft.shown = draft.shown.model_copy(update={"name": name})
+        draft.plan["options"] = {**draft.plan["options"], "saved_by": client_name()}
         with writer(user_id) as db:
             db.add(PlanRow(id=uuid.UUID(workout_id), **draft.plan))
             try:

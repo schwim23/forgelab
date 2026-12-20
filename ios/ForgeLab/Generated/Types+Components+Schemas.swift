@@ -1540,10 +1540,14 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PlanOut/coach`.
             internal var coach: Components.Schemas.PlanOut.CoachPayload?
-            /// What it's called, if it was saved from Claude
+            /// What it's called, if an AI app saved it
             ///
             /// - Remark: Generated from `#/components/schemas/PlanOut/name`.
             internal var name: Swift.String?
+            /// The AI app that saved it, such as Claude. None if none did, or it gave no name
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanOut/saved_by`.
+            internal var savedBy: Swift.String?
             /// The equipment profile it was built for
             ///
             /// - Remark: Generated from `#/components/schemas/PlanOut/profile`.
@@ -1560,7 +1564,8 @@ extension Components {
             ///   - warnings:
             ///   - builtBy: "ai" when the coach picked the focus and moves, "rules" otherwise
             ///   - coach: Coach-built plans: reason, picks used and dropped, or why it fell back to the rules
-            ///   - name: What it's called, if it was saved from Claude
+            ///   - name: What it's called, if an AI app saved it
+            ///   - savedBy: The AI app that saved it, such as Claude. None if none did, or it gave no name
             ///   - profile: The equipment profile it was built for
             ///   - plan:
             internal init(
@@ -1572,6 +1577,7 @@ extension Components {
                 builtBy: Components.Schemas.PlanOut.BuiltByPayload? = nil,
                 coach: Components.Schemas.PlanOut.CoachPayload? = nil,
                 name: Swift.String? = nil,
+                savedBy: Swift.String? = nil,
                 profile: Swift.String? = nil,
                 plan: Components.Schemas.Plan
             ) {
@@ -1583,6 +1589,7 @@ extension Components {
                 self.builtBy = builtBy
                 self.coach = coach
                 self.name = name
+                self.savedBy = savedBy
                 self.profile = profile
                 self.plan = plan
             }
@@ -1595,6 +1602,7 @@ extension Components {
                 case builtBy = "built_by"
                 case coach
                 case name
+                case savedBy = "saved_by"
                 case profile
                 case plan
             }

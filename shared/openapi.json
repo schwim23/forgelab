@@ -904,7 +904,7 @@
         "tags": [
           "plans"
         ],
-        "summary": "Workouts saved from Claude and not started yet, newest first",
+        "summary": "Workouts saved by an AI app and not started yet, newest first",
         "description": "Kept for 14 days. Started like any other plan.",
         "operationId": "list_saved_plans_plans_saved_get",
         "responses": {
@@ -1253,7 +1253,7 @@
           "sessions"
         ],
         "summary": "Delete a workout for good: its sets, runs, heart rate, effort and review",
-        "description": "Everything that adds up workouts reads them live, so it stops counting at once. A weekly review is stored text:\nthe ones covering it are written again without it, by the plain rules. Its plan goes too, unless it's one saved\nfrom Claude that was started and thrown away: that one is ready to start again.",
+        "description": "Everything that adds up workouts reads them live, so it stops counting at once. A weekly review is stored text:\nthe ones covering it are written again without it, by the plain rules. Its plan goes too, unless it's one saved\nby an AI app that was started and thrown away: that one is ready to start again.",
         "operationId": "delete_session_sessions__session_id__delete",
         "security": [
           {
@@ -3519,7 +3519,19 @@
               }
             ],
             "title": "Name",
-            "description": "What it's called, if it was saved from Claude"
+            "description": "What it's called, if an AI app saved it"
+          },
+          "saved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved By",
+            "description": "The AI app that saved it, such as Claude. None if none did, or it gave no name"
           },
           "profile": {
             "type": "string",

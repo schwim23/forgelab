@@ -111,6 +111,12 @@ def _back(params: AuthorizationParams, **answer: str) -> str:
     return construct_redirect_uri(str(params.redirect_uri), state=params.state, iss=_issuer(), **answer)
 
 
+class ClientToken(AccessToken):
+    """An access token, and the name the AI app it was given to registered with."""
+
+    client_name: str = ""
+
+
 class Provider:
     """What the SDK's OAuth endpoints ask."""
 
@@ -130,7 +136,7 @@ class Provider:
         resource = get_mcp_settings().resource
         if params.resource and params.resource.rstrip("/") != resource:
             raise AuthorizeError("invalid_target", f"This server is {resource}")
-        waiting = SignIn(client.client_id, client.client_name or "An AI client", params,
+        waiting = SignIn(client.client_id, client.client_name or clients.NAMELESS, params,
                          time.monotonic() + SIGN_IN_SECONDS)
         return f"{_issuer()}{CONSENT_PATH}?request={self.asked.add(waiting)}"
 
@@ -191,7 +197,8 @@ class Provider:
         if not token.startswith("flma_"):
             return None
         found = await anyio.to_thread.run_sync(store.find_access, token)
-        return found and AccessToken(
+        return found and ClientToken(
+            client_name=found.client_name,
             token=token, client_id=found.client_id, scopes=found.scopes, resource=found.resource,
             expires_at=int(found.expires_at.timestamp()), subject=str(found.user_id))
 
