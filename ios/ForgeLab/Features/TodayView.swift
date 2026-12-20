@@ -13,6 +13,7 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     if let health = app.health { Problem(text: health) }
                     recommendation
+                    HeartCard()
                     savedWorkouts
                     shorter
                     Week(history: app.history, names: app.classNames)
@@ -37,6 +38,7 @@ struct TodayView: View {
                 Text(rec.restDay ? "Rest day" : "Recommended").font(.subheadline.bold()).foregroundStyle(Color.ember)
                 Text("\(rec.focus.rawValue.focusName), \(rec.minutes) minutes").font(.largeTitle.bold())
                 Text(rec.reason).foregroundStyle(Color.ash)
+                ReadinessLine()
                 if !rec.legsReady { Text("Legs need more rest: no leg-heavy work today.").font(.callout).foregroundStyle(Color.ash) }
                 Button("Start") {
                     app.request.focus = rec.focus
@@ -137,6 +139,7 @@ struct TodayView: View {
         }
         try? await app.loadSaved()
         await app.queue.flush()
+        Task { await app.heart.sync() }  // not part of the refresh: the first one can take a while
     }
 }
 

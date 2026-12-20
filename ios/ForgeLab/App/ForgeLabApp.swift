@@ -63,6 +63,7 @@ struct Root: View {
                 try? await app.loadSettings()
                 try? await app.loadSaved()  // one just saved from Claude, say
                 await app.queue.flush()
+                await app.heart.sync()
             }
         }
         // Anything still waiting goes out once the server is back.

@@ -18,6 +18,10 @@ final class Cached {
 final class AppModel {
     let context: ModelContext
     private(set) var queue: SyncQueue!
+    /// Heart data from Apple Health, for readiness and trends.
+    private(set) var heart: HeartSync!
+    /// The day low readiness was told not to count.
+    var plannedAsNormal: String?
     private(set) var token: String?
     /// Who's signed in. Kept on the phone, so it's known with no connection. Nil with a token is an app
     /// updated from before sign-in that hasn't reached the server since: it's the owner's.
@@ -86,7 +90,7 @@ final class AppModel {
     enum Tab: Hashable { case today, build, coach, history }
 
     init(context: ModelContext, defaults: UserDefaults = .standard, transport: (any ClientTransport)? = nil,
-         photos: ExercisePhotos = ExercisePhotos()) {
+         photos: ExercisePhotos = ExercisePhotos(), health: (any HeartSource)? = HeartSync.phoneSource) {
         defer {
             cast.setUp()
             TVSceneDelegate.app = self
@@ -101,6 +105,7 @@ final class AppModel {
             guard let self, let client = self.client else { return nil }
             return APIUploader(client: client)
         }
+        heart = HeartSync(app: self, defaults: defaults, source: health)
         if token != nil || me != nil { readCache() }
         watchAccount.send(token: token, me: me)
         watch.listen()
@@ -275,6 +280,7 @@ final class AppModel {
         reviews = signedIn ? load("reviews") : nil
         settings = signedIn ? load("settings") : nil
         coachStatus = nil
+        plannedAsNormal = nil
         tab = .today
         request = Self.newRequest
         request.profile = startProfile
@@ -293,6 +299,7 @@ final class AppModel {
     private static func wipe(_ context: ModelContext, _ defaults: UserDefaults) {
         Keychain.save("")
         defaults.removeObject(forKey: "me")
+        HeartSync.wipe(defaults)
         try? context.delete(model: Cached.self)
         try? context.delete(model: Outbox.self)
         try? context.save()
@@ -401,6 +408,7 @@ final class AppModel {
         var request = request
         request.date = Date().day
         request.profile = request.profile ?? ProfilePick.home
+        request.useReadiness = useReadiness
         // Distance per round is a treadmill thing; bike and bodyweight intervals are timed.
         if request.run == false || (profile.map { $0.cardio != .treadmill } ?? false) { request.runDistanceMi = nil }
         let visit = visit
@@ -518,6 +526,7 @@ final class AppModel {
     func shapeDay(_ day: Schemas.DayRequest) async throws {
         var day = day
         day.date = Date().day
+        day.useReadiness = useReadiness
         day.profile = day.profile ?? request.profile ?? ProfilePick.home
         let visit = visit
         switch try await coachClient().coachDayCoachDayPost(body: .json(day)) {

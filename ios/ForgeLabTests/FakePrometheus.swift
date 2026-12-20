@@ -56,7 +56,9 @@ final class TestPhone {
     }
 
     /// Opens the app; a second call is a relaunch.
-    func launch() -> AppModel { AppModel(context: container.mainContext, defaults: defaults, transport: server, photos: ExercisePhotos(folder: photos)) }
+    func launch(health: (any HeartSource)? = nil) -> AppModel {
+        AppModel(context: container.mainContext, defaults: defaults, transport: server, photos: ExercisePhotos(folder: photos), health: health)
+    }
 
     static func me(_ id: Int, _ name: String, owner: Bool = false) -> Schemas.MeOut {
         .init(id: id, name: name, isOwner: owner, identities: [])
