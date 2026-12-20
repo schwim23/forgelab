@@ -121,7 +121,7 @@ def test_every_move_has_photos_or_ai_images(lib):
     photos = photo_map()
     assert AI_IMAGES <= set(photos.none)
     pictured = set(photos.photos) | AI_IMAGES
-    short = {e.id for e in lib.exercises.values() if any("/" in t or t in ("finish", "burst") for t in e.tags)}
+    short = {e.id for e in lib.exercises.values() if e.active and any("/" in t or t in ("finish", "burst") for t in e.tags)}
     assert short <= pictured, short - pictured
     for where in places(lib):
         history = History()
@@ -131,7 +131,8 @@ def test_every_move_has_photos_or_ai_images(lib):
                 shown = ids(plan) | {o.exercise_id for s in steps(plan) for o in s.swap_options}
                 assert shown <= pictured, shown - pictured
                 # what has no picture is a treadmill or a bike
-                assert all(s.exercise_id or s.zone or s.name in ("Next: the treadmill", "Next: the bike")
+                assert all(s.exercise_id or s.zone or s.name in ("Next: the treadmill", "Next: the bike",
+                                                                 "Next: easy jumping jacks")
                            for s in steps(plan))
                 history = after(history, plan, DAY + timedelta(days=i))
 
@@ -266,7 +267,7 @@ def test_every_stretch_has_three_cues_and_every_region_three_choices(lib):
     for style, regions in (("primer", PRIMER_REGIONS), ("cooldown", COOLDOWN_REGIONS), ("reset", RESET_REGIONS)):
         for region in regions:
             moves = [e for e in lib.exercises.values() if f"{style}/{region}" in e.tags]
-            assert len([e for e in moves if bare.has_kit(e)]) >= 3, (style, region)
+            assert len([e for e in moves if e.active and bare.has_kit(e)]) >= 3, (style, region)
             assert all(len(e.cues) == 3 and "breath" in e.cues[2].lower() for e in moves), region
 
 
@@ -314,10 +315,10 @@ def test_they_do_not_count_as_hard_or_leg_days_or_change_the_main_lifts(lib):
         assert "strength" not in done.days[-1].moves.values()
 
 
-def test_the_longer_sessions_never_pick_the_short_ones_moves(lib):
-    only_short = {e.id for e in lib.exercises.values()
-                  if e.slot == "burst" or (e.slot in ("warmup", "stretch") and not {"upper", "lower", "full", "core"} & set(e.tags))}
-    assert len(only_short) == 44
+def test_the_longer_sessions_never_pick_the_bursts_or_the_ones_for_a_desk(lib):
+    only_short = {e.id for e in lib.exercises.values() if e.slot == "burst" or (
+        e.slot == "stretch" and not any(t.startswith("cooldown/") for t in e.tags)) or e.tags == ("reset/active",)}
+    assert len(only_short) == 15
     for focus in ("upper", "lower", "full", "core"):
         for i in range(15):
             plan = build_plan(PlanOptions(focus, 60), lib, History(), OWNER, DAY + timedelta(days=i)).plan

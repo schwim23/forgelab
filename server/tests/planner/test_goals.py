@@ -102,9 +102,10 @@ def test_the_spoken_lines_use_your_own_numbers(lib):
 
 # What the planner gave the owner before any of this was per person (commit c3bc4b9): 960 plans, with
 # their seeds and warnings, and 60 days of recommendations. Recorded again when the short sessions' moves came in:
-# the same plans, with new cues for the warm-ups and stretches.
-LIBRARY = "38d53b36ba095f04"
-PLANS = "9fe52c1271235ec977d06ab9a2484fa7fae4ffd33a72aed7738e751d3db24742"
+# the same plans, with new cues for the warm-ups and stretches. And again with the new warm-ups and cool-downs: every
+# session kept its strength and circuit moves; only rests and lengths moved to make room.
+LIBRARY = "dd1edc9a2be0d126"
+PLANS = "b6a7f3a456e9bffe267edf8c03e7bab4f9ce371fb2673fd4e08c956f1feb08ae"
 RECOMMENDATIONS = "ea9e01bb4158f0b2f2ed88a6981d7e4803155d5bf0371f0c6107168c4be2607a"
 
 

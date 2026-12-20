@@ -31,12 +31,14 @@ ROUTES = {
     ("GET", "/recommendation"): OWN_LIST,
     ("POST", "/plans"): OWN_WRITE,
     ("POST", "/plans/short"): OWN_WRITE,
+    ("GET", "/plans/saved"): OWN_LIST,
     ("GET", "/plans/{plan_id}"): OTHERS_ID,
     ("POST", "/plans/{plan_id}/swap"): OTHERS_ID,
     ("POST", "/sessions"): OTHERS_ID,
     ("POST", "/sessions/{session_id}/events"): OTHERS_ID,
     ("POST", "/sessions/{session_id}/finish"): OTHERS_ID,
     ("POST", "/sessions/{session_id}/recap"): OTHERS_ID,
+    ("DELETE", "/sessions/{session_id}"): OTHERS_ID,
     ("POST", "/outside"): OWN_WRITE,
     ("GET", "/history"): OWN_LIST,
     ("GET", "/export/workouts.csv"): OWN_LIST,
@@ -142,6 +144,7 @@ def test_someone_elses_ids_are_404_and_change_nothing(client, auth, member, owne
             {"type": "note", "client_id": "x", "text": "hi"}]}),
         ("POST", "/sessions/{session_id}/finish"): (f"/sessions/{sess}/finish", {"effort_rpe": 1}),
         ("POST", "/sessions/{session_id}/recap"): (f"/sessions/{sess}/recap", None),
+        ("DELETE", "/sessions/{session_id}"): (f"/sessions/{sess}", None),
         ("POST", "/coach/reviews/{review_id}/suggestions/{index}/accept"): (
             f"/coach/reviews/{review}/suggestions/0/accept", None),
         ("POST", "/coach/reviews/{review_id}/suggestions/{index}/dismiss"): (
@@ -164,7 +167,7 @@ def test_someone_elses_ids_are_404_and_change_nothing(client, auth, member, owne
 def test_lists_show_only_your_own(client, auth, member, owner_data):
     ana = member()
     urls = [path for (_, path), how in ROUTES.items() if how == OWN_LIST]
-    assert len(urls) == 6
+    assert len(urls) == 7
     for url in urls:
         assert client.get(url, headers=ana).status_code == 200
     h = client.get("/history", headers=ana).json()

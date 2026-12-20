@@ -1,6 +1,7 @@
 import logging
 import random
 import uuid
+from dataclasses import asdict
 from datetime import date as Date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -13,10 +14,10 @@ from ..planner import PlanError, PlanOptions, build_plan, recommend, swap_option
 from ..planner.builder import find_step, move_step
 from ..planner.progression import next_target
 from ..planner.short import ShortOptions, build_short
-from ..planner.types import Library, Plan
+from ..planner.types import Library, Plan, Structure
 from ..profiles import cardio_mode
 from ..schemas import PlanOut, PlanRequest, RecommendationOut, ShortPlanRequest, SwapOut, SwapRequest
-from ..services import get_settings_row, load_history, load_library, load_person, stretch_for_now
+from ..services import get_settings_row, load_history, load_library, load_person, saved_plans, stretch_for_now
 
 log = logging.getLogger("forgelab.plans")
 router = APIRouter(tags=["plans"])
@@ -34,7 +35,8 @@ def recommendation(on: Date | None = Query(None, alias="date"),
 def _plan_out(row: PlanRow) -> PlanOut:
     return PlanOut(id=row.id, plan_date=row.plan_date, seed=row.seed, created_at=row.created_at,
                    warnings=row.options.get("warnings", []),
-                   built_by=row.built_by, coach=row.coach,
+                   built_by=row.built_by, coach=row.coach, name=row.options.get("name"),
+                   profile=row.options.get("profile", "home"),
                    plan=Plan.model_validate(row.plan_json))
 
 
@@ -52,7 +54,7 @@ def _check_skip(body: PlanRequest | ShortPlanRequest, lib: Library) -> None:
 
 
 def build(db: Session, body: PlanRequest, lib: Library | None = None,
-          built_by: str = "rules", coach: dict | None = None) -> PlanRow:
+          built_by: str = "rules", coach: dict | None = None, structure: Structure | None = None) -> PlanRow:
     """Build with the planner rules, without storing it. The coach comes through here too, with its
     picks in `lib.prefer`, so every plan obeys the same rules whoever asked for it."""
     on = body.date or today()
@@ -65,7 +67,7 @@ def build(db: Session, body: PlanRequest, lib: Library | None = None,
         pre_warnings.append(f"Easier week until {easy_until:%a %b %-d} (a coach suggestion you accepted).")
     opts = PlanOptions(focus=body.focus, minutes=body.minutes, run=body.run,
                        run_distance_mi=body.run_distance_mi, intensity=intensity,
-                       skip=frozenset(body.skip), cardio=cardio_mode(lib.kit))
+                       skip=frozenset(body.skip), cardio=cardio_mode(lib.kit), structure=structure)
     try:
         result = build_plan(opts, lib, load_history(db, on, body.profile, lib), load_person(db), on,
                             body.seed)
@@ -75,7 +77,10 @@ def build(db: Session, body: PlanRequest, lib: Library | None = None,
     options = body.model_dump(mode="json", exclude={"date", "seed"})
     options["intensity"] = intensity
     options["warnings"] = warnings
-    return PlanRow(plan_date=on, focus=body.focus, minutes=body.minutes, options=options,
+    if structure:  # the app shows what couldn't be done with the other warnings
+        options |= {"minutes": structure.minutes, "structure": asdict(structure), "couldnt": result.couldnt,
+                    "warnings": [*(f"Not as asked. {c}" for c in result.couldnt), *warnings]}
+    return PlanRow(plan_date=on, focus=body.focus, minutes=structure.minutes if structure else body.minutes, options=options,
                    plan_json=result.plan.model_dump(mode="json"), seed=result.seed,
                    built_by=built_by, coach=coach)
 
@@ -112,6 +117,13 @@ def create_short_plan(body: ShortPlanRequest, db: Session = Depends(get_db)) -> 
     options |= {"style": result.plan.style, "intensity": "standard", "warnings": result.warnings}
     return store(db, PlanRow(plan_date=on, focus=body.kind, minutes=result.plan.minutes, options=options,
                              plan_json=result.plan.model_dump(mode="json"), seed=result.seed, built_by="rules"))
+
+
+@router.get("/plans/saved", response_model=list[PlanOut],
+            summary="Workouts saved from Claude and not started yet, newest first")
+def list_saved_plans(db: Session = Depends(get_db)) -> list[PlanOut]:
+    """Kept for 14 days. Started like any other plan."""
+    return [_plan_out(row) for row in saved_plans(db)]
 
 
 @router.get("/plans/{plan_id}", response_model=PlanOut, summary="A plan built earlier")

@@ -11,6 +11,7 @@ from .types import PaceZones, Step
 ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
         "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen",
         "seventeen", "eighteen", "nineteen"]
+COOL_WALK_MPH = 3.0  # a cool-down walk is slower than a brisk one; someone who walks slower keeps their own
 TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
 
 
@@ -63,8 +64,9 @@ def distance_run(zones: PaceZones, zone: str, distance_mi: float, name: str | No
     )
 
 
-def timed_run(zones: PaceZones, zone: str, seconds: int, name: str, cue: str | None = None) -> Step:
-    mph = target_speed(zones, zone)
+def timed_run(zones: PaceZones, zone: str, seconds: int, name: str, cue: str | None = None,
+              mph: float | None = None) -> Step:
+    mph = mph or target_speed(zones, zone)
     return Step(
         type="run",
         name=name,
@@ -81,6 +83,32 @@ def _say_seconds(s: int) -> str:
         m = s // 60
         return "one minute" if m == 1 else f"{say_int(m)} minutes"
     return f"{say_int(s)} seconds"
+
+
+def set_seconds(step: Step, seconds: int) -> None:
+    step.seconds = int(seconds)
+    if step.target_mph:
+        step.distance_mi = round(step.target_mph * seconds / 3600, 3)
+
+
+def incline_walk(zones: PaceZones, seconds: int, incline_pct: int) -> Step:
+    step = timed_run(zones, "walk", seconds, "Incline walk",
+                     f"Incline walk at {say_speed(target_speed(zones, 'walk'))}, {say_int(incline_pct)} percent grade")
+    step.incline_pct = incline_pct
+    return step
+
+
+def cool_walk(zones: PaceZones, mode: str, seconds: int) -> Step:
+    """The easy walk that starts a cool-down."""
+    if mode != "treadmill":
+        return cardio(zones, mode, "walk", seconds, "Cool-down walk")
+    return timed_run(zones, "walk", seconds, "Cool-down walk", "Easy walk to bring the heart rate down",
+                     min(COOL_WALK_MPH, target_speed(zones, "walk")))
+
+
+def edge_mode(mode: str, away: bool) -> str:
+    """How a warm-up or cool-down moves: never on the home gym's bike. A hotel's bike is fine."""
+    return "bodyweight" if mode == "bike" and not away else mode
 
 
 # --------------------------------------------------------------------------- travel cardio

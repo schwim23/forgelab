@@ -19,7 +19,8 @@ import random
 from dataclasses import dataclass, field
 from datetime import date
 
-from . import pace, slots
+from . import edges, pace, slots
+from .edges import MIN_EDGE_S, STRETCH_HOLD_S, STRETCH_TRANSITION_S
 from .person import Person
 from .progression import next_target
 from .recovery import LEG_HEAVY_FOCI, class_tomorrow, legs_ready, sprint_allowed
@@ -29,7 +30,7 @@ from .types import (
 )
 
 MINUTES = (20, 30, 45, 60)
-PART_ORDER = ("warmup", "strength", "circuit", "finisher", "cooldown")
+PART_ORDER = ("warmup", "strength", "circuit", "run", "finisher", "cooldown")
 INTENSITIES = ("easier", "standard", "harder")
 RUN_DISTANCES = (0.25, 0.5)
 
@@ -63,7 +64,6 @@ LOWER_BODY_SLOTS = frozenset({"squat", "hinge", "single_leg", "glute"})
 
 # Time model, in seconds.
 TOLERANCE_S = 60
-MIN_EDGE_S = 180            # warm-up and cool-down shrink to 3 minutes but never go
 MAX_CIRCUIT_ROUNDS = 8
 MAX_FINISHER_ROUNDS = 4
 CIRCUIT_TRANSITION_S = 15   # walking to the next move in a circuit
@@ -71,9 +71,6 @@ RUN_TRANSITION_S = 30       # getting on and off the treadmill inside a circuit
 STRENGTH_SETUP_S = 45       # loading and setting up each main lift
 SECONDS_PER_REP = 3
 CARRY_SET_S = 45
-STRETCH_TRANSITION_S = 10
-WARMUP_MOVE_S = 30
-STRETCH_HOLD_S = 30
 
 
 @dataclass
@@ -81,6 +78,7 @@ class BuildResult:
     plan: Plan
     seed: int
     warnings: list[str] = field(default_factory=list)
+    couldnt: list[str] = field(default_factory=list)  # what was asked for and isn't in it, and why (structure.py)
 
 
 class PlanError(ValueError):
@@ -156,7 +154,7 @@ def default_seed(opts: PlanOptions, on: date) -> int:
     key = "|".join([
         on.isoformat(), opts.focus, str(opts.minutes), str(opts.run),
         str(opts.run_distance_mi), opts.intensity, ",".join(sorted(opts.skip)),
-    ] + ([opts.cardio] if opts.cardio != "treadmill" else []))
+    ] + ([opts.cardio] if opts.cardio != "treadmill" else []) + ([repr(opts.structure)] if opts.structure else []))
     return int(hashlib.sha256(key.encode()).hexdigest()[:12], 16)
 
 
@@ -188,12 +186,6 @@ def _get(parts: list[Part], kind: str) -> Part | None:
     return next((p for p in parts if p.kind == kind), None)
 
 
-def _set_run_seconds(step: Step, seconds: int) -> None:
-    step.seconds = int(seconds)
-    if step.target_mph:
-        step.distance_mi = round(step.target_mph * seconds / 3600, 3)
-
-
 def validate(opts: PlanOptions) -> None:
     if opts.focus not in FOCI:
         raise PlanError(f"focus must be one of {', '.join(FOCI)}")
@@ -208,41 +200,6 @@ def validate(opts: PlanOptions) -> None:
 
 
 # --------------------------------------------------------------------------- parts
-
-
-def _warmup(focus: str, budget_s: int, lib: Library, zones: PaceZones, rng: random.Random,
-            skip: frozenset[str], mode: str = "treadmill") -> Part:
-    count = 4 if budget_s >= 360 else 3
-    moves = slots.pick_simple("warmup", focus, count, lib, rng, skip)
-    move_steps = [
-        Step(type="stretch", exercise_id=ex.id, name=ex.name,
-             cue=rng.choice(ex.cues) if ex.cues else None,
-             reps_low=ex.rep_low, reps_high=ex.rep_high,
-             seconds=WARMUP_MOVE_S // 2 if ex.unilateral else WARMUP_MOVE_S)
-        for ex in moves
-    ]
-    moves_s = sum(estimate_step(s, lib) for s in move_steps)
-    treadmill_s = max(120, budget_s - moves_s)
-    walk = pace.cardio(zones, mode, "walk", 60, "Walk",
-                       f"Walk to warm up, {pace.say_speed(pace.target_speed(zones, 'walk'))}"
-                       if mode == "treadmill" else None)
-    jog = pace.cardio(zones, mode, "easy", treadmill_s - 60, "Easy jog")
-    return Part(kind="warmup", minutes=0, steps=[walk, jog, *move_steps])
-
-
-def _cooldown(focus: str, budget_s: int, lib: Library, zones: PaceZones, rng: random.Random,
-              skip: frozenset[str], mode: str = "treadmill") -> Part:
-    moves = slots.pick_simple("stretch", focus, 4, lib, rng, skip)
-    stretch_steps = [
-        Step(type="stretch", exercise_id=ex.id, name=ex.name,
-             cue=rng.choice(ex.cues) if ex.cues else None, seconds=STRETCH_HOLD_S)
-        for ex in moves
-    ]
-    stretch_s = sum(estimate_step(s, lib) for s in stretch_steps)
-    walk_s = max(60, budget_s - stretch_s)
-    walk = pace.cardio(zones, mode, "walk", walk_s, "Cool-down walk",
-                       "Easy walk to bring the heart rate down" if mode == "treadmill" else None)
-    return Part(kind="cooldown", minutes=0, steps=[walk, *stretch_steps])
 
 
 def _strength(mains: list[Exercise], pairs: list[Exercise | None], budget_s: int,
@@ -306,10 +263,8 @@ def _finisher(opts: PlanOptions, budget_s: int, zones: PaceZones, person: Person
         return Part(kind="finisher", minutes=0, steps=[run])
     if (class_tomorrow(history, on) or opts.intensity == "easier"
             or opts.focus == "lower" or budget_s < 240):
-        walk = pace.cardio(zones, opts.cardio, "walk", budget_s, "Incline walk",
-                           f"Incline walk at {pace.say_speed(pace.target_speed(zones, 'walk'))}, "
-                           f"{pace.say_int(person.incline_pct)} percent grade"
-                           if opts.cardio == "treadmill" else None)
+        walk = (pace.incline_walk(zones, budget_s, person.incline_pct) if opts.cardio == "treadmill"
+                else pace.cardio(zones, opts.cardio, "walk", budget_s, "Incline walk"))
         return Part(kind="finisher", minutes=0, steps=[walk])
     if opts.intensity == "harder" and opts.focus in ("full", "core") and sprint_allowed(history, on):
         steps = [pace.cardio(zones, opts.cardio, "sprint", 20, "Sprint"),
@@ -327,17 +282,15 @@ def _shrink_edge(part: Part, lib: Library) -> bool:
     est = estimate_part(part, lib)
     if est <= MIN_EDGE_S:
         return False
-    moves = [s for s in part.steps if s.type == "stretch"]
-    if len(moves) > 1:
-        last = moves[-1]
-        if est - estimate_step(last, lib) >= MIN_EDGE_S:
-            part.steps.remove(last)
-            return True
+    drop = edges.droppable(part, lib)
+    if drop and est - sum(estimate_step(s, lib) for s in drop) >= MIN_EDGE_S:
+        part.steps = [s for s in part.steps if s not in drop]
+        return True
     runs = sorted((s for s in part.steps if s.type == "run"), key=lambda s: -(s.seconds or 0))
     for run in runs:
         cut = min(15, est - MIN_EDGE_S, (run.seconds or 0) - 30)
         if cut > 0:
-            _set_run_seconds(run, (run.seconds or 0) - cut)
+            pace.set_seconds(run, (run.seconds or 0) - cut)
             return True
     return False
 
@@ -347,7 +300,7 @@ def cut_once(parts: list[Part], lib: Library) -> bool:
     fin = _get(parts, "finisher")
     if fin:
         if len(fin.steps) == 1 and (fin.steps[0].seconds or 0) > 60:
-            _set_run_seconds(fin.steps[0], fin.steps[0].seconds - 60)
+            pace.set_seconds(fin.steps[0], fin.steps[0].seconds - 60)
         elif fin.rounds > 1:
             fin.rounds -= 1
         else:
@@ -384,14 +337,14 @@ def cut_once(parts: list[Part], lib: Library) -> bool:
 
 
 def _grow_once(parts: list[Part], lib: Library, target_s: int, rest_cap: int,
-               max_sets: int) -> bool:
+               max_sets: int, max_rounds: int = MAX_CIRCUIT_ROUNDS) -> bool:
     """Add time in this order: a circuit round, a strength set, a finisher interval, circuit
     rest, and last an easy cool-down walk. Never past target + tolerance."""
     total = sum(estimate_part(p, lib) for p in parts)
     room = target_s + TOLERANCE_S - total
     need = target_s - total
     cir = _get(parts, "circuit")
-    if cir and cir.rounds < MAX_CIRCUIT_ROUNDS and estimate_part(cir, lib) // cir.rounds <= room:
+    if cir and cir.rounds < max_rounds and estimate_part(cir, lib) // cir.rounds <= room:
         cir.rounds += 1
         return True
     st = _get(parts, "strength")
@@ -408,7 +361,7 @@ def _grow_once(parts: list[Part], lib: Library, target_s: int, rest_cap: int,
             and estimate_part(fin, lib) // fin.rounds <= room):
         fin.rounds += 1
         return True
-    if cir:
+    if cir and cir.rounds > 1:  # nobody rests after the only round
         rest = next((s for s in cir.steps if s.type == "rest"), None)
         if (rest is None or (rest.seconds or 0) < rest_cap) and cir.rounds * 15 <= room:
             if rest is None:
@@ -420,18 +373,18 @@ def _grow_once(parts: list[Part], lib: Library, target_s: int, rest_cap: int,
     walk = next((s for s in cd.steps if s.type == "run"), None) if cd else None
     add = int(min(need, room))
     if walk and add > 0:
-        _set_run_seconds(walk, (walk.seconds or 0) + add)
+        pace.set_seconds(walk, (walk.seconds or 0) + add)
         return True
     return False
 
 
 def fit(parts: list[Part], target_s: int, lib: Library, rest_cap: int = 120,
-        max_sets: int = 4) -> None:
+        max_sets: int = 4, max_rounds: int = MAX_CIRCUIT_ROUNDS) -> None:
     while sum(estimate_part(p, lib) for p in parts) > target_s + TOLERANCE_S:
         if not cut_once(parts, lib):
             break
     while sum(estimate_part(p, lib) for p in parts) < target_s - TOLERANCE_S:
-        if not _grow_once(parts, lib, target_s, rest_cap, max_sets):
+        if not _grow_once(parts, lib, target_s, rest_cap, max_sets, max_rounds):
             break
 
 
@@ -459,6 +412,9 @@ def build_plan(opts: PlanOptions, lib: Library, history: History, person: Person
     validate(opts)
     zones = person.zones
     seed = default_seed(opts, on) if seed is None else int(seed)
+    if opts.structure:
+        from .structure import build_structured  # it builds with this file's pieces
+        return build_structured(opts, lib, history, person, on, seed)
     rng = random.Random(seed)
     budget = {k: v * 60 for k, v in person.style.budgets[opts.minutes].items()}
     warnings: list[str] = []
@@ -507,7 +463,9 @@ def build_plan(opts: PlanOptions, lib: Library, history: History, person: Person
             in_plan.add(ex.id)
             patterns.add(ex.pattern)
 
-    parts: list[Part] = [_warmup(opts.focus, budget["warmup"], lib, zones, rng, opts.skip, opts.cardio)]
+    doing = [*mains, *circuit_moves]
+    parts: list[Part] = [edges.warmup(opts.focus, budget["warmup"], lib, person, history, on, rng, opts.skip,
+                                      opts.cardio, opts.run, doing)]
     if mains:
         parts.append(_strength(mains, pairs, budget["strength"], opts.intensity, person, lib, rng))
     if circuit_moves or opts.run:
@@ -515,11 +473,19 @@ def build_plan(opts: PlanOptions, lib: Library, history: History, person: Person
     fin = _finisher(opts, budget["finisher"], zones, person, history, on)
     if fin:
         parts.append(fin)
-    parts.append(_cooldown(opts.focus, budget["cooldown"], lib, zones, rng, opts.skip, opts.cardio))
+    cooldown, spare = edges.cooldown(opts.focus, budget["cooldown"], lib, person, history, on, rng, opts.skip,
+                                     opts.cardio, opts.run, [*doing, *(p for p in pairs if p)])
+    parts.append(cooldown)
 
     fit(parts, opts.minutes * 60, lib, rest_cap=_rest_cap(opts, person),
         max_sets=3 if opts.intensity == "easier" else 4)
+    edges.fill(cooldown, spare, lib)
+    return BuildResult(plan=dress(opts, parts, lib, history, on, rng, in_plan), seed=seed, warnings=warnings)
 
+
+def dress(opts: PlanOptions, parts: list[Part], lib: Library, history: History, on: date, rng: random.Random,
+          in_plan: set[str]) -> Plan:
+    """The finished plan: weights, swaps, the gym's own names, and minutes."""
     # weights from double progression, and swap options for every move
     for part in parts:
         if part.kind not in ("strength", "circuit"):
@@ -544,21 +510,22 @@ def build_plan(opts: PlanOptions, lib: Library, history: History, person: Person
 
     plan = Plan(focus=opts.focus, minutes=0, parts=parts)
     _finalize(plan, lib)
-    return BuildResult(plan=plan, seed=seed, warnings=warnings)
+    return plan
 
 
 def name_for_the_gym(parts: list[Part]) -> None:
-    """Away from home the PowerBlock moves are plain dumbbell moves."""
+    """Away from home the PowerBlock moves are plain dumbbell moves, and the FT2 is the cable machine."""
     for part in parts:
         for step in part.steps:
-            step.name = step.name.replace("PowerBlock", "Dumbbell")
+            step.name = step.name.replace("PowerBlock", "Dumbbell").replace("the FT2", "the cable machine")
             for o in step.swap_options:
                 o.name = o.name.replace("PowerBlock", "Dumbbell")
 
 
 def plan_moves(plan: Plan) -> dict[str, str]:
-    """exercise id -> part it was planned in ("strength", "strength_pair", "circuit"). A short session's are
-    "quick" (so a main lift's two weeks aren't touched) and "stretch", which is how its moves rotate."""
+    """exercise id -> part it was planned in ("strength", "strength_pair", "circuit"), and "warmup" or "stretch" for
+    what's in the warm-up and cool-down, which is how those rotate. A short session's are "quick" (so a main lift's
+    two weeks aren't touched) and "stretch"."""
     moves: dict[str, str] = {}
     if plan.exact:
         for part in plan.parts:
@@ -578,6 +545,11 @@ def plan_moves(plan: Plan) -> dict[str, str]:
             for s in part.steps:
                 if s.exercise_id:
                     moves[s.exercise_id] = "circuit"
+    for part in plan.parts:
+        if part.kind in ("warmup", "cooldown"):
+            for s in part.steps:
+                if s.exercise_id:  # the ramp set's lift is there already
+                    moves.setdefault(s.exercise_id, "warmup" if part.kind == "warmup" else "stretch")
     return moves
 
 

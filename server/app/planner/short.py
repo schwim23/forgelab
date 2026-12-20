@@ -19,8 +19,9 @@ from datetime import date
 
 from . import pace
 from .builder import BuildResult, PlanError, name_for_the_gym
+from .edges import CARDIO_REGIONS, COOLDOWN_REGIONS, SLOT_REGIONS, lighter, ramp_set
 from .person import Person
-from .progression import next_target, snap_powerblock
+from .progression import next_target
 from .recovery import class_tomorrow, legs_ready, sprint_allowed
 from .slots import FAVORITE_BIAS, stations_ok
 from .types import Exercise, History, Library, Part, Plan, Step, SwapOption
@@ -46,7 +47,7 @@ HOLD, HOLD_SWITCH = 30, 5                   # cool-down: four muscles, two 30-se
 
 BURST_MAX_HR = 0.85
 REPS = (8, 12)
-RAMP_LOAD, CIRCUIT_LOAD = 0.5, 0.8          # of the working weight
+CIRCUIT_LOAD = 0.8                          # of the working weight
 
 # Lower and upper body take turns, so one rests while the other works; the two sets of pairs alternate.
 PAIRS = (
@@ -60,15 +61,6 @@ UPPER_CIRCUIT = (("horizontal_push",), ("row", "vertical_pull"), ("vertical_push
 WARMUP_REGIONS = (("feet",), ("shoulders", "upper_back"), ("legs", "hinge", "hips"))
 PRIMER_REGIONS = ("feet", "shoulders", "upper_back", "legs", "hinge", "hips")
 RESET_REGIONS = ("neck", "chest", "active", "back", "hips", "active")
-COOLDOWN_REGIONS = ("quads", "hamstrings", "chest", "back", "glutes", "calves", "shoulders", "core")
-# What a slot works, for the cool-down after it.
-SLOT_REGIONS = {
-    "horizontal_push": ("chest", "shoulders"), "vertical_push": ("shoulders",), "accessory": ("shoulders",),
-    "row": ("back",), "vertical_pull": ("back",), "squat": ("quads", "glutes"), "single_leg": ("quads", "glutes"),
-    "hinge": ("hamstrings", "glutes"), "glute": ("glutes",), "core": ("core",), "carry": ("back", "shoulders"),
-    "burst": ("quads", "calves"),
-}
-CARDIO_REGIONS = ("calves", "quads", "hamstrings", "glutes")
 
 QUICK_FOR_GOALS = {
     frozenset(): "circuit",
@@ -160,14 +152,6 @@ def _sides(ex: Exercise, seconds: int, switch: int) -> list[Step]:
             _move(ex, seconds, "right")]
 
 
-def _lighter(ex: Exercise, weight: float | None, share: float, lib: Library) -> float | None:
-    if weight is None:
-        return None
-    if ex.uses_powerblock:
-        return snap_powerblock(weight * share, lib.powerblock)
-    return max(5.0, round(weight * share / 5) * 5.0)
-
-
 def _weight(ex: Exercise, lib: Library, history: History) -> float | None:
     return next_target(ex, history.sets.get(ex.id, ()), lib.powerblock).weight_lb
 
@@ -201,11 +185,7 @@ def _warmup(p: Picker, ramp: Step, ready: Step) -> Part:
 
 
 def _ramp(ex: Exercise, weight: float | None, lib: Library) -> tuple[Step, Step]:
-    light = _lighter(ex, weight, RAMP_LOAD, lib)
-    ramp = Step(type="stretch", exercise_id=ex.id, name=f"Light ramp set: {ex.name}", seconds=WARMUP_MOVE,
-                weight_lb=light, cue="Light and smooth, about half your working weight" if ex.weighted
-                else "Slow and easy, to find the movement")
-    return ramp, _ready(ex, WARMUP_READY)
+    return ramp_set(ex, weight, lib, WARMUP_MOVE), _ready(ex, WARMUP_READY)
 
 
 def _swaps(p: Picker, moves: list[Exercise]) -> list[SwapOption]:
@@ -273,7 +253,7 @@ def _circuit(p: Picker, lib: Library, history: History, legs: bool) -> tuple[Par
         steps.append(Step(
             type="hold" if ex.measure == "seconds" else "lift", exercise_id=ex.id, name=ex.name, sets=1, seconds=ON,
             cue=ex.cues[-1] if ex.cues else None,
-            weight_lb=_lighter(ex, _weight(ex, lib, history), CIRCUIT_LOAD, lib),
+            weight_lb=lighter(ex, _weight(ex, lib, history), CIRCUIT_LOAD, lib),
             swap_options=_swaps(p, [e for e in p.lifts(slots)
                                     if stations_ok([m.station for _, m in moves if m is not ex], e.station)])))
     first = moves[0][1]
@@ -313,9 +293,12 @@ def _bursts(p: Picker, opts: ShortOptions, person: Person, place: str) -> tuple[
         for s in steps:  # a bike's blocks are all called "Bike" otherwise
             if opts.cardio == "bike":
                 s.name = "Bike sprint" if s.zone == "sprint" else "Easy bike"
-        ramp = pace.cardio(zones, opts.cardio, "easy", WARMUP_MOVE, "Build up", "Find your easy pace")
-        where = "the treadmill" if opts.cardio == "treadmill" else "the bike"
-        ready = Step(type="rest", name=f"Next: {where}", seconds=WARMUP_READY, cue="Get on and start easy")
+        mode = pace.edge_mode(opts.cardio, p.lib.away)
+        ramp = pace.cardio(zones, mode, "easy", WARMUP_MOVE, "Build up", "Find your easy pace")
+        where, cue = (("the treadmill", "Get on and start easy") if mode == "treadmill" else
+                      ("the bike", "Get on and start easy") if mode == "bike" else
+                      (ramp.name.lower(), "The bike comes after this"))
+        ready = Step(type="rest", name=f"Next: {where}", seconds=WARMUP_READY, cue=cue)
         return Part(kind="bursts", minutes=0, steps=steps), ramp, ready
 
     moves = [ex for _ in range(3) if (ex := p.take(p.tagged("burst")))]
@@ -354,16 +337,15 @@ def _quick(p: Picker, opts: ShortOptions, style: str, person: Person, history: H
             warnings.append("Upper body and core today: your legs need the rest.")
         main, ramp, ready = (_strength if style == "strength" else _circuit)(p, p.lib, history, legs)
     warmup = _warmup(p, ramp, ready)
-    walk = pace.cardio(person.zones, opts.cardio, "walk", COOL_WALK, "Cool-down walk",
-                       "Easy walk to bring the heart rate down" if opts.cardio == "treadmill" else None)
-    if opts.cardio == "bodyweight" and "march_in_place" not in p.lib.banned | opts.skip:
+    mode = pace.edge_mode(opts.cardio, p.lib.away)
+    walk = pace.cool_walk(person.zones, mode, COOL_WALK)
+    if mode == "bodyweight" and "march_in_place" not in p.lib.banned | opts.skip:
         walk.exercise_id = "march_in_place"
     end = p.take(p.tagged("finish"))
     if end:
         cooldown = [walk, _ready(end, COOL_READY), _move(end, COOL_STRETCH)]
     else:  # every one banned: walk the rest
-        cooldown = [pace.cardio(person.zones, opts.cardio, "walk", COOL_WALK + COOL_READY + COOL_STRETCH,
-                                "Cool-down walk")]
+        cooldown = [pace.cool_walk(person.zones, mode, COOL_WALK + COOL_READY + COOL_STRETCH)]
     return [warmup, main, Part(kind="cooldown", minutes=0, steps=cooldown)]
 
 

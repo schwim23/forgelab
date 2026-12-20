@@ -16,7 +16,7 @@ If the coach is off, fails or answers badly, the same request gets a plain rules
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 
 from pydantic import BaseModel, Field, ValidationError
@@ -25,7 +25,7 @@ from ..planner.builder import CIRCUIT_SLOTS, INTENSITIES, MUST_COVER, SHORT_CIRC
 from ..planner.person import Person
 from ..planner.recovery import LEG_HEAVY_FOCI, Recommendation, class_tomorrow, legs_ready
 from ..planner.slots import is_fresh
-from ..planner.types import FOCI, History, Library
+from ..planner.types import FOCI, History, Library, Structure
 from .client import Coach, CoachUnavailable
 
 SORE_AREAS = ("legs", "glutes", "lower_back", "upper_back", "chest", "shoulders", "arms", "core")
@@ -77,6 +77,7 @@ class DayInput:
     energy: int | None = None          # 1-5
     soreness: tuple[str, ...] = ()
     notes: str = ""
+    structure: Structure | None = None  # the shape they asked for; the planner keeps to it whatever the coach picks
 
 
 @dataclass
@@ -174,6 +175,8 @@ def shape_day(day: DayInput, lib: Library, history: History, on: date, rec: Reco
         "strength_slots": {f: STRENGTH_SLOTS[f] if day.minutes >= 45 else [] for f in FOCI},
         "catalog": catalog_for(lib),
     }
+    if day.structure:
+        payload["structure_asked"] = {k: v for k, v in asdict(day.structure).items() if v not in (None, ())}
     try:
         answer = CoachDay.model_validate(coach.ask(SYSTEM, payload, SCHEMA, max_tokens=3000))
     except CoachUnavailable as exc:

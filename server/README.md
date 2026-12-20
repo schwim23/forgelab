@@ -8,7 +8,7 @@ Everything runs in Docker; nothing is installed on the host. Run every command h
 | `db` | Postgres 17, in the `forgelab_pgdata` volume, with no published port |
 | `backup` | A nightly database dump into `backups/` |
 | `offsite` | A daily encrypted copy of the dumps to S3, once it's set up |
-| `mcp` | Read-only MCP server, only when you start it: see "MCP server" |
+| `mcp` | MCP server for Claude, only when you start it: see "MCP server" |
 | `mcp-tailscale` | Puts `mcp` on the internet, only when you start it |
 
 Each time `api` starts it runs the database migrations and loads `shared/exercises.yaml`.
@@ -189,7 +189,7 @@ add places to train. It speaks MCP over Streamable HTTP at `/mcp`. `make up` doe
 | `list_workouts` | Recent workouts: exercises, sets, weights, and how they felt |
 | `get_week_summary` | A week's training load next to the one before, the streak, lifts going up or stalled |
 | `get_coach_notes` | The latest weekly review |
-| `build_workout` | The coach builds today's workout as it does for the app: time, location, focus. Saves it only with `save` |
+| `build_workout` | The coach builds today's workout as it does for the app, or to a structure they ask for. Saves it only with `save` |
 | `create_equipment_profile` | Adds a place to train, such as a hotel gym, with notes. Shows it first, then saves |
 
 The last two can save things, and nothing else can:
@@ -197,8 +197,16 @@ The last two can save things, and nothing else can:
 - `create_equipment_profile` takes two calls. The first saves nothing and returns what it would save, with a code; only
   that code, for those exact details, saves it. It replaces a profile only with `overwrite`, only one that same person
   made, and never the home gym. Profiles are the household's, as in the app: everyone can use them.
-- `build_workout` keeps what it built for two hours, so saving it later saves the one they saw. A saved one is an
-  ordinary plan (`GET /plans/{id}`), but **the iPhone app has no screen that opens it yet**.
+- `build_workout` keeps what it built for two hours, so saving it later saves the one they saw. A saved one
+  shows on Today in that person's app (`GET /plans/saved`) until it's started or 14 days old, under its `name`, or the
+  focus and place if Claude gives none. It has the same warm-up and cool-down as the app's own. Plans saved before this
+  was added aren't listed: nothing marks them as Claude's.
+- A structure goes in its own fields: `minutes` (20 to 90), `run_type`, `run_miles`, `strength`, `circuit`, `finisher`,
+  `incline_walk`, `strength_areas` and `lifts`. `notes` only reach the coach and don't change the structure; if they seem
+  to ask for one, the tool says so. `description` is written from the plan that was built, and `couldnt_do` lists
+  anything asked for that isn't in it, and why. To change a workout, pass its `workout_id` with the changes: it's built
+  again from the earlier request, as a new one, and one already saved stays. [docs/DESIGN.md](../docs/DESIGN.md), "A
+  structure you ask for", has the rules.
 - With the coach on, each build is a paid Claude call, like one in the app: at most 20 a day each, then the plain rules
   build. For that the MCP container has `ANTHROPIC_API_KEY`.
 - Connections made before these tools can only read. Disconnect and connect again to allow them.

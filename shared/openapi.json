@@ -899,6 +899,37 @@
         ]
       }
     },
+    "/plans/saved": {
+      "get": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Workouts saved from Claude and not started yet, newest first",
+        "description": "Kept for 14 days. Started like any other plan.",
+        "operationId": "list_saved_plans_plans_saved_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlanOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Saved Plans Plans Saved Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/plans/{plan_id}": {
       "get": {
         "tags": [
@@ -1202,6 +1233,48 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/{session_id}": {
+      "delete": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Delete a workout for good: its sets, runs, heart rate, effort and review",
+        "description": "Everything that adds up workouts reads them live, so it stops counting at once. A weekly review is stored text:\nthe ones covering it are written again without it, by the plain rules. Its plan goes too, unless it's one saved\nfrom Claude that was started and thrown away: that one is ready to start again.",
+        "operationId": "delete_session_sessions__session_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -3245,6 +3318,7 @@
               "warmup",
               "strength",
               "circuit",
+              "run",
               "finisher",
               "cooldown",
               "bursts",
@@ -3434,6 +3508,24 @@
             ],
             "title": "Coach",
             "description": "Coach-built plans: reason, picks used and dropped, or why it fell back to the rules"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "What it's called, if it was saved from Claude"
+          },
+          "profile": {
+            "type": "string",
+            "title": "Profile",
+            "description": "The equipment profile it was built for",
+            "default": "home"
           },
           "plan": {
             "$ref": "#/components/schemas/Plan"
@@ -4283,7 +4375,7 @@
           "incline_pct": {
             "type": "integer",
             "title": "Incline Pct",
-            "description": "Treadmill grade for a walking finisher"
+            "description": "Treadmill grade for incline walks"
           },
           "full_body_class": {
             "type": "string",
@@ -4945,6 +5037,18 @@
             ],
             "title": "Mode",
             "description": "Run steps only: null is the treadmill; bike or bodyweight intervals on travel profiles without one (no speed or distance then)"
+          },
+          "incline_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incline Pct",
+            "description": "Treadmill steps done on a grade, such as an incline walk"
           },
           "side": {
             "anyOf": [

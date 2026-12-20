@@ -30,6 +30,13 @@ def violations(plan: Plan, opts: PlanOptions, lib: Library, hist: History, on: d
         part = next((p for p in plan.parts if p.kind == edge), None)
         if part is None or estimate_part(part, lib) < 180:
             out.append(f"{edge} missing or under 3 minutes")
+        for s in part.steps if part else []:
+            if not s.seconds or not s.cue:
+                out.append(f"{edge}: {s.name} has no time or no cue")
+            if s.type == "run" and s.mode is None and not s.target_mph:
+                out.append(f"{edge}: {s.name} has no speed")
+            if s.type == "stretch" and not s.exercise_id:
+                out.append(f"{edge}: {s.name} has no picture")
     if target == 30 and "strength" in kinds:
         out.append("30-minute plan has a strength block")
     if not opts.run and any(s.type == "run" for p in plan.parts if p.kind in ("circuit", "finisher")
@@ -100,11 +107,16 @@ def violations(plan: Plan, opts: PlanOptions, lib: Library, hist: History, on: d
 
     # runs: speeds inside the zone, at the low end; no intervals before Alpha Fit; sprints weekly
     runs = [(p.kind, s) for p in plan.parts for s in p.steps if s.type == "run"]
-    for _, s in runs:
+    for kind, s in runs:
+        if s.mode == "bike" and kind in ("warmup", "cooldown") and not lib.away:
+            out.append(f"the bike in the {kind}")
         if s.mode is not None:  # bike or bodyweight intervals: a zone and a time, no speed
             continue
         lo, _hi = zones.range(s.zone)
-        if not in_zone(zones, s.zone, s.target_mph) or abs(s.target_mph - round(lo, 1)) > 1e-9:
+        if kind == "cooldown":  # an easy 3.0, or slower for someone who walks slower
+            if s.zone != "walk" or s.target_mph != min(3.0, round(lo, 1)):
+                out.append(f"cool-down walk at {s.target_mph}")
+        elif not in_zone(zones, s.zone, s.target_mph) or abs(s.target_mph - round(lo, 1)) > 1e-9:
             out.append(f"run speed {s.target_mph} not at the low end of {s.zone}")
         if s.distance_mi and s.seconds and s.zone and abs(
                 s.distance_mi / s.target_mph * 3600 - s.seconds) > 2:

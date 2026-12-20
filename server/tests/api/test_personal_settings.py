@@ -53,6 +53,7 @@ def put(client, who, **body):
 
 def none_of_his(what):
     text = json.dumps(what, default=str)
+    text = text.replace("March in place", "")  # a warm-up move, not the month his program starts
     assert [w for w in WORDS if w in text] == []
 
 

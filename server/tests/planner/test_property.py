@@ -57,6 +57,8 @@ def test_500_plans_follow_every_rule(world):
         seen["sprint_blocked"] += not sprint_allowed(hist, on)
         seen["sprinted"] += any(s.zone == "sprint" for p in plan.parts for s in p.steps)
         for ex_id, part in plan_moves(plan).items():
+            if part in ("warmup", "stretch"):  # these rotate by their own rule (test_edges.py)
+                continue
             if part != "strength":
                 seen["repeat_forced"] += not is_fresh(hist, on, ex_id)
                 continue
