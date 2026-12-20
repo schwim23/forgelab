@@ -128,7 +128,7 @@ from Claude gets the same ones: Claude picks the focus, time and place, and neve
 3. **Fill the slots.** For each slot in the focus, pick a move from its pool by the variety rules above, skipping anything you did in the last 7 days.
 4. **Pick the weights.** Double progression per move: each exercise has a rep range; when every set hits the top with about 2 reps in reserve, the next session adds 5 lb on lower-body lifts and 2.5 to 5 lb on upper-body lifts.
 5. **Pick the run pace.** Each run segment gets one of your zones. The app starts at the low end of the zone and moves 0.1 to 0.2 mph inside it: if heart rate stays in heart-rate zone 5 for two segments in a row it offers slower, and if it stays in heart-rate zone 3 on a hard segment it offers faster. It never leaves your pace zone without asking.
-6. **Read the morning.** If resting heart rate is up and overnight heart rate variability is down against your two-week average, suggest the lighter variant of the day's session. You decide.
+6. **Read the morning.** When readiness is low, a standard session becomes the easier one: fewer sets and no intervals, same weights. It says why, and you can turn it off for the day. See "Readiness and trends from Apple Health".
 7. **Peloton is a whole class.** On a cardio day the app can suggest a 20, 30 or 45 minute Peloton class, never a Peloton warm-up or finisher.
 
 ### Short sessions
@@ -401,7 +401,7 @@ The coach is a layer on top of the planner, never a replacement for it. It is th
 
 **Fallbacks.** With no key, the coach off, a timeout (`COACH_TIMEOUT_S`, default 25 s), a network or API error, a refusal, or an answer that fails the schema or names mostly unknown moves, the same request gets the plain rules plan or a rules review. Every plan records which path built it (`built_by`: `ai` or `rules`) and why it fell back, and the server log says the same. A failed review never blocks finishing a workout.
 
-**What is sent.** Workout numbers, exercise ids and names, your own short notes and body weight; no name, email or device data. Answers come back as JSON against a fixed schema and are validated again on the server.
+**What is sent.** Workout numbers, exercise ids and names, your own short notes and body weight; the weekly review adds weekly averages of resting heart rate, heart rate variability and VO2 max, and shaping the day adds one word, the readiness band. No name, email or device data. Answers come back as JSON against a fixed schema and are validated again on the server.
 
 **Endpoints.** `POST /coach/day` (returns a normal plan), `GET /coach/status`, `GET /coach/reviews`, `POST /coach/reviews/weekly`, `POST /coach/reviews/{id}/suggestions/{n}/accept` or `/dismiss`, `POST /sessions/{id}/recap` (the session review), `POST` and `GET /body-weight`.
 
@@ -417,7 +417,8 @@ Live heart rate, zones and active calories come from a small Apple Watch app tha
 | Heart-rate zone | HealthKit's built-in zones, new in iOS 27 and watchOS 27: your zones from Health settings and a live event each time you change zone ([WWDC26 session 207](https://developer.apple.com/videos/play/wwdc2026/207/?time=8)) | Yes |
 | Active calories | Apple's estimate from the workout builder, the same number as your rings | Yes |
 | Effort score | Computed on Prometheus: minutes in each zone weighted by zone number (a training-load score), plus your 1 to 10 rating | After the session |
-| Readiness | Resting heart rate and overnight heart rate variability from Health, against your two-week average | Each morning |
+| Readiness | Resting heart rate and heart rate variability from Health: your last 7 days against the 30 days before | When the app opens |
+| VO2 max | Apple's estimate from outdoor walks, runs and hikes, read from Health | A few times a month |
 | Run distance | Speed you set times time on the belt, since a wrist estimate on a treadmill drifts | Yes |
 
 ### Why the Watch app is needed
@@ -429,9 +430,46 @@ iPhones have no heart-rate sensor. An iPhone-only workout gets heart rate only f
 - **During the session:** zone color on every screen; "How am I doing?" answers from it; run speed suggestions follow it (Planner rule 5).
 - **Across sessions:** weekly training load, so a heavy Alpha Fit week leads to a lighter Saturday.
 - **Calories:** shown, but treated as rough. Apple's estimate for strength work is less certain than for running, so the fat-loss view leans on the weight trend and the food log, not burned calories.
-- **Stress:** mid-workout heart rate shows effort, not stress. The morning readiness check is the stress signal, and it only suggests; you decide.
+- **Stress:** mid-workout heart rate shows effort, not stress. Readiness is the stress signal. It makes a standard day easier when it's low; you can overrule it.
 
 One workout record per session, typed as functional strength training, with each part marked as a segment, keeps your Activity rings and Health history correct.
+
+### Readiness and trends from Apple Health
+
+The app reads three numbers your Watch already puts in Apple Health: resting heart rate, heart rate variability (HRV, Apple's SDNN) and VO2 max. The first two say how recovered you are, and can make today's session easier. All three are kept over time, so you can see whether you're getting fitter.
+
+**Asking.** Nothing is read until you tap Connect on the Today card, which says what is read, where it goes and what it's for. iOS then asks for those three types, read only. Apple Health belongs to the phone, not to whoever is signed in, so one person per phone is connected: if someone else signs in there, your heart data never goes to their account. Settings shows the connection and stops it. iOS never tells an app that reading was refused; it looks the same as having no data, and the app says so.
+
+**Syncing.** One number per day and type, the day's average, in the phone's time zone.
+
+- The first time, the whole history, for all three types: a year at a time, newest first, so readiness works after the first batch. Where it got to is kept after each batch. If the app closes or Prometheus drops out, it carries on from there.
+- After that, each time the app opens, it reads the days since the last sync and the 30 before them, and sends only the days that are new or changed. That catches readings that reached Health late, and ones that were deleted.
+- The server keeps one row per person, type and day. Sending a day again replaces it, so a repeat never counts twice.
+- Sleep is left out. It comes from several sources that overlap and needs rules of its own, it's more personal than the rest, and a bad week's sleep usually shows in these two numbers anyway.
+
+**The rule** (`app/planner/readiness.py`, no model):
+
+| | Recent | Your normal | Off when |
+| --- | --- | --- | --- |
+| HRV | Average of the last 7 days | Average of the 30 days with readings before those 7 | More than 10% below |
+| Resting heart rate | The same | The same | More than 3 bpm above |
+
+- If your own days vary a lot, the line moves out to half their standard deviation.
+- One odd reading doesn't count: at least 3 of the last 7 days have to be past the line too.
+- **Low:** both are off, or one is off by twice the line. **Fair:** one is off. **Good:** neither.
+- It needs readings on 3 of the last 7 days, and on 10 days before that, from the 60 days before. With one of the two numbers it uses that one. "Not enough data yet" is said only when the history really is shorter than that; with enough history and nothing recent, it says there are too few recent readings.
+- The reason is one line with the numbers: "HRV is 18% below your normal (41 against 50 ms)".
+
+**What it changes.** Low turns a standard session into an easier one, the same as an easier week does: fewer sets, no intervals, the same weights, and a line in the plan saying why. Fair and good change nothing. No data changes nothing, and never stops a plan. If you pick Easier or Harder yourself, that stays; the AI coach can't pick Harder on a low day. On a low day Build has a switch to plan as normal. The focus, the weights and the ten-minute sessions aren't touched. It's a training rule, not medical advice.
+
+**Where it shows.** Today has the band and the reason above Start. History has a chart for each number: by day up to three months, by week beyond that. The weekly review gets weekly averages and how they moved over the last eight weeks. Claude gets them through the MCP server: `get_readiness` is new, and the week summary includes them.
+
+**Where the data goes.** It's kept in the database on Prometheus, in `heart_days`, so it's in the nightly backups and their encrypted off-site copies. It leaves Prometheus in two other ways:
+
+- The AI coach: weekly averages in the weekly review, and the band when it shapes a day. With the coach off, nothing.
+- The MCP server: whatever Claude, or another AI app you connected, asks for with your sign-in.
+
+**Endpoints.** `POST /heart/days` (a batch of days), `GET /heart/readiness`, `GET /heart/trends`.
 
 ## Architecture
 
@@ -482,7 +520,7 @@ Prometheus is your GMKtec M7 Ultra mini PC (you confirmed it on Dec 16): an AMD 
 
 | Job | Engine |
 | --- | --- |
-| Building the session, weights, sets, progression, run speeds | Planner rules, no model |
+| Building the session, weights, sets, progression, run speeds, readiness | Planner rules, no model |
 | Shaping the day (focus and moves), progress reviews, plan suggestions | Claude API through the coach, checked by the planner rules; rules alone when it's off or fails |
 | Spoken cues and counts | Templates, no model |
 | Parsing loose speech into a command | Apple on-device model, typed output |
@@ -491,7 +529,7 @@ Prometheus is your GMKtec M7 Ultra mini PC (you confirmed it on Dec 16): an AMD 
 ### How it connects to what you have
 
 - **[Mike's Weekly Workout Plan](https://claude.ai/artifact/A6YvCELJ31DVMmkoTNmnYy):** its rules become planner rules; Strength A and B become seed templates.
-- **Open Wearables on Prometheus:** keeps syncing all-day health data (sleep, resting heart rate); the app's readiness check reads from it instead of duplicating it.
+- **Open Wearables on Prometheus:** not used for readiness after all. The app reads Apple Health itself, so it works for each person in the household with nothing else to run.
 - **The workout, food and mood log page:** the app's feed keeps workouts flowing into this channel; food and protein stay on that page, and the app's History tab can show the protein trend once the page exports it.
 
 ## Build plan

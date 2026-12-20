@@ -17,7 +17,7 @@ from app.mcp_server.server import build_app
 from app.models import BodyWeight, OAuthToken, SetLog, Setting, User
 from tests.api.test_isolation import MARK, owner_data, rows_of, workout  # noqa: F401
 
-TOOLS = ("get_profile", "list_workouts", "get_week_summary", "get_coach_notes")
+TOOLS = ("get_profile", "list_workouts", "get_week_summary", "get_readiness", "get_coach_notes")
 URL = "https://forge.example"
 OWNER, ANA = 1, 2
 
@@ -133,6 +133,8 @@ def test_each_person_sees_only_their_own(client, mcp, owner_data, member):  # no
         assert [w for w in (MARK, "205.5", "Mike", "Alpha Fit") if w in hers[t]] == [], t
         assert [w for w in ("hers", "Ana", '"lb": 140') if w in his[t]] == [], t
     assert MARK in his["list_workouts"] and "205.5" in his["get_profile"]
+    assert "47.3" in his["get_readiness"] and "47.3" in his["get_week_summary"]
+    assert "47.3" not in hers["get_readiness"] and "47.3" not in hers["get_week_summary"]
     assert "hers" in hers["list_workouts"] and '"lb": 140' in hers["get_profile"]
     for tool, theirs, not_theirs in (("list_workouts", '"weight_lb": 15.0', '"weight_lb": 50.0'),
                                      ("get_week_summary", '"last_lb": 15.0', '"last_lb": 50.0')):
@@ -310,3 +312,28 @@ def test_the_body_weight_list_stops_at_ten(mcp):
         db.add_all(BodyWeight(client_id=str(i), date=today() - timedelta(days=i), lb=200 + i) for i in range(12))
         db.commit()
     assert [w["lb"] for w in call(mcp, "get_profile")["body_weight"]] == [200 + i for i in range(10)]
+
+
+# ------------------------------------------------------------------ readiness and heart trends
+
+
+def test_readiness_and_trends(mcp, client, auth, member):
+    member()
+    days = [{"metric": m, "date": (today() - timedelta(days=b)).isoformat(), "value": v if b < 7 else n}
+            for b in range(42) for m, v, n in (("hrv", 40, 50), ("resting_hr", 60, 55))]
+    assert client.post("/heart/days", headers=auth, json={"days": days}).status_code == 200
+    r = call(mcp, "get_readiness", days=30)
+    assert r["readiness"]["band"] == "low" and r["readiness"]["reason"].startswith("HRV is 20% below your normal")
+    assert r["trends"]["step"] == "day" and [len(m["points"]) for m in r["trends"]["metrics"]] == [30, 30, 0]
+    assert call(mcp, "get_readiness")["trends"]["step"] == "week"
+    week = {h["metric"]: h for h in call(mcp, "get_week_summary")["heart"]}
+    assert set(week) == {"hrv", "resting_hr"} and week["hrv"]["unit"] == "ms"
+    built = call(mcp, "build_workout", key_for(OWNER, scopes=("forgelab:read", "forgelab:write")), minutes=45)
+    assert built["intensity"] == "easier" and built["warnings"][0].startswith("Readiness is low.")
+    asked = call(mcp, "build_workout", key_for(OWNER, scopes=("forgelab:read", "forgelab:write")), minutes=45,
+                 run_type="intervals")
+    assert "the intervals you asked for" in asked["warnings"][0]
+    assert any(m["pace"] == "hard" for s in asked["sections"] for m in s["moves"])
+    hers = call(mcp, "get_readiness", ANA)
+    assert hers["readiness"]["band"] is None and all(m["points"] == [] for m in hers["trends"]["metrics"])
+    assert call(mcp, "get_week_summary", ANA)["heart"] == []

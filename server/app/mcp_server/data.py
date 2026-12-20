@@ -11,12 +11,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..coach.review import LOOKBACK_DAYS, gather
+from .. import heart
 from ..config import local_date, today
 from ..db import current_user_id
 from ..models import BodyWeight, CoachReview, EquipmentProfile, Exercise, OutsideSession, SessionRow, SetLog, User
 from ..planner.person import GOAL_NAMES, GOALS, Person
 from ..profiles import HOME
-from ..schemas import BodyWeightOut, HistorySession, ProfileItems
+from ..routes.heart import readiness_out
+from ..schemas import BodyWeightOut, HeartMetric, HeartTrends, HistorySession, ProfileItems, ReadinessOut
 from ..services import counted_sessions, get_settings_row, load_library, load_person, session_summaries
 
 STREAK_DAYS = 371  # a year of whole weeks
@@ -155,6 +157,13 @@ class Load(BaseModel):
     training_load: int = Field(description="Minutes times effort, added up over the workouts where they said")
 
 
+class HeartWeek(BaseModel):
+    metric: HeartMetric
+    unit: str
+    this_week: float | None = Field(description="Average; null without readings")
+    previous_week: float | None
+
+
 class Streak(BaseModel):
     weeks: int = Field(description="Weeks in a row, up to the week asked about, with at least one workout or class. "
                                    "A current week with none yet doesn't break it. Counts back a year at most")
@@ -182,6 +191,7 @@ class WeekSummary(BaseModel):
     previous_week: Load
     streak: Streak
     progress: Progress
+    heart: list[HeartWeek] = Field(description="From Apple Health; empty if they haven't connected it")
 
 
 def week_summary(db: Session, week_of: Date | None) -> WeekSummary:
@@ -203,7 +213,15 @@ def week_summary(db: Session, week_of: Date | None) -> WeekSummary:
             lifts=[Lift(exercise=l["name"], status=l["status"], first_lb=l["first_lb"], last_lb=l["last_lb"])
                    for l in facts["lifts"]],
             body_weight=[BodyWeightOut(**w) for w in facts["body_weight"]]),
+        heart=_heart(db, start, read_to),
     )
+
+
+def _heart(db: Session, start: Date, read_to: Date) -> list[HeartWeek]:
+    now = heart.averages(db, start, read_to)
+    then = heart.averages(db, start - timedelta(days=7), start - timedelta(days=1))
+    return [HeartWeek(metric=m, unit=heart.UNITS[m], this_week=now[m], previous_week=then[m])
+            for m in heart.METRICS if now[m] is not None or then[m] is not None]
 
 
 def _load(sessions: list[HistorySession], classes: list[OutsideClass]) -> Load:
@@ -232,6 +250,20 @@ def _streak(days: set[Date], week: Date, going: bool) -> int:
     while week in weeks:
         count, week = count + 1, week - timedelta(days=7)
     return count
+
+
+# ------------------------------------------------------------------ get_readiness
+
+
+class HeartReport(BaseModel):
+    today: Date
+    readiness: ReadinessOut
+    trends: HeartTrends
+
+
+def readiness(db: Session, days: int) -> HeartReport:
+    return HeartReport(today=today(), readiness=readiness_out(heart.load_readiness(db)),
+                       trends=HeartTrends(**heart.trends(db, days)))
 
 
 # ------------------------------------------------------------------ get_coach_notes

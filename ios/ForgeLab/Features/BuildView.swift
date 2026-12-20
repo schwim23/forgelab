@@ -42,6 +42,7 @@ struct BuildView: View {
                             Text("Harder").tag(Schemas.Intensity.harder)
                         }
                         .pickerStyle(.segmented)
+                        if app.request.intensity ?? .standard == .standard { ReadinessSwitch() }
                     }
                     if let skip = app.request.skip, !skip.isEmpty {
                         section("Skipping today") {

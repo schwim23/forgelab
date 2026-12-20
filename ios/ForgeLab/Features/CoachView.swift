@@ -121,6 +121,7 @@ struct ShapeDay: View {
                 .lineLimit(1...3)
                 .textFieldStyle(.roundedBorder)
             Toggle(app.profile?.cardioName ?? "Treadmill runs", isOn: $answers.run)
+            ReadinessSwitch()
             Button(working ? "Shaping…" : "Shape my day") { Task { await shape() } }
                 .buttonStyle(Primary())
                 .disabled(working)
@@ -200,6 +201,7 @@ struct ReviewCard: View {
             list("Improving", review.improving)
             list("Stalled", review.stalled)
             list("Change", review.change)
+            list("Heart and fitness", review.heart ?? [])
             ForEach(Array(review.suggestions.enumerated()), id: \.offset) { index, suggestion in
                 suggestionRow(index, suggestion)
             }

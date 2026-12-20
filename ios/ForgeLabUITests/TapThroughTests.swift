@@ -17,6 +17,7 @@ final class TapThroughTests: XCTestCase {
         app.launchEnvironment["FORGE_SERVER"] = server
         app.launchArguments += ["-voiceEnabled", "NO", "-watchEnabled", "NO"]  // taps only: no microphone or Health prompt
         app.launchEnvironment["FORGE_FRESH"] = "1"  // nobody signed in, nothing kept
+        app.launchEnvironment["FORGE_MADE_UP_HEALTH"] = "1"  // the simulator has no Health data
         app.launch()
 
         // Nothing but signing in until someone has: here the owner, with the test server's test login.
@@ -34,15 +35,39 @@ final class TapThroughTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Your training"].waitForExistence(timeout: 5))
         for _ in 0..<6 where !(check.exists && check.isHittable) { app.swipeUp() }  // rows off the screen don't exist yet
         check.tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Connected. You're signed in as")).firstMatch.waitForExistence(timeout: 10))
+        let answer = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Connected. You're signed in as")).firstMatch
+        if !answer.waitForExistence(timeout: 5) { app.swipeUp() }  // it can land just below the screen
+        XCTAssertTrue(answer.waitForExistence(timeout: 10))
         shot("1-settings")
         app.buttons["Done"].tap()
 
         // Today, then Build with its suggestion.
         XCTAssertTrue(app.staticTexts["Recommended"].waitForExistence(timeout: 10) || app.staticTexts["Rest day"].exists)
         shot("2-today")
+
+        // Apple Health: asked for, read back two years, and a tired week shows before starting.
+        let connect = app.buttons["Connect Apple Health"]
+        XCTAssertTrue(connect.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !connect.isHittable { app.swipeUp() }
+        connect.tap()
+        let readiness = app.descendants(matching: .any)["readiness"].firstMatch
+        XCTAssertTrue(readiness.waitForExistence(timeout: 15))
+        XCTAssertTrue(readiness.label.contains("Readiness is low"), readiness.label)
+        XCTAssertFalse(connect.exists)
+        shot("2b-readiness")
+        app.buttons["History"].tap()
+        app.staticTexts["Heart and fitness"].tap()
+        XCTAssertTrue(app.staticTexts["VO2 max"].waitForExistence(timeout: 10))
+        shot("2c-trends")
+        app.buttons["All"].tap()
+        sleep(2)
+        shot("2d-trends-all")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Today"].tap()
         app.buttons["Start"].tap()
+        XCTAssertTrue(app.switches["useReadiness"].waitForExistence(timeout: 5))
         app.buttons["Build the session"].tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Readiness is low'")).firstMatch.waitForExistence(timeout: 10))
         let start = app.buttons["Start the workout"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
         shot("3-build")

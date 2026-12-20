@@ -50,6 +50,9 @@ ROUTES = {
     ("POST", "/coach/reviews/{review_id}/suggestions/{index}/dismiss"): OTHERS_ID,
     ("POST", "/body-weight"): OWN_WRITE,
     ("GET", "/body-weight"): OWN_LIST,
+    ("POST", "/heart/days"): OWN_WRITE,
+    ("GET", "/heart/readiness"): OWN_LIST,
+    ("GET", "/heart/trends"): OWN_LIST,
     ("GET", "/profiles"): SHARED,
     ("GET", "/profiles/{profile_id}"): SHARED,
     ("PUT", "/profiles/{profile_id}"): SHARED,
@@ -110,6 +113,8 @@ def owner_data(client, auth):
     client.put("/settings", headers=auth, json={"max_hr": 183, "favorites": ["goblet_squat"], "banned": ["walking_lunge"]})
     client.post("/outside", headers=auth, json={"date": today().isoformat(), "kind": "alpha_fit", "notes": MARK})
     client.post("/body-weight", headers=auth, json={"client_id": "bw", "date": today().isoformat(), "lb": 205.5})
+    client.post("/heart/days", headers=auth, json={"days": [
+        {"metric": "vo2_max", "date": today().isoformat(), "value": 47.3}]})
     weekly = client.post("/coach/reviews/weekly", headers=auth).json()
     assert weekly["suggestions"][0]["status"] == "valid"
     before = rows_of(1)
@@ -167,7 +172,7 @@ def test_someone_elses_ids_are_404_and_change_nothing(client, auth, member, owne
 def test_lists_show_only_your_own(client, auth, member, owner_data):
     ana = member()
     urls = [path for (_, path), how in ROUTES.items() if how == OWN_LIST]
-    assert len(urls) == 7
+    assert len(urls) == 9
     for url in urls:
         assert client.get(url, headers=ana).status_code == 200
     h = client.get("/history", headers=ana).json()
@@ -175,6 +180,8 @@ def test_lists_show_only_your_own(client, auth, member, owner_data):
     assert client.get("/export/workouts.csv", headers=ana).text.count("\n") == 1  # the header
     assert client.get("/coach/reviews", headers=ana).json() == []
     assert client.get("/body-weight", headers=ana).json() == []
+    assert all(m["points"] == [] for m in client.get("/heart/trends", headers=ana).json()["metrics"])
+    assert client.get("/heart/readiness", headers=ana).json()["reason"] == "No heart data from Apple Health yet."
     s = client.get("/settings", headers=ana).json()
     assert s["max_hr"] is None and s["favorites"] == [] and s["banned"] == []
     # the owner booked a class today; that says nothing about her day
@@ -202,6 +209,7 @@ def test_everything_she_writes_is_hers(client, auth, member, owner_data):
         ("POST", "/coach/day"): {"minutes": 30},
         ("POST", "/coach/reviews/weekly"): None,
         ("POST", "/body-weight"): {"client_id": "bw", "date": today().isoformat(), "lb": 140},  # the owner's client id
+        ("POST", "/heart/days"): {"days": [{"metric": "vo2_max", "date": today().isoformat(), "value": 38}]},  # his day
     }
     assert set(writes) == {r for r, how in ROUTES.items() if how == OWN_WRITE}
     for (method, url), body in writes.items():
@@ -256,8 +264,8 @@ def test_the_coach_reads_only_that_persons_data(client, auth, member, owner_data
         his = list(Spy.seen)
     finally:
         app.dependency_overrides.pop(get_coach)
-    assert len(hers) == 2 and all("ANAS-NOTE" in p and MARK not in p and "205.5" not in p for p in hers)
-    assert len(his) == 1 and MARK in his[0] and "ANAS-NOTE" not in his[0]
+    assert len(hers) == 2 and all("ANAS-NOTE" in p and MARK not in p and "205.5" not in p and "47.3" not in p for p in hers)
+    assert len(his) == 1 and MARK in his[0] and "47.3" in his[0] and "ANAS-NOTE" not in his[0]
 
 
 def test_weekly_reviews_are_one_each(client, auth, member, owner_data):

@@ -200,6 +200,21 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /export/workouts.csv`.
     /// - Remark: Generated from `#/paths//export/workouts.csv/get(export_csv_export_workouts_csv_get)`.
     func exportCsvExportWorkoutsCsvGet(_ input: Operations.ExportCsvExportWorkoutsCsvGet.Input) async throws -> Operations.ExportCsvExportWorkoutsCsvGet.Output
+    /// Save days of heart data (sending a day again replaces it)
+    ///
+    /// - Remark: HTTP `POST /heart/days`.
+    /// - Remark: Generated from `#/paths//heart/days/post(add_heart_days_heart_days_post)`.
+    func addHeartDaysHeartDaysPost(_ input: Operations.AddHeartDaysHeartDaysPost.Input) async throws -> Operations.AddHeartDaysHeartDaysPost.Output
+    /// How recovered you are, and why
+    ///
+    /// - Remark: HTTP `GET /heart/readiness`.
+    /// - Remark: Generated from `#/paths//heart/readiness/get(get_readiness_heart_readiness_get)`.
+    func getReadinessHeartReadinessGet(_ input: Operations.GetReadinessHeartReadinessGet.Input) async throws -> Operations.GetReadinessHeartReadinessGet.Output
+    /// Resting heart rate, HRV and VO2 max over time
+    ///
+    /// - Remark: HTTP `GET /heart/trends`.
+    /// - Remark: Generated from `#/paths//heart/trends/get(get_heart_trends_heart_trends_get)`.
+    func getHeartTrendsHeartTrendsGet(_ input: Operations.GetHeartTrendsHeartTrendsGet.Input) async throws -> Operations.GetHeartTrendsHeartTrendsGet.Output
     /// Is the AI coach on?
     ///
     /// - Remark: HTTP `GET /coach/status`.
@@ -645,6 +660,45 @@ extension APIProtocol {
         headers: Operations.ExportCsvExportWorkoutsCsvGet.Input.Headers = .init()
     ) async throws -> Operations.ExportCsvExportWorkoutsCsvGet.Output {
         try await exportCsvExportWorkoutsCsvGet(Operations.ExportCsvExportWorkoutsCsvGet.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Save days of heart data (sending a day again replaces it)
+    ///
+    /// - Remark: HTTP `POST /heart/days`.
+    /// - Remark: Generated from `#/paths//heart/days/post(add_heart_days_heart_days_post)`.
+    internal func addHeartDaysHeartDaysPost(
+        headers: Operations.AddHeartDaysHeartDaysPost.Input.Headers = .init(),
+        body: Operations.AddHeartDaysHeartDaysPost.Input.Body
+    ) async throws -> Operations.AddHeartDaysHeartDaysPost.Output {
+        try await addHeartDaysHeartDaysPost(Operations.AddHeartDaysHeartDaysPost.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// How recovered you are, and why
+    ///
+    /// - Remark: HTTP `GET /heart/readiness`.
+    /// - Remark: Generated from `#/paths//heart/readiness/get(get_readiness_heart_readiness_get)`.
+    internal func getReadinessHeartReadinessGet(
+        query: Operations.GetReadinessHeartReadinessGet.Input.Query = .init(),
+        headers: Operations.GetReadinessHeartReadinessGet.Input.Headers = .init()
+    ) async throws -> Operations.GetReadinessHeartReadinessGet.Output {
+        try await getReadinessHeartReadinessGet(Operations.GetReadinessHeartReadinessGet.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Resting heart rate, HRV and VO2 max over time
+    ///
+    /// - Remark: HTTP `GET /heart/trends`.
+    /// - Remark: Generated from `#/paths//heart/trends/get(get_heart_trends_heart_trends_get)`.
+    internal func getHeartTrendsHeartTrendsGet(
+        query: Operations.GetHeartTrendsHeartTrendsGet.Input.Query = .init(),
+        headers: Operations.GetHeartTrendsHeartTrendsGet.Input.Headers = .init()
+    ) async throws -> Operations.GetHeartTrendsHeartTrendsGet.Output {
+        try await getHeartTrendsHeartTrendsGet(Operations.GetHeartTrendsHeartTrendsGet.Input(
             query: query,
             headers: headers
         ))

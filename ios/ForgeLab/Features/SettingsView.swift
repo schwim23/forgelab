@@ -16,6 +16,7 @@ struct SettingsView: View {
             Form {
                 AccountSection()
                 TrainingSection()
+                HeartSection()
                 Section("Server") {
                     Text(Server.url?.absoluteString ?? "None in this build").textSelection(.enabled)
                     Text("Set in ios/Config/Server.xcconfig. The iPhone needs the Tailscale app on.")

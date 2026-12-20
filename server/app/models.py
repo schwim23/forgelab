@@ -268,6 +268,19 @@ class BodyWeight(UserOwned, Base):
     lb: Mapped[float] = mapped_column(Float)
 
 
+class HeartDay(UserOwned, Base):
+    """One day's average of a number from Apple Health."""
+
+    __tablename__ = "heart_days"
+    __table_args__ = (UniqueConstraint("user_id", "metric", "date", name="heart_days_user_metric_date"),
+                      CheckConstraint("metric in ('resting_hr', 'hrv', 'vo2_max')", name="heart_days_metric"))
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    metric: Mapped[str] = mapped_column(String(16))
+    date: Mapped[date] = mapped_column(Date)
+    value: Mapped[float] = mapped_column(Float)  # bpm, ms (SDNN) or ml/kg/min
+
+
 class CoachReview(UserOwned, Base):
     """A progress review: after a session (its headline is the M6 two-line recap) or weekly."""
 

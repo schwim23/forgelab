@@ -4,7 +4,7 @@ catalog, the rules check every pick and build the plan.
 The model's answer is only ever a proposal:
 - focus must be one of the four, must match the focus you asked for if you named one, and
   can't be leg-heavy inside 48 hours of the last leg day;
-- intensity is capped (no "harder" on low energy or the day before a full-body class);
+- intensity is capped (no "harder" on low energy, low readiness or the day before a full-body class);
 - each move id must be in the catalog, active, not banned or resting, usable with the
   equipment you have, and belong to a slot today's focus uses; main-lift picks must be
   compound;
@@ -41,8 +41,8 @@ Pick today's focus and moves for the session from the catalog in the input; use 
 appear there. Pick moves for the focus you choose: `strength` holds main lifts (compound moves
 from the strength slots listed for that focus), `circuit` holds the rest. Vary movement
 patterns: same muscles, different moves. Work toward the goals in `person`, and the program
-there if there is one; pick and explain with those goals in mind, and assume no others. Prefer moves not in `recent_moves`. Respect soreness
-and energy. If the person named a focus, keep it. The server checks every pick against its
+there if there is one; pick and explain with those goals in mind, and assume no others. Prefer moves not in `recent_moves`. Respect soreness,
+energy and `readiness` (from their heart data; the server already makes a low day easier). If the person named a focus, keep it. The server checks every pick against its
 rules and the equipment, sets the time, sets, reps and weights itself, and may drop picks; do
 not suggest weights. Keep `reason` to one or two plain sentences addressed to the person."""
 
@@ -77,6 +77,7 @@ class DayInput:
     energy: int | None = None          # 1-5
     soreness: tuple[str, ...] = ()
     notes: str = ""
+    readiness: str | None = None       # good, fair or low; None if it isn't known or doesn't count today
     structure: Structure | None = None  # the shape they asked for; the planner keeps to it whatever the coach picks
 
 
@@ -175,6 +176,8 @@ def shape_day(day: DayInput, lib: Library, history: History, on: date, rec: Reco
         "strength_slots": {f: STRENGTH_SLOTS[f] if day.minutes >= 45 else [] for f in FOCI},
         "catalog": catalog_for(lib),
     }
+    if day.readiness:
+        payload["readiness"] = day.readiness
     if day.structure:
         payload["structure_asked"] = {k: v for k, v in asdict(day.structure).items() if v not in (None, ())}
     try:
@@ -200,6 +203,9 @@ def shape_day(day: DayInput, lib: Library, history: History, on: date, rec: Reco
     ai_intensity = answer.intensity
     if ai_intensity == "harder" and ((day.energy or 3) <= 2 or class_tomorrow(history, on)):
         notes.append(f"capped intensity at standard (low energy or {person.class_name('alpha_fit')} tomorrow)")
+        ai_intensity = "standard"
+    if ai_intensity == "harder" and day.readiness == "low":  # the planner then makes standard easier
+        notes.append("capped intensity at standard (low readiness)")
         ai_intensity = "standard"
     if day.energy is not None and day.energy <= 2 and ai_intensity != "easier":
         ai_intensity = "easier"

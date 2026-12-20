@@ -20,7 +20,8 @@ Spikes/           an old test app, not part of Forge Lab
    and its capabilities the first time.
 4. On the phone, turn Tailscale on, then sign in with Apple. The first time you also need an invite code
    (see the [main README](../README.md)).
-5. The first workout asks for Health, microphone and speech access. Allow Health on the Watch too.
+5. The first workout asks for Health, microphone and speech access. Allow Health on the Watch too. Readiness asks for
+   three more types, when you tap Connect Apple Health on Today.
 
 The project file is made from `project.yml`: after editing that, run `xcodegen` here.
 
@@ -65,6 +66,11 @@ The Watch app installs with the iPhone app. If it doesn't, register the Watch on
   server for the moves in your plan and their swaps, stay on the phone, and are deleted when you sign out.
 - **Signing in:** the session is kept in the Keychain. The iPhone passes the person's account to the Watch,
   which makes no calls to the server.
+- **Readiness and trends:** once connected, the app reads resting heart rate, heart rate variability and VO2 max from
+  Apple Health and sends each day's average to the server, for one person per phone. The first time that's the whole
+  history, a year at a time; if it's interrupted it carries on next time the app opens. Later, only what changed. Today
+  shows the readiness, Build can ignore it for the day, and History > Heart and fitness has the charts.
+  `ForgeLab/Data/HeartSync.swift` does the syncing.
 - **Voice** is recognized on the phone; no audio leaves it. With AirPods, just speak: "ten at fifty", "swap
   this", "how am I doing?". Without them, say "Coach" first, or change that in Settings > Voice.
   `ForgeLab/Engine/VoiceGrammar.swift` has every command, and `ForgeLabTests/Fixtures/phrases.csv` tests
@@ -78,6 +84,9 @@ The Watch app installs with the iPhone app. If it doesn't, register the Watch on
 - **Can't reach the server:** check that Tailscale is on, then Settings > Check the connection.
 - **No heart rate:** on the iPhone, Health > your picture > Apps > Forge Lab, allow reading Heart Rate and
   Active Energy. Also check the Watch app > Privacy > Heart Rate.
+- **No readiness or trends:** iOS doesn't tell the app when reading isn't allowed. On the iPhone, Health > your picture >
+  Apps > Forge Lab, allow Resting Heart Rate, Heart Rate Variability and VO2 Max. Readiness needs about two and a half
+  weeks of readings, 3 of them in the last 7 days.
 - **Voice does nothing:** the line under the top bar of the Workout screen shows the mic, how loud it hears
   you, the words, and in orange what's stopping it. For more, open Console on the Mac, pick the iPhone and
   filter on the subsystem `com.schwim23.forgelab`.

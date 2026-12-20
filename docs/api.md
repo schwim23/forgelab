@@ -41,6 +41,9 @@ Version 0.1.0. Machine-readable: `shared/openapi.json`.
 | POST /outside | Log a class done elsewhere so the rotation counts it |
 | GET /history | Recent sessions and per-move weight history |
 | GET /export/workouts.csv | One row per session, the workout log's columns |
+| POST /heart/days | Save days of heart data (sending a day again replaces it) |
+| GET /heart/readiness | How recovered you are, and why |
+| GET /heart/trends | Resting heart rate, HRV and VO2 max over time |
 | GET /coach/status | Is the AI coach on? |
 | POST /coach/day | Shape today from how the day looks; the rules check and build the plan |
 | GET /coach/reviews | Stored progress reviews, newest first |

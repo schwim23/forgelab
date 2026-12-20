@@ -2179,6 +2179,209 @@ internal struct Client: APIProtocol {
             }
         )
     }
+    /// Save days of heart data (sending a day again replaces it)
+    ///
+    /// - Remark: HTTP `POST /heart/days`.
+    /// - Remark: Generated from `#/paths//heart/days/post(add_heart_days_heart_days_post)`.
+    internal func addHeartDaysHeartDaysPost(_ input: Operations.AddHeartDaysHeartDaysPost.Input) async throws -> Operations.AddHeartDaysHeartDaysPost.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.AddHeartDaysHeartDaysPost.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/heart/days",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.AddHeartDaysHeartDaysPost.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.HeartDaysOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// How recovered you are, and why
+    ///
+    /// - Remark: HTTP `GET /heart/readiness`.
+    /// - Remark: Generated from `#/paths//heart/readiness/get(get_readiness_heart_readiness_get)`.
+    internal func getReadinessHeartReadinessGet(_ input: Operations.GetReadinessHeartReadinessGet.Input) async throws -> Operations.GetReadinessHeartReadinessGet.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.GetReadinessHeartReadinessGet.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/heart/readiness",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "date",
+                    value: input.query.date
+                )
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.GetReadinessHeartReadinessGet.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.ReadinessOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Resting heart rate, HRV and VO2 max over time
+    ///
+    /// - Remark: HTTP `GET /heart/trends`.
+    /// - Remark: Generated from `#/paths//heart/trends/get(get_heart_trends_heart_trends_get)`.
+    internal func getHeartTrendsHeartTrendsGet(_ input: Operations.GetHeartTrendsHeartTrendsGet.Input) async throws -> Operations.GetHeartTrendsHeartTrendsGet.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.GetHeartTrendsHeartTrendsGet.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/heart/trends",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "days",
+                    value: input.query.days
+                )
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.GetHeartTrendsHeartTrendsGet.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.HeartTrends.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
     /// Is the AI coach on?
     ///
     /// - Remark: HTTP `GET /coach/status`.
