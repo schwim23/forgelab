@@ -1459,7 +1459,7 @@ internal struct Client: APIProtocol {
             }
         )
     }
-    /// Workouts saved from Claude and not started yet, newest first
+    /// Workouts saved by an AI app and not started yet, newest first
     ///
     /// Kept for 14 days. Started like any other plan.
     ///
@@ -1934,7 +1934,7 @@ internal struct Client: APIProtocol {
     ///
     /// Everything that adds up workouts reads them live, so it stops counting at once. A weekly review is stored text:
     /// the ones covering it are written again without it, by the plain rules. Its plan goes too, unless it's one saved
-    /// from Claude that was started and thrown away: that one is ready to start again.
+    /// by an AI app that was started and thrown away: that one is ready to start again.
     ///
     /// - Remark: HTTP `DELETE /sessions/{session_id}`.
     /// - Remark: Generated from `#/paths//sessions/{session_id}/delete(delete_session_sessions__session_id__delete)`.

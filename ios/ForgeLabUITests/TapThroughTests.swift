@@ -175,6 +175,15 @@ final class TapThroughTests: XCTestCase {
         let count = saved.count
         shot("c1-today")
 
+        // Settings says which version this is, and the server's.
+        app.buttons["Settings"].firstMatch.tap()
+        let version = app.staticTexts["This app"]
+        for _ in 0..<8 where !version.isHittable { app.swipeUp() }
+        XCTAssertTrue(version.exists)
+        XCTAssertFalse(app.staticTexts["Not connected"].exists)
+        shot("c0-version")
+        app.buttons["Done"].tap()
+
         // A false start goes away, and the workout is there to start again.
         begin(saved.firstMatch, shots: true)
         endWorkout()
@@ -222,6 +231,7 @@ final class TapThroughTests: XCTestCase {
         saved.tap()
         let start = app.buttons["Start the workout"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'From '")).firstMatch.exists)
         if shots { shot("c2-preview") }
         while !start.isHittable { app.swipeUp() }
         if shots { shot("c2-preview-end") }

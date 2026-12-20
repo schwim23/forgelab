@@ -65,14 +65,12 @@ struct SettingsView: View {
                 } footer: {
                     Text("With the phone's own mic, the coach also hears the TV and the treadmill. “Coach, ten at fifty” keeps it to what you say to it; “Coach” on its own, then the command, works too.")
                 }
-                Section {
-                    Text("Forge Lab \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
-                        .foregroundStyle(Color.ash)
-                }
+                VersionSection(app: .current, server: app.serverVersion)
             }
             .navigationTitle("Settings")
             .toolbar { Button("Done") { dismiss() } }
             .task {
+                await app.checkHealth()
                 try? await app.loadProfiles()
                 try? await app.loadSettings()
             }
@@ -94,6 +92,26 @@ struct SettingsView: View {
             result = app.me.map { "Connected. You're signed in as \($0.name)." } ?? "Connected."
         } catch {
             result = describe(error)
+        }
+    }
+}
+
+/// What this app and the server are, and whether they go together.
+struct VersionSection: View {
+    let app: AppVersion
+    let server: AppVersion?
+
+    var body: some View {
+        Section("Version") {
+            LabeledContent("This app", value: app.text).textSelection(.enabled)
+            LabeledContent("Server", value: server?.text ?? "Not connected").textSelection(.enabled)
+            if let server {
+                if let mismatch = app.mismatch(with: server) {
+                    Problem(text: mismatch)
+                } else {
+                    Text("The app and the server match.").font(.footnote).foregroundStyle(Color.ash)
+                }
+            }
         }
     }
 }

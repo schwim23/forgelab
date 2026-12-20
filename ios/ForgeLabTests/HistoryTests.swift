@@ -35,15 +35,15 @@ private func session(_ id: String, minutes: Int?) -> Schemas.HistorySession {
           totalWeightLb: 1000, runMi: 1)
 }
 
-private func planJSON(_ id: String, name: String, profile: String = "home") -> String {
+private func planJSON(_ id: String, name: String, profile: String = "home", savedBy: String? = nil) -> String {
     """
-    {"id":"\(id)","plan_date":"2026-12-19","seed":1,"created_at":"2026-12-19T10:00:00Z","name":"\(name)","profile":"\(profile)",
+    {"id":"\(id)","plan_date":"2026-12-19","seed":1,"created_at":"2026-12-19T10:00:00Z","name":"\(name)","profile":"\(profile)",\(savedBy.map { #""saved_by":"\#($0)","# } ?? "")
      "plan":{"focus":"upper","minutes":30,"parts":[{"kind":"strength","minutes":20,"steps":[
       {"type":"lift","exercise_id":"bench","name":"Bench","sets":2,"reps_low":8,"reps_high":10}]}]}}
     """
 }
 
-/// Deleting from History, discarding a false start, and workouts saved from Claude, against a fake server.
+/// Deleting from History, discarding a false start, and workouts an AI app saved, against a fake server.
 @MainActor @Suite(.serialized) struct SavedAndDeletedTests {
     private func signedIn(_ id: Int, _ body: (TestPhone, AppModel) async throws -> Void) async throws {
         try await KeychainLock.shared.run {
@@ -132,6 +132,18 @@ private func planJSON(_ id: String, name: String, profile: String = "home") -> S
             #expect(app.workout == nil)
             #expect(app.queue.deleting == [id])
             #expect(WorkoutController.restore(app: app) == nil)
+        }
+    }
+
+    @Test func eachSaysWhichAppSavedIt() async throws {
+        try await signedIn(9106) { phone, app in
+            let plans = [planJSON("c1", name: "A", savedBy: "Claude"), planJSON("c2", name: "B", savedBy: "ChatGPT"),
+                         planJSON("c3", name: "C"), planJSON("c4", name: "D", savedBy: "")]  // c3: no name, or an older server
+            await phone.server.answer("/plans/saved", .json(200, "[\(plans.joined(separator: ","))]"))
+            try await app.loadSaved()
+            let labels = ["From Claude", "From ChatGPT", "From your AI assistant", "From your AI assistant"]
+            #expect(app.saved.map(\.savedLabel) == labels)
+            #expect(phone.launch().saved.map(\.savedLabel) == labels)
         }
     }
 

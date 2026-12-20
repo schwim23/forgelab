@@ -9,6 +9,7 @@ from app.config import today
 from app.db import new_session
 from app.exercise_library import load_rows
 from app.mcp_server import data
+from app.mcp_server.clients import NAMELESS
 from app.models import PlanRow
 from tests.api.test_mcp import ANA, OWNER, call, key_for, mcp, rpc, settings  # noqa: F401
 from tests.api.test_mcp_write import coach, make_gym  # noqa: F401
@@ -124,3 +125,57 @@ def test_thrown_away_it_waits_again_and_deleted_it_is_gone(client, auth, mcp, ke
     session, _ = run(client, auth, saved(client, auth)[0])
     client.delete(f"/sessions/{session}", headers=auth)
     assert saved(client, auth) == [] and client.get(f"/plans/{plan}", headers=auth).status_code == 404
+
+
+# ------------------------------------------------------------------ which AI app saved it
+
+
+def save_as(c, user, client, **args):
+    key = key_for(user, SCOPES, client=client)
+    return call(c, "build_workout", key, minutes=30, focus="upper", save=True, **args)["workout_id"]
+
+
+def test_each_says_which_app_saved_it(client, auth, member, mcp):  # noqa: F811
+    ana = member()
+    first = save_as(mcp, OWNER, "Claude")
+    second = save_as(mcp, OWNER, "ChatGPT")
+    hers = save_as(mcp, ANA, "Le Chat")
+    assert [(p["id"], p["saved_by"]) for p in saved(client, auth)] == [(second, "ChatGPT"), (first, "Claude")]
+    assert [(p["id"], p["saved_by"]) for p in saved(client, ana)] == [(hers, "Le Chat")]
+    assert client.get(f"/plans/{second}", headers=auth).json()["saved_by"] == "ChatGPT"
+    # thrown away after a false start, it waits again, whichever app it was
+    session = client.post("/sessions", headers=auth, json={"plan_id": second}).json()["id"]
+    client.delete(f"/sessions/{session}", headers=auth)
+    assert [p["id"] for p in saved(client, auth)] == [second, first]
+    # the app's own have no such name
+    assert client.post("/plans", headers=auth, json={"focus": "upper", "minutes": 30}).json()["saved_by"] is None
+
+
+def test_it_is_the_app_that_saved_it_not_the_one_that_built_it(client, auth, mcp):  # noqa: F811
+    built = call(mcp, "build_workout", key_for(OWNER, SCOPES, client="ChatGPT"), minutes=30)["workout_id"]
+    call(mcp, "build_workout", key_for(OWNER, SCOPES, client="Claude"), workout_id=built, save=True)
+    assert [p["saved_by"] for p in saved(client, auth)] == ["Claude"]
+
+
+def test_ones_saved_before_the_name_was_kept_are_claudes(client, auth, mcp):  # noqa: F811
+    plan = save_as(mcp, OWNER, "ChatGPT")
+    with new_session(OWNER) as db:
+        row = db.scalar(select(PlanRow).where(PlanRow.id == plan))
+        row.options = {**{k: v for k, v in row.options.items() if k != "saved_by"}, "saved_from": "claude"}
+        db.commit()
+    assert [(p["id"], p["saved_by"]) for p in saved(client, auth)] == [(plan, "Claude")]
+    session = client.post("/sessions", headers=auth, json={"plan_id": plan}).json()["id"]
+    client.delete(f"/sessions/{session}", headers=auth)
+    assert [p["id"] for p in saved(client, auth)] == [plan]
+
+
+@pytest.mark.parametrize("registered, shown", [
+    ("  My \n\t app  ", "My app"),
+    ("Cla\u202eude\u200b", "Cla ude"),  # marks that turn text around, or don't show
+    ("x" * 80, "x" * 40),
+    ("y" * 39 + " z", "y" * 39),
+    ("<b>Bot</b>", "<b>Bot</b>"),  # only ever shown as text
+    ("\u200b \n", None), (NAMELESS, None)])
+def test_the_name_is_tidied(client, auth, mcp, registered, shown):  # noqa: F811
+    save_as(mcp, OWNER, registered)
+    assert [p["saved_by"] for p in saved(client, auth)] == [shown]

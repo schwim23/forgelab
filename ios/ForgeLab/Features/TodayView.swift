@@ -13,7 +13,7 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     if let health = app.health { Problem(text: health) }
                     recommendation
-                    fromClaude
+                    savedWorkouts
                     shorter
                     Week(history: app.history, names: app.classNames)
                     outside
@@ -56,15 +56,16 @@ struct TodayView: View {
         .background(.white.opacity(0.06), in: .rect(cornerRadius: 20))
     }
 
-    /// Workouts saved from Claude, until they're started (or two weeks old).
-    @ViewBuilder private var fromClaude: some View {
+    /// Workouts saved from Claude or another AI app, until they're started (or two weeks old).
+    @ViewBuilder private var savedWorkouts: some View {
         if !app.saved.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text("From Claude").font(.headline)
+                Text("Saved workouts").font(.headline)
                 ForEach(app.saved, id: \.id) { plan in
                     NavigationLink { SavedWorkoutView(plan: plan) } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
+                                Text(plan.savedLabel).font(.subheadline).foregroundStyle(Color.ember)
                                 Text(plan.name ?? plan.plan.focus.rawValue.focusName).font(.title3.bold())
                                 Text([plan.plan.focus.rawValue.focusName, "\(plan.plan.minutes) min", app.travelName(plan.profile ?? ProfilePick.home)]
                                     .compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.ash)

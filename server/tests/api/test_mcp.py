@@ -33,9 +33,9 @@ def mcp(settings):
         yield c
 
 
-def key_for(user_id, scopes=("forgelab:read",), resource=f"{URL}/mcp"):
+def key_for(user_id, scopes=("forgelab:read",), resource=f"{URL}/mcp", client="Claude"):
     """A token as signing in gives one. test_mcp_oauth.py has the signing in."""
-    return store.open_grant(user_id, "https://claude.ai/oauth/x", "Claude", list(scopes), resource).access
+    return store.open_grant(user_id, "https://claude.ai/oauth/x", client, list(scopes), resource).access
 
 
 def rpc(c, method, params=None, key=OWNER, **headers):

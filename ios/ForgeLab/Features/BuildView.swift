@@ -212,9 +212,12 @@ struct Preview: View {
 extension Schemas.PlanOut {
     /// "Push day, 45 minutes", or the focus when it has no name.
     var title: String { "\(name ?? plan.focus.rawValue.focusName), \(plan.minutes) minutes" }
+
+    /// The AI app that saved it: "From Claude".
+    var savedLabel: String { "From \(savedBy?.nilIfEmpty ?? "your AI assistant")" }
 }
 
-/// A workout saved from Claude: look it over, then start it. Runs like any other.
+/// A workout an AI app saved: look it over, then start it. Runs like any other.
 struct SavedWorkoutView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -224,7 +227,7 @@ struct SavedWorkoutView: View {
         ScrollView {
             Preview(plan: plan, profile: plan.profile ?? ProfilePick.home, rebuild: nil) { app.startSaved(plan) }.padding()
         }
-        .navigationTitle("From Claude")
+        .navigationTitle(plan.savedLabel)
         .navigationBarTitleDisplayMode(.inline)
         // Back to Today after the workout: it's done, or it's waiting in the list again.
         .onChange(of: app.showWorkout) { if !app.showWorkout { dismiss() } }

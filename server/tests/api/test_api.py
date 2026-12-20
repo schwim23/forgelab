@@ -4,6 +4,7 @@ import time
 import uuid
 from datetime import date, timedelta
 
+import pytest
 from sqlalchemy import select
 
 from app.config import today
@@ -19,6 +20,16 @@ def test_health_needs_no_token(client):
     assert r.status_code == 200
     assert r.json()["status"] == "ok" and r.json()["db"] == "ok"
     assert r.json()["version"]
+
+
+@pytest.mark.parametrize("sha, build, want", [
+    ("abc1234", "78", ("0.1.0+abc1234", 78, "abc1234")), ("abc1234+", "78", ("0.1.0+abc1234+", 78, "abc1234+")),
+    ("", "", ("0.1.0", None, None))])  # built without make
+def test_health_says_which_commit_it_runs(client, monkeypatch, sha, build, want):
+    monkeypatch.setenv("GIT_SHA", sha)
+    monkeypatch.setenv("GIT_BUILD", build)
+    body = client.get("/health").json()
+    assert (body["version"], body["build"], body["commit"]) == want
 
 
 def test_unknown_or_missing_token_gets_401(client, token):

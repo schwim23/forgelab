@@ -171,14 +171,25 @@ def session_summaries(db: Session, since: date) -> list[HistorySession]:
 SAVED_DAYS = 14  # after that its weights are out of date
 
 
-def saved_by_claude(plan: PlanRow) -> bool:
-    return (plan.options or {}).get("saved_from") == "claude"
+SAVED_FROM = "mcp"  # options.saved_from of a workout an AI app saved; options.saved_by is that app's name
+OLD_SAVED_FROM = "claude"  # the same, from before the name was kept: Claude was the only one
+
+
+def saved_by_ai(plan: PlanRow) -> bool:
+    return (plan.options or {}).get("saved_from") in (SAVED_FROM, OLD_SAVED_FROM)
+
+
+def saved_by(plan: PlanRow) -> str | None:
+    """The AI app that saved it, if one did and it gave a name."""
+    if plan.options.get("saved_from") == OLD_SAVED_FROM:
+        return plan.options.get("saved_by") or "Claude"
+    return plan.options.get("saved_by")
 
 
 def saved_plans(db: Session) -> list[PlanRow]:
-    """Workouts saved from Claude (mcp_server/workout.py) and not started yet, newest first."""
+    """Workouts an AI app saved (mcp_server/workout.py) and not started yet, newest first."""
     return list(db.scalars(select(PlanRow).where(
-        PlanRow.options["saved_from"].astext == "claude",
+        PlanRow.options["saved_from"].astext.in_((SAVED_FROM, OLD_SAVED_FROM)),
         PlanRow.created_at >= datetime.now(timezone.utc) - timedelta(days=SAVED_DAYS),
         ~select(SessionRow.id).where(SessionRow.plan_id == PlanRow.id).exists(),
     ).order_by(PlanRow.created_at.desc()).limit(10)))

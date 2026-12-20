@@ -19,6 +19,8 @@ class Health(BaseModel):
     status: Literal["ok", "degraded"]
     db: Literal["ok", "error"]
     version: str
+    build: int | None = Field(None, description="How many commits the server was built from. None if it doesn't know")
+    commit: str | None = Field(None, description="The short git commit, with a + if it had uncommitted changes")
 
 
 # --------------------------------------------------------------------------- account, household
@@ -259,7 +261,9 @@ class PlanOut(BaseModel):
         "rules", description='"ai" when the coach picked the focus and moves, "rules" otherwise')
     coach: dict | None = Field(None, description="Coach-built plans: reason, picks used and "
                                "dropped, or why it fell back to the rules")
-    name: str | None = Field(None, description="What it's called, if it was saved from Claude")
+    name: str | None = Field(None, description="What it's called, if an AI app saved it")
+    saved_by: str | None = Field(None, description="The AI app that saved it, such as Claude. None if none did, or it "
+                                 "gave no name")
     profile: str = Field("home", description="The equipment profile it was built for")
     plan: Plan
 

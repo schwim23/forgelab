@@ -683,25 +683,41 @@ extension Components {
             internal var db: Components.Schemas.Health.DbPayload
             /// - Remark: Generated from `#/components/schemas/Health/version`.
             internal var version: Swift.String
+            /// How many commits the server was built from. None if it doesn't know
+            ///
+            /// - Remark: Generated from `#/components/schemas/Health/build`.
+            internal var build: Swift.Int?
+            /// The short git commit, with a + if it had uncommitted changes
+            ///
+            /// - Remark: Generated from `#/components/schemas/Health/commit`.
+            internal var commit: Swift.String?
             /// Creates a new `Health`.
             ///
             /// - Parameters:
             ///   - status:
             ///   - db:
             ///   - version:
+            ///   - build: How many commits the server was built from. None if it doesn't know
+            ///   - commit: The short git commit, with a + if it had uncommitted changes
             internal init(
                 status: Components.Schemas.Health.StatusPayload,
                 db: Components.Schemas.Health.DbPayload,
-                version: Swift.String
+                version: Swift.String,
+                build: Swift.Int? = nil,
+                commit: Swift.String? = nil
             ) {
                 self.status = status
                 self.db = db
                 self.version = version
+                self.build = build
+                self.commit = commit
             }
             internal enum CodingKeys: String, CodingKey {
                 case status
                 case db
                 case version
+                case build
+                case commit
             }
         }
         /// - Remark: Generated from `#/components/schemas/HistoryOut`.
@@ -1540,10 +1556,14 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PlanOut/coach`.
             internal var coach: Components.Schemas.PlanOut.CoachPayload?
-            /// What it's called, if it was saved from Claude
+            /// What it's called, if an AI app saved it
             ///
             /// - Remark: Generated from `#/components/schemas/PlanOut/name`.
             internal var name: Swift.String?
+            /// The AI app that saved it, such as Claude. None if none did, or it gave no name
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanOut/saved_by`.
+            internal var savedBy: Swift.String?
             /// The equipment profile it was built for
             ///
             /// - Remark: Generated from `#/components/schemas/PlanOut/profile`.
@@ -1560,7 +1580,8 @@ extension Components {
             ///   - warnings:
             ///   - builtBy: "ai" when the coach picked the focus and moves, "rules" otherwise
             ///   - coach: Coach-built plans: reason, picks used and dropped, or why it fell back to the rules
-            ///   - name: What it's called, if it was saved from Claude
+            ///   - name: What it's called, if an AI app saved it
+            ///   - savedBy: The AI app that saved it, such as Claude. None if none did, or it gave no name
             ///   - profile: The equipment profile it was built for
             ///   - plan:
             internal init(
@@ -1572,6 +1593,7 @@ extension Components {
                 builtBy: Components.Schemas.PlanOut.BuiltByPayload? = nil,
                 coach: Components.Schemas.PlanOut.CoachPayload? = nil,
                 name: Swift.String? = nil,
+                savedBy: Swift.String? = nil,
                 profile: Swift.String? = nil,
                 plan: Components.Schemas.Plan
             ) {
@@ -1583,6 +1605,7 @@ extension Components {
                 self.builtBy = builtBy
                 self.coach = coach
                 self.name = name
+                self.savedBy = savedBy
                 self.profile = profile
                 self.plan = plan
             }
@@ -1595,6 +1618,7 @@ extension Components {
                 case builtBy = "built_by"
                 case coach
                 case name
+                case savedBy = "saved_by"
                 case profile
                 case plan
             }

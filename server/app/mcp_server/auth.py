@@ -8,6 +8,7 @@ token from the request, asks the verifier whose it is, and answers 401 itself.
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass, field
 
 from mcp.server.auth.middleware.auth_context import get_access_token
@@ -17,8 +18,10 @@ from mcp.server.mcpserver.exceptions import ToolError
 from starlette.routing import Route
 
 from . import apple_web, oauth
-from .clients import SCOPE, WRITE_SCOPE
+from .clients import NAMELESS, SCOPE, WRITE_SCOPE
 from .config import get_mcp_settings
+
+NAME_LENGTH = 40
 
 
 @dataclass(frozen=True)
@@ -44,6 +47,18 @@ def current_user_id() -> int:
     if token is None or not token.subject:
         raise PermissionError("no signed-in person on this request")
     return int(token.subject)
+
+
+def client_name() -> str | None:
+    """What the AI app behind this request calls itself, tidied up to show in the app. None if it gave no name.
+
+    It's whatever the app registered with, so it's a label and proves nothing."""
+    name = getattr(get_access_token(), "client_name", "")
+    if name == NAMELESS:
+        return None
+    # Cc, Cf and the rest of C: line breaks, and invisible marks that can reorder or hide text
+    plain = "".join(" " if unicodedata.category(c)[0] in "CZ" else c for c in name)
+    return " ".join(plain.split())[:NAME_LENGTH].strip() or None
 
 
 def writing_user_id() -> int:

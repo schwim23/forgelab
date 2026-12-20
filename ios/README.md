@@ -24,6 +24,11 @@ Spikes/           an old test app, not part of Forge Lab
 
 The project file is made from `project.yml`: after editing that, run `xcodegen` here.
 
+**Which version is it?** Settings > Version shows the app's and the server's, such as `0.1 (78) · abc1234`: the version,
+the number of commits, and the short commit (with a `+` if it was built with uncommitted changes). If the two aren't
+from the same commit, it says so and which is older. The Watch shows its own under Start. The numbers come from git
+when Xcode builds (`Tools/stamp-version.sh`); the version itself is `MARKETING_VERSION` in `project.yml`.
+
 ### On the Watch
 
 The Watch app installs with the iPhone app. If it doesn't, register the Watch once:
@@ -47,7 +52,8 @@ The Watch app installs with the iPhone app. If it doesn't, register the Watch on
 - **Quick 10 and Stretch 5** (Today) run by the clock from the tap on Start, to the second. Finish a set early and the
   time goes to the rest; if it runs out first, log the reps during the rest. A stretch leaves a workout you've built
   ready to start. [docs/DESIGN.md](../docs/DESIGN.md), "Short sessions", says how they're built.
-- **Saved from Claude** (Today): workouts saved with the MCP server's `build_workout`, under the name they were given,
+- **Saved workouts** (Today): workouts Claude or another AI app saved with the MCP server's `build_workout`, under the name they were given
+  and labeled with the app that saved them ("From Claude"),
   until they're started or two weeks old. Each runs like any other, on the equipment it was built for, without changing
   your usual gym or the workout you have in Build. Its preview says if something asked for couldn't be done. They're kept on the phone, so one opens with no connection.
 - **Deleting a workout:** swipe left on it in History. It goes for good, from the server too, and nothing counts it any
@@ -101,8 +107,8 @@ TEST_RUNNER_FORGE_TEST_SERVER=http://127.0.0.1:8081 TEST_RUNNER_FORGE_TEST_TOKEN
 docker compose -p forgelab-mac down -v
 ```
 
-One test, for a workout saved from Claude, needs one on that server: build a plan for that token (`POST /plans`), then set
-its `options` in the database to include `{"saved_from": "claude", "name": "Push day"}`. Without one it's skipped.
+One test, for a workout saved by an AI app, needs one on that server: build a plan for that token (`POST /plans`), then set
+its `options` in the database to include `{"saved_from": "mcp", "saved_by": "Claude", "name": "Push day"}`. Without one it's skipped.
 
 `TEST_RUNNER_FORGE_SCREENSHOTS=<folder>` also saves a picture of each screen.
 

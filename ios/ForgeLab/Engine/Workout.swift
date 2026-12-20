@@ -26,7 +26,7 @@ struct Workout: Codable, Sendable {
     let plannedMinutes: Int
     /// The travel profile's name when the session was built away from home; nil at home.
     let travel: String?
-    /// What a workout saved from Claude is called.
+    /// What a workout an AI app saved is called.
     var name: String?
     private(set) var cards: [Card]
     private(set) var index = 0

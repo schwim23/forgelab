@@ -44,9 +44,12 @@ The address is `https://<machine>.<tailnet>.ts.net:8443`; the app takes it from
 make backup-now
 git pull --ff-only
 make up
-curl http://127.0.0.1:8081/health
+curl http://127.0.0.1:8081/health  # "commit" is the one you just pulled
 make logs                          # if it isn't healthy
 ```
+
+`make` puts the commit and the number of commits in the image, and `/health` reports them. The app shows them in
+Settings > Version, next to its own, with a note if they differ. An image built without `make` doesn't know its commit.
 
 Not around 03:15, when the nightly dump holds the tables.
 
@@ -199,8 +202,9 @@ The last two can save things, and nothing else can:
   made, and never the home gym. Profiles are the household's, as in the app: everyone can use them.
 - `build_workout` keeps what it built for two hours, so saving it later saves the one they saw. A saved one
   shows on Today in that person's app (`GET /plans/saved`) until it's started or 14 days old, under its `name`, or the
-  focus and place if Claude gives none. It has the same warm-up and cool-down as the app's own. Plans saved before this
-  was added aren't listed: nothing marks them as Claude's.
+  focus and place if it's given none. It has the same warm-up and cool-down as the app's own. The app says which AI app
+  saved it, "From Claude" say: the name that app registered with when it was connected, tidied and cut to 40 characters, or
+  "From your AI assistant" if it gave none. The name is only a label; it proves nothing.
 - A structure goes in its own fields: `minutes` (20 to 90), `run_type`, `run_miles`, `strength`, `circuit`, `finisher`,
   `incline_walk`, `strength_areas` and `lifts`. `notes` only reach the coach and don't change the structure; if they seem
   to ask for one, the tool says so. `description` is written from the plan that was built, and `couldnt_do` lists
