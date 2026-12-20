@@ -57,6 +57,37 @@ private final class FakeTarget: VoiceTarget {
         #expect(Cue.intro(card) == "Bench press, set one of three. Eight to ten at fifty.")
     }
 
+    @Test func aWarmUpStepSaysItsTimeSpeedInclineAndFeel() {
+        let cards = Card.cards(from: PlanShape(focus: "upper", minutes: 30, parts: [.init(kind: "warmup", minutes: 5, rounds: 1, steps: [
+            .init(type: .run, name: "Incline walk", seconds: 80, distanceMi: 0.078, zone: "walk", targetMph: 3.5, inclinePct: 8),
+            .init(type: .stretch, exerciseId: "inchworm", name: "Inchworm", cue: "Feel the hamstrings", repsLow: 5, repsHigh: 5, seconds: 30),
+            .init(type: .stretch, exerciseId: "leg_swing", name: "Leg swing", cue: "Feel the hip loosen", repsLow: 10, repsHigh: 10, seconds: 15),
+            .init(type: .stretch, exerciseId: "bench", name: "Light ramp set: Bench", cue: "Light and smooth", repsLow: 8, repsHigh: 8, weight: 45, seconds: 30),
+        ])]))
+        #expect(cards.map(Cue.intro) == [
+            "Incline walk, eighty seconds at three point five, eight percent incline.",
+            "Inchworm. Five reps. Feel the hamstrings.",
+            "Leg swing. Left side first. Ten reps. Feel the hip loosen.",
+            "Now the right side. Ten reps.",
+            "Light ramp set: Bench. Eight reps at forty-five. Light and smooth.",
+        ])
+        #expect(cards.map(\.target) == ["3.5 mph · 8% incline", "5 reps", "10 reps", "10 reps", "8 reps · 45 lb"])
+    }
+
+    @Test func aCoolDownStretchSaysItsHoldFeelAndBreath() {
+        let cards = Card.cards(from: PlanShape(focus: "upper", minutes: 30, parts: [.init(kind: "cooldown", minutes: 5, rounds: 1, steps: [
+            .init(type: .run, name: "Cool-down walk", seconds: 120, distanceMi: 0.1, zone: "walk", targetMph: 3),
+            .init(type: .stretch, exerciseId: "quad_stretch", name: "Quad stretch", cue: "Feel the thigh. Breathe slowly", seconds: 30),
+            .init(type: .stretch, exerciseId: "childs_pose", name: "Child's pose", cue: "Once more. Breathe slowly", seconds: 30),
+        ])]))
+        #expect(cards.map(Cue.intro) == [
+            "Cool-down walk, two minutes at three.",
+            "Quad stretch. Left side first. Thirty seconds. Feel the thigh. Breathe slowly.",
+            "Now the right side. Thirty seconds.",
+            "Once more. Breathe slowly.",
+        ])
+    }
+
     @Test func aRunSaysDistanceAndSpeed() throws {
         let card = try #require(Card.cards(from: plan()).first { $0.kind == .run })
         #expect(Cue.intro(card) == "Run: half a mile at seven point five.")

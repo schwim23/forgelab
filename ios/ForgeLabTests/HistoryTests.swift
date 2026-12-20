@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 @testable import ForgeLab
 
@@ -21,5 +22,140 @@ struct HistoryTests {
     @Test func setLines() {
         #expect(MoveDetail.line(.init(reps: 10, weightLb: 55, rir: 2)) == "10 @ 55 lb, 2 left")
         #expect(MoveDetail.line(.init(reps: 12, weightLb: nil, rir: nil)) == "12 reps")
+    }
+
+    @Test func theDeleteQuestionNamesTheDateAndLength() {
+        #expect(session("s1", minutes: 45).deleteTitle == "Delete Upper, \("2026-12-16".shortDay), 45 min?")
+        #expect(session("s1", minutes: nil).deleteTitle.hasSuffix("30 min?"))  // never finished: the plan's
+    }
+}
+
+private func session(_ id: String, minutes: Int?) -> Schemas.HistorySession {
+    .init(id: id, date: "2026-12-16", focus: "upper", planMinutes: 30, minutes: minutes, status: "finished", sets: 9,
+          totalWeightLb: 1000, runMi: 1)
+}
+
+private func planJSON(_ id: String, name: String, profile: String = "home") -> String {
+    """
+    {"id":"\(id)","plan_date":"2026-12-19","seed":1,"created_at":"2026-12-19T10:00:00Z","name":"\(name)","profile":"\(profile)",
+     "plan":{"focus":"upper","minutes":30,"parts":[{"kind":"strength","minutes":20,"steps":[
+      {"type":"lift","exercise_id":"bench","name":"Bench","sets":2,"reps_low":8,"reps_high":10}]}]}}
+    """
+}
+
+/// Deleting from History, discarding a false start, and workouts saved from Claude, against a fake server.
+@MainActor @Suite(.serialized) struct SavedAndDeletedTests {
+    private func signedIn(_ id: Int, _ body: (TestPhone, AppModel) async throws -> Void) async throws {
+        try await KeychainLock.shared.run {
+            let (before, flags) = (Keychain.token, ["voiceEnabled", "watchEnabled"])
+            flags.forEach { UserDefaults.standard.set(false, forKey: $0) }
+            Keychain.save("")
+            defer {
+                Keychain.save(before ?? "")
+                flags.forEach { UserDefaults.standard.removeObject(forKey: $0) }
+                WorkoutController.clearSaved(id)
+            }
+            let phone = try TestPhone()
+            let app = phone.launch()
+            app.enter(token: "t", me: TestPhone.me(id, "Ana"))
+            try await body(phone, app)
+        }
+    }
+
+    private func drain(_ app: AppModel) async throws {
+        for _ in 0..<200 where app.queue.waiting > 0 { await app.queue.flush(); try await Task.sleep(for: .milliseconds(10)) }
+        #expect(app.queue.waiting == 0)
+    }
+
+    @Test func aDeletedWorkoutLeavesAtOnceAndStaysGoneWithNoConnection() async throws {
+        try await signedIn(9101) { phone, app in
+            app.history = .init(sessions: [session("s1", minutes: 45), session("s2", minutes: 30)], outside: [], moves: [])
+            await app.deleteSession("s1")  // offline
+            #expect(app.history?.sessions.map(\.id) == ["s2"])
+            #expect(app.queue.deleting == ["s1"])
+
+            // The server still has it and answers history first: it doesn't come back.
+            let both = String(decoding: try JSONEncoder.api.encode(Schemas.HistoryOut(
+                sessions: [session("s1", minutes: 45), session("s2", minutes: 30)], outside: [], moves: [])), as: UTF8.self)
+            await phone.server.answer("/history", .json(200, both))
+            try await app.loadHistory()
+            #expect(app.history?.sessions.map(\.id) == ["s2"])
+
+            await phone.server.answer("/sessions/s1", .empty(204))
+            try await drain(app)
+            #expect(app.queue.dropped == 0)
+            #expect(await phone.server.asked("/sessions/s1").last?.token == "t")
+        }
+    }
+
+    @Test func aWorkoutAlreadyGoneCountsAsDeletedAndARefusalBringsItBack() async throws {
+        try await signedIn(9102) { phone, app in
+            await phone.server.answer("/sessions/s1", .json(404, #"{"detail":"No such session"}"#))
+            app.queue.delete(session: "s1")
+            try await drain(app)
+            #expect(app.queue.dropped == 0)
+
+            let one = String(decoding: try JSONEncoder.api.encode(Schemas.HistoryOut(
+                sessions: [session("s2", minutes: 30)], outside: [], moves: [])), as: UTF8.self)
+            await phone.server.answer("/history", .json(200, one))
+            await phone.server.answer("/sessions/s2", .json(405, #"{"detail":"Method Not Allowed"}"#))  // an older server
+            app.queue.delete(session: "s2")
+            try await drain(app)
+            #expect(app.queue.lastError?.contains("turned down a delete") == true)
+            try await app.loadHistory()
+            #expect(app.history?.sessions.map(\.id) == ["s2"])
+        }
+    }
+
+    @Test func aWorkoutFromClaudeIsListedOpensAndStarts() async throws {
+        try await signedIn(9103) { phone, app in
+            await phone.server.answer("/plans/saved", .json(200, "[\(planJSON("c1", name: "Hotel push", profile: "hotel")),\(planJSON("c2", name: "Leg day"))]"))
+            await phone.server.answer("/profiles", .json(200, "[]"))
+            try await app.loadSaved()
+            #expect(app.saved.map(\.title) == ["Hotel push, 30 minutes", "Leg day, 30 minutes"])
+            #expect(phone.launch().saved.count == 2)  // kept for no connection
+
+            app.startSaved(app.saved[0])
+            let running = try #require(app.workout)
+            #expect(running.workout.name == "Hotel push")
+            #expect(running.workout.travel == "hotel")
+            #expect(app.request.profile == ProfilePick.home)  // the usual equipment is left alone
+            #expect(app.saved.map(\.id) == ["c2"])
+            #expect(app.queue.starting == ["c1"])
+            try await app.loadSaved()  // the server hasn't heard yet
+            #expect(app.saved.map(\.id) == ["c2"])
+
+            running.end()
+            #expect(running.workout.isBarelyStarted)
+            let id = running.sessionId
+            app.discardWorkout()
+            #expect(app.workout == nil)
+            #expect(app.queue.deleting == [id])
+            #expect(WorkoutController.restore(app: app) == nil)
+        }
+    }
+
+    @Test func someoneElseSeesNoneOfThem() async throws {
+        try await signedIn(9104) { phone, app in
+            await phone.server.answer("/plans/saved", .json(200, "[\(planJSON("c1", name: "Push day"))]"))
+            try await app.loadSaved()
+            #expect(app.saved.count == 1)
+            app.enter(token: "b", me: TestPhone.me(9105, "Bo"))
+            #expect(app.saved.isEmpty)
+        }
+    }
+
+    @Test func discardIsOnlyForAnEarlyEnd() {
+        func ended(after seconds: Double, all: Bool = false) -> Workout {
+            let start = Date(timeIntervalSince1970: 1_800_000_000)
+            var w = Workout(sessionId: UUID(), planId: "p", plan: .init(focus: "upper", minutes: 30, parts: [
+                .init(kind: "strength", minutes: 20, rounds: 1, steps: [.init(type: .lift, exerciseId: "bench", name: "Bench", sets: 1, repsLow: 8)])]), startedAt: start)
+            if all { _ = w.done(reps: 8, weight: nil, at: start + 10) }
+            _ = w.end(at: start + seconds)
+            return w
+        }
+        #expect(ended(after: 120).isBarelyStarted)
+        #expect(!ended(after: 301).isBarelyStarted)
+        #expect(!ended(after: 120, all: true).isBarelyStarted)  // it was done
     }
 }

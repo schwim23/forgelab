@@ -24,6 +24,10 @@ final class WatchLink: NSObject {
     private var watchSaved = false
     /// The phone's own save, while it runs.
     private var saving: Task<Void, Never>?
+    /// What the phone saved, so a discarded workout can be taken back out.
+    private var phoneSave: HKWorkout?
+    /// The Watch has saved this workout to Apple Health: only the Health app can take it out.
+    private(set) var keptByWatch = false
 
     var connected: Bool { session != nil }
 
@@ -41,6 +45,7 @@ final class WatchLink: NSObject {
         lastRestEnd = nil
         healthLine = nil
         watchSaved = false
+        (phoneSave, keptByWatch) = (nil, false)
         guard HKHealthStore.isHealthDataAvailable() else { return }
         do {
             await authorize()
@@ -97,6 +102,7 @@ final class WatchLink: NSObject {
         (Self.lastFinish, Self.savedHere) = (end, false)
         if session != nil || watchSaved {
             stopWatch()
+            keptByWatch = true
             healthLine = "Saved to Apple Health by your Watch"
         } else if UserDefaults.standard.flag("watchEnabled") {  // off only in the UI test: no Health sheet
             saving = Task { await saveOnPhone(start: start, end: end) }
@@ -117,11 +123,21 @@ final class WatchLink: NSObject {
             try await builder.beginCollection(at: start)
             try await builder.endCollection(at: end)
             try await builder.addMetadata([HKMetadataKeyIndoorWorkout: true])
-            _ = try await builder.finishWorkout()
+            phoneSave = try await builder.finishWorkout()
             Self.savedHere = true
             healthLine = "Saved to Apple Health"
         } catch {
             healthLine = "Not saved to Apple Health: \(error.localizedDescription)"
+        }
+    }
+
+    /// Takes the phone's own save back out of Apple Health.
+    func discardPhoneSave() {
+        Task {
+            await saving?.value
+            guard let phoneSave else { return }
+            self.phoneSave = nil
+            try? await store.delete(phoneSave)
         }
     }
 

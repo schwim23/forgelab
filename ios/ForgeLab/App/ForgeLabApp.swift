@@ -61,6 +61,7 @@ struct Root: View {
                 await app.checkHealth()
                 try? await app.loadMe()
                 try? await app.loadSettings()
+                try? await app.loadSaved()  // one just saved from Claude, say
                 await app.queue.flush()
             }
         }

@@ -54,7 +54,7 @@ struct BuildView: View {
                         .buttonStyle(Primary())
                         .disabled(building)
                     Problem(text: problem)
-                    if let plan = app.plan { Preview(plan: plan, rebuild: build) }
+                    if let plan = app.plan { Preview(plan: plan, profile: app.planProfile, rebuild: build) { app.startWorkout() } }
                 }
                 .padding()
             }
@@ -152,7 +152,10 @@ struct ProfilePicker: View {
 struct Preview: View {
     @Environment(AppModel.self) private var app
     let plan: Schemas.PlanOut
-    let rebuild: () -> Void
+    let profile: String
+    /// Builds it again without a move; nil when it isn't this screen's to rebuild.
+    let rebuild: (() -> Void)?
+    let start: () -> Void
     @State private var skipping: Schemas.Step?
 
     var body: some View {
@@ -161,10 +164,10 @@ struct Preview: View {
         let runs = runCards.filter(\.onTreadmill).compactMap(\.distanceMi).reduce(0, +)
         let intervals = runCards.filter { !$0.onTreadmill }.map(\.plannedSeconds).reduce(0, +)
         VStack(alignment: .leading, spacing: 16) {
-            if let travel = app.travelName(app.planProfile) {
+            if let travel = app.travelName(profile) {
                 Label("Travel: \(travel)", systemImage: "suitcase.fill").font(.subheadline.bold()).foregroundStyle(Color.ember)
             }
-            Text("\(plan.plan.focus.rawValue.focusName), \(plan.plan.minutes) minutes").font(.title.bold())
+            Text(plan.title).font(.title.bold())
             if runs > 0 { Text("\(miles(runs)) mi of running").foregroundStyle(Color.ash) }
             if intervals > 0 {
                 Text("\(clock(intervals)) of \(runCards.contains { $0.mode == "bike" } ? "bike" : "bodyweight") intervals")
@@ -182,7 +185,7 @@ struct Preview: View {
                     ForEach(Array(part.steps.enumerated()), id: \.offset) { _, step in
                         if step._type == .rest {
                             EmptyView()
-                        } else if step.exerciseId != nil && step._type != .run {
+                        } else if rebuild != nil && step.exerciseId != nil && step._type != .run {
                             Button { skipping = step } label: { StepLine(step: step) }
                                 .buttonStyle(.plain)
                                 .accessibilityHint("Skip this move today")
@@ -194,15 +197,37 @@ struct Preview: View {
                 .padding()
                 .background(.white.opacity(0.06), in: .rect(cornerRadius: 16))
             }
-            Button("Start the workout") { app.startWorkout() }
+            Button("Start the workout", action: start)
                 .buttonStyle(Primary())
         }
         .confirmationDialog(skipping?.name ?? "", isPresented: Binding(get: { skipping != nil }, set: { if !$0 { skipping = nil } }), titleVisibility: .visible) {
             Button("Skip it today and build again") {
                 if let id = skipping?.exerciseId { app.request.skip = (app.request.skip ?? []) + [id] }
-                rebuild()
+                rebuild?()
             }
         }
+    }
+}
+
+extension Schemas.PlanOut {
+    /// "Push day, 45 minutes", or the focus when it has no name.
+    var title: String { "\(name ?? plan.focus.rawValue.focusName), \(plan.minutes) minutes" }
+}
+
+/// A workout saved from Claude: look it over, then start it. Runs like any other.
+struct SavedWorkoutView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    let plan: Schemas.PlanOut
+
+    var body: some View {
+        ScrollView {
+            Preview(plan: plan, profile: plan.profile ?? ProfilePick.home, rebuild: nil) { app.startSaved(plan) }.padding()
+        }
+        .navigationTitle("From Claude")
+        .navigationBarTitleDisplayMode(.inline)
+        // Back to Today after the workout: it's done, or it's waiting in the list again.
+        .onChange(of: app.showWorkout) { if !app.showWorkout { dismiss() } }
     }
 }
 
@@ -219,6 +244,9 @@ struct StepLine: View {
     }
 
     private var detail: String {
+        if step._type == .run, let mph = step.targetMph, let s = step.seconds, !step.name.hasPrefix("Run") {
+            return [clock(Double(s)), "\(ForgeLab.mph(mph)) mph", step.inclinePct.map { "\($0)%" }].compactMap { $0 }.joined(separator: " · ")
+        }
         if step._type == .run, let d = step.distanceMi, let mph = step.targetMph {
             return "\(miles(d)) mi at \(ForgeLab.mph(mph)) mph"
         }

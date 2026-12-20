@@ -8,6 +8,7 @@ struct SummaryView: View {
     @State private var energy: Int?
     @State private var sore: Set<String> = []
     @State private var saving = false
+    @State private var discarding = false
     static let spots = ["Shoulders", "Elbows", "Wrists", "Lower back", "Hips", "Knees", "Ankles"]
 
     var body: some View {
@@ -15,7 +16,7 @@ struct SummaryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 if let travel = w.travel { TravelLabel(name: travel).font(.headline) }
-                Text("\(w.focus.focusName), done").font(.largeTitle.bold())
+                Text("\(w.name ?? w.focus.focusName), done").font(.largeTitle.bold())
                 Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 12) {
                     if stretch {
                         stat("Time", clock(w.active(at: w.finishedAt ?? Date())))
@@ -53,6 +54,17 @@ struct SummaryView: View {
                     }
                     .buttonStyle(Primary())
                     .disabled(saving)
+                    if w.isBarelyStarted {
+                        Button("Discard", role: .destructive) { discarding = true }
+                            .frame(maxWidth: .infinity)
+                            .disabled(saving)
+                            .confirmationDialog("Discard these \(clock(w.active(at: w.finishedAt ?? Date())))?", isPresented: $discarding, titleVisibility: .visible) {
+                                Button("Discard this workout", role: .destructive) { app.discardWorkout() }
+                            } message: {
+                                Text("It won't be saved or counted."
+                                    + (app.watch.keptByWatch ? " The copy your Watch put in Apple Health stays until you delete it in the Health app." : ""))
+                            }
+                    }
                 }
             }
             .padding()

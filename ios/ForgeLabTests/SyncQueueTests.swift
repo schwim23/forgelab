@@ -34,6 +34,11 @@ private actor FakeServer: Uploader {
         calls.append("finish \(session)")
         return .init(sessionId: session, newBests: [], nextWeights: [])
     }
+
+    func delete(session: String) async throws {
+        try gate()
+        calls.append("delete \(session)")
+    }
 }
 
 extension Schemas.EventsIn.EventsPayloadPayload {
@@ -106,6 +111,21 @@ private func set(_ n: Int) -> Schemas.EventsIn.EventsPayloadPayload {
         await queue.flush()
         // The server ignores an id it has seen, so a resend after a lost reply never logs twice.
         #expect(await server.batches == [queued.map(\.clientId)])
+    }
+
+    @Test func aDeleteWaitsItsTurnAndIsKnownUntilItsSent() async throws {
+        let server = FakeServer()
+        let queue = try makeQueue(server)
+        queue.start(.init(planId: "p1", id: "s1", startedAt: Date()))
+        queue.event(session: "s1", set(1))
+        queue.delete(session: "s1")
+        await server.setDown(1)
+        await queue.flush()
+        #expect(queue.deleting == ["s1"])
+        #expect(queue.starting == ["p1"])
+        await queue.flush()
+        #expect(await server.calls == ["start s1", "events s1 1", "delete s1"])
+        #expect(queue.deleting.isEmpty && queue.starting.isEmpty)
     }
 
     @Test func somethingTheServerTurnsDownForGoodDoesntBlockTheRest() async throws {

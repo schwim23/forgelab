@@ -45,6 +45,8 @@ final class AppModel {
     /// doesn't lose the workout.
     private(set) var short: Schemas.PlanOut?
     private(set) var shortProfile = ProfilePick.home
+    /// Workouts saved from Claude and not started yet, newest first.
+    private(set) var saved: [Schemas.PlanOut] = []
     /// Home first, then travel profiles, from GET /profiles.
     var profiles: [Schemas.ProfileOut] = []
     /// Sessions done on a travel profile: session id to the profile's name. GET /history doesn't say,
@@ -264,6 +266,7 @@ final class AppModel {
         history = signedIn ? load("history") : nil
         plan = signedIn ? load("plan") : nil
         short = nil
+        saved = (signedIn ? load("saved") : nil) ?? []
         planProfile = (signedIn ? load("planProfile") : nil) ?? ProfilePick.home
         profiles = (signedIn ? load("profiles") : nil) ?? []
         travelSessions = (signedIn ? load("travelSessions") : nil) ?? [:]
@@ -337,12 +340,57 @@ final class AppModel {
         let visit = visit
         switch try await authed().historyHistoryGet(query: .init(days: 90)) {
         case .ok(let ok):
-            let new = try ok.body.json
+            var new = try ok.body.json
             try still(visit)
+            let deleting = queue.deleting
+            new.sessions.removeAll { deleting.contains($0.id) }
             history = new
             save("history", history)
         case .undocumented(let code, _): throw APIError.status(code)
         }
+    }
+
+    /// The workouts saved from Claude, with what they need to run with no connection.
+    func loadSaved() async throws {
+        let visit = visit
+        switch try await authed().listSavedPlansPlansSavedGet() {
+        case .ok(let ok):
+            let new = try ok.body.json
+            try still(visit)
+            keepSaved(new)
+            getPhotos()
+            let known = Set(profiles.map(\.id))
+            if new.contains(where: { !known.contains($0.profile ?? ProfilePick.home) }) { try? await loadProfiles() }
+        case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+        }
+    }
+
+    /// Without the ones started here that the server hasn't heard about yet.
+    private func keepSaved(_ plans: [Schemas.PlanOut]) {
+        let started = queue.starting.union([workout?.workout.planId].compactMap { $0 })
+        saved = plans.filter { !started.contains($0.id) }
+        save("saved", saved)
+    }
+
+    /// Deletes a workout for good, here now and on the server when it answers.
+    func deleteSession(_ id: String) async {
+        queue.delete(session: id)
+        history?.sessions.removeAll { $0.id == id }
+        save("history", history)
+        reviews?.removeAll { $0.sessionId == id }
+        save("reviews", reviews)
+        travelSessions[id] = nil
+        save("travelSessions", travelSessions)
+        await queue.flush()
+        await reload()
+    }
+
+    /// Everything that counts workouts, again.
+    private func reload() async {
+        try? await loadHistory()
+        try? await loadRecommendation()
+        try? await loadReviews()
+        try? await loadSaved()
     }
 
     func buildPlan() async throws {
@@ -392,7 +440,7 @@ final class AppModel {
     private func getPhotos() {
         guard let client else { return }
         var moves: Set<String> = []
-        for step in [plan, short].flatMap({ $0?.plan.parts ?? [] }).flatMap(\.steps) {
+        for step in ([plan, short] + saved).flatMap({ $0?.plan.parts ?? [] }).flatMap(\.steps) {
             if let exercise = step.exerciseId { moves.insert(exercise) }
             moves.formUnion((step.swapOptions ?? []).map(\.exerciseId))
         }
@@ -650,6 +698,8 @@ final class AppModel {
         if let short { start(short, profile: shortProfile) }
     }
 
+    func startSaved(_ plan: Schemas.PlanOut) { start(plan, profile: plan.profile ?? ProfilePick.home) }
+
     private func start(_ plan: Schemas.PlanOut, profile: String) {
         guard workout == nil else { return }
         let id = UUID()
@@ -661,7 +711,8 @@ final class AppModel {
             save("travelSessions", travelSessions)
         }
         workout = WorkoutController(app: self, workout: Workout(sessionId: id, planId: plan.id, plan: plan.plan.shape, startedAt: now,
-                                                                travel: travel))
+                                                                travel: travel, name: plan.name))
+        keepSaved(saved)
         workout?.save()
         workout?.attach()
         showWorkout = true
@@ -697,20 +748,30 @@ final class AppModel {
         Task { await voice.start(workout) }
     }
 
+    /// Throws away a session ended almost as soon as it began. It may be on the server already, so it's deleted there.
+    func discardWorkout() {
+        guard let id = workout?.sessionId, workout?.summarySaved == false else { return }
+        watch.discardPhoneSave()
+        queue.delete(session: id)
+        travelSessions[id] = nil
+        save("travelSessions", travelSessions)
+        closeWorkout()
+    }
+
     func closeWorkout() {
         WorkoutController.clearSaved(person)
         liveActivity.end(nil)
         Task { await voice.stop() }
         showWorkout = false
         workout?.detach()
-        let wasShort = workout?.workout.isExact == true
+        let done = workout?.workout.planId
         workout = nil
         short = nil
-        if !wasShort {  // the workout you built is still there after its stretch
+        if plan?.id == done {  // the workout you built is still there after its stretch, or one from Claude
             plan = nil
             save("plan", Optional<Schemas.PlanOut>.none)
         }
-        Task { try? await loadHistory(); try? await loadRecommendation(); try? await loadReviews() }
+        Task { await queue.flush(); await reload() }
     }
 
     // MARK: Cache
@@ -747,7 +808,8 @@ extension Schemas.Plan {
                     cue: step.cue, sets: step.sets, repsLow: step.repsLow, repsHigh: step.repsHigh, weight: step.weightLb,
                     seconds: step.seconds, distanceMi: step.distanceMi, zone: step.zone?.rawValue, targetMph: step.targetMph,
                     swapOptions: (step.swapOptions ?? []).map { SwapChoice(exerciseId: $0.exerciseId, name: $0.name) },
-                    mode: step.mode?.rawValue, side: step.side.flatMap { Sides.Side(rawValue: $0.rawValue) })
+                    mode: step.mode?.rawValue, side: step.side.flatMap { Sides.Side(rawValue: $0.rawValue) },
+                    inclinePct: step.inclinePct)
             })
         }, exact: exact ?? false)
     }

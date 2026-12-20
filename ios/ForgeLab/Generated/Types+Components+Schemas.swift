@@ -1360,6 +1360,7 @@ extension Components {
                 case warmup = "warmup"
                 case strength = "strength"
                 case circuit = "circuit"
+                case run = "run"
                 case finisher = "finisher"
                 case cooldown = "cooldown"
                 case bursts = "bursts"
@@ -1539,6 +1540,14 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PlanOut/coach`.
             internal var coach: Components.Schemas.PlanOut.CoachPayload?
+            /// What it's called, if it was saved from Claude
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanOut/name`.
+            internal var name: Swift.String?
+            /// The equipment profile it was built for
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanOut/profile`.
+            internal var profile: Swift.String?
             /// - Remark: Generated from `#/components/schemas/PlanOut/plan`.
             internal var plan: Components.Schemas.Plan
             /// Creates a new `PlanOut`.
@@ -1551,6 +1560,8 @@ extension Components {
             ///   - warnings:
             ///   - builtBy: "ai" when the coach picked the focus and moves, "rules" otherwise
             ///   - coach: Coach-built plans: reason, picks used and dropped, or why it fell back to the rules
+            ///   - name: What it's called, if it was saved from Claude
+            ///   - profile: The equipment profile it was built for
             ///   - plan:
             internal init(
                 id: Swift.String,
@@ -1560,6 +1571,8 @@ extension Components {
                 warnings: [Swift.String]? = nil,
                 builtBy: Components.Schemas.PlanOut.BuiltByPayload? = nil,
                 coach: Components.Schemas.PlanOut.CoachPayload? = nil,
+                name: Swift.String? = nil,
+                profile: Swift.String? = nil,
                 plan: Components.Schemas.Plan
             ) {
                 self.id = id
@@ -1569,6 +1582,8 @@ extension Components {
                 self.warnings = warnings
                 self.builtBy = builtBy
                 self.coach = coach
+                self.name = name
+                self.profile = profile
                 self.plan = plan
             }
             internal enum CodingKeys: String, CodingKey {
@@ -1579,6 +1594,8 @@ extension Components {
                 case warnings
                 case builtBy = "built_by"
                 case coach
+                case name
+                case profile
                 case plan
             }
         }
@@ -2362,7 +2379,7 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/SettingsOut/weekend_minutes`.
             internal var weekendMinutes: Components.Schemas.SettingsOut.WeekendMinutesPayload
-            /// Treadmill grade for a walking finisher
+            /// Treadmill grade for incline walks
             ///
             /// - Remark: Generated from `#/components/schemas/SettingsOut/incline_pct`.
             internal var inclinePct: Swift.Int
@@ -2432,7 +2449,7 @@ extension Components {
             ///   - program:
             ///   - weekdayMinutes: Length suggested Monday to Friday
             ///   - weekendMinutes:
-            ///   - inclinePct: Treadmill grade for a walking finisher
+            ///   - inclinePct: Treadmill grade for incline walks
             ///   - fullBodyClass: What they call the class logged as `alpha_fit`
             ///   - cardioClass: What they call the class logged as `peloton`
             ///   - equipmentProfile: The profile to start from in Build; `home` if it's been deleted
@@ -2853,6 +2870,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Step/mode`.
             internal var mode: Components.Schemas.Step.ModePayload?
+            /// Treadmill steps done on a grade, such as an incline walk
+            ///
+            /// - Remark: Generated from `#/components/schemas/Step/incline_pct`.
+            internal var inclinePct: Swift.Int?
             /// Short sessions give each side its own step; elsewhere a one-sided move is one step
             ///
             /// - Remark: Generated from `#/components/schemas/Step/side`.
@@ -2881,6 +2902,7 @@ extension Components {
             ///   - targetMph:
             ///   - swapOptions:
             ///   - mode: Run steps only: null is the treadmill; bike or bodyweight intervals on travel profiles without one (no speed or distance then)
+            ///   - inclinePct: Treadmill steps done on a grade, such as an incline walk
             ///   - side: Short sessions give each side its own step; elsewhere a one-sided move is one step
             internal init(
                 _type: Components.Schemas.Step._TypePayload,
@@ -2897,6 +2919,7 @@ extension Components {
                 targetMph: Swift.Double? = nil,
                 swapOptions: [Components.Schemas.SwapOption]? = nil,
                 mode: Components.Schemas.Step.ModePayload? = nil,
+                inclinePct: Swift.Int? = nil,
                 side: Components.Schemas.Step.SidePayload? = nil
             ) {
                 self._type = _type
@@ -2913,6 +2936,7 @@ extension Components {
                 self.targetMph = targetMph
                 self.swapOptions = swapOptions
                 self.mode = mode
+                self.inclinePct = inclinePct
                 self.side = side
             }
             internal enum CodingKeys: String, CodingKey {
@@ -2930,6 +2954,7 @@ extension Components {
                 case targetMph = "target_mph"
                 case swapOptions = "swap_options"
                 case mode
+                case inclinePct = "incline_pct"
                 case side
             }
         }

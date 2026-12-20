@@ -26,6 +26,8 @@ struct Workout: Codable, Sendable {
     let plannedMinutes: Int
     /// The travel profile's name when the session was built away from home; nil at home.
     let travel: String?
+    /// What a workout saved from Claude is called.
+    var name: String?
     private(set) var cards: [Card]
     private(set) var index = 0
     let startedAt: Date
@@ -59,10 +61,12 @@ struct Workout: Codable, Sendable {
     private(set) var coveredBefore: Double = 0
     private(set) var speedSince: Double = 0
 
-    init(sessionId: UUID, planId: String, plan: PlanShape, startedAt: Date, travel: String? = nil) {
+    init(sessionId: UUID, planId: String, plan: PlanShape, startedAt: Date, travel: String? = nil,
+         name: String? = nil) {
         self.sessionId = sessionId
         self.planId = planId
         self.travel = travel
+        self.name = name
         self.focus = plan.focus
         self.plannedMinutes = plan.minutes
         self.cards = Card.cards(from: plan)
@@ -73,6 +77,8 @@ struct Workout: Codable, Sendable {
 
     var current: Card? { cards.indices.contains(index) ? cards[index] : nil }
     var isFinished: Bool { finishedAt != nil || current == nil }
+    /// Ended by hand within five minutes: more likely a mistake than a workout, so the summary offers to discard it.
+    var isBarelyStarted: Bool { current != nil && finishedAt.map { active(at: $0) < 5 * 60 } ?? false }
     var isPaused: Bool { pausedAt != nil }
     var isRunning: Bool { clockStart != nil }
     /// The next move after this one, leaving out rests.
