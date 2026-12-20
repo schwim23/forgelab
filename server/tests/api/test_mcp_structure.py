@@ -75,6 +75,8 @@ def test_a_rebuild_with_changes_is_a_different_plan(client, auth, mcp, key):  # 
     assert second["focus"] == first["focus"] and second["description"] != first["description"]
     # one change at a time, on top of what was asked before
     third = call(mcp, "build_workout", key, workout_id=second["workout_id"], run_miles=2, lifts=["face pull"], save=True)
+    assert third["saved"] is False and "Not saved yet" in third["note"] and saved(client, auth) == []  # nobody has seen it
+    call(mcp, "build_workout", key, workout_id=third["workout_id"], save=True)
     assert the_run(third) == [(1, 2, 6.0)] and "circuit" not in kinds(third) and "Face pull" in third["description"]
     fourth = call(mcp, "build_workout", key, workout_id=third["workout_id"], run_type="none")
     assert the_run(fourth) == [] and "still saved" in fourth["note"]

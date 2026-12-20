@@ -127,8 +127,8 @@ def build_server(auth: Auth | None = None) -> MCPServer:
             "What to call it in the app. Default: the focus and the place"))] = None,
         save: Annotated[bool, Field(description="Only if they asked to save it")] = False,
         workout_id: Annotated[str | None, Field(description=(
-            "One built earlier. With save and nothing else but a name: saves it as it was shown. With changes: builds it "
-            "again as it was asked for, with those changes"))] = None,
+            "One built earlier. To save it as it was shown, pass this with save, and nothing else but a name. With changes: "
+            "builds a new one, as it was asked for with those changes, and doesn't save it until they've seen it"))] = None,
     ) -> workout.Built:
         """Forge Lab's coach builds today's workout the way the app does, from their goals, history, recovery and the
         equipment at the location. The coach picks the moves and the rules set the sets, reps and weights, so show it as

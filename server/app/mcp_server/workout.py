@@ -37,6 +37,7 @@ from .writer import writer
 
 KEEP_SECONDS = 2 * 3600
 KEEP_EACH = 10
+REPEAT_SECONDS = 1800  # the same request with `save`, this soon after showing one, means that one
 # Each of these can be a paid call to Claude, and a chat can ask many times over. After that, the rules build.
 COACH_A_DAY = 20
 
@@ -119,6 +120,15 @@ class Ask:
             "run_type", "run_miles", "strength", "circuit", "finisher", "incline_walk", "strength_areas", "lifts"))
 
 
+def _plain(value):
+    """As said, without what doesn't matter: case and spaces, and nothing said at all."""
+    if isinstance(value, str):
+        return " ".join(value.split()).casefold() or None
+    if isinstance(value, list):
+        return [_plain(v) for v in value] or None
+    return value
+
+
 @dataclass
 class Draft:
     user_id: int
@@ -126,6 +136,30 @@ class Draft:
     shown: Built
     ends: float
     ask: Ask | None = None
+
+    def same(self, ask: Ask, whole: bool) -> bool:
+        """Whether that asks for nothing but this one. `whole`: it's the whole request, so what it leaves out was left out
+        then too. If not, it came with this one's id, and only what it says counts. The name doesn't change the workout."""
+        was = self.ask or Ask()
+        for f in fields(Ask):
+            new, old = _plain(getattr(ask, f.name)), _plain(getattr(was, f.name))
+            if f.name == "run_type":  # miles alone are a steady run
+                new, old = new or (ask.run_miles and "steady"), old or (was.run_miles and "steady")
+            # What was left open then may come back as it was settled, such as "with a circuit" for one that has a circuit.
+            blocks = {s.kind for s in self.shown.sections}
+            settled = {
+                **{kind: [kind in blocks] for kind in ("strength", "circuit", "finisher")},
+                "minutes": [self.shown.minutes, self.plan["minutes"]], "focus": [self.shown.focus],
+                "location": [_plain(self.shown.location), self.plan["options"].get("profile")]}.get(f.name, [])
+            if f.name == "focus":
+                old = old or "any"
+                new = new or ("any" if whole else None)
+            if f.name == "name" or new == old or new in settled or (new is None and not whole):
+                continue
+            if f.name == "sore" and new and old and set(new) == set(old):
+                continue
+            return False
+        return True
 
 
 class Drafts:
@@ -145,6 +179,15 @@ class Drafts:
     def get(self, user_id: int, workout_id: str) -> Draft | None:
         draft = self._items.get(workout_id)
         return draft if draft and draft.user_id == user_id and draft.ends > time.monotonic() else None
+
+    def unsaved(self, user_id: int, ask: Ask) -> Draft | None:
+        """The last one they were shown for this very request, if it was just now and isn't saved."""
+        now = time.monotonic()
+        with self._lock:
+            theirs = [d for d in self._items.values() if d.user_id == user_id and d.plan["plan_date"] == today()
+                      and d.ends - KEEP_SECONDS > now - REPEAT_SECONDS]
+        last = theirs[-1] if theirs else None
+        return last if last and not last.shown.saved and last.same(ask, whole=True) else None
 
 
 class Allowance:
@@ -191,6 +234,10 @@ SHAPE_WORDS = re.compile(r"\b(steady|intervals?|circuits?|finishers?|incline|tre
 
 
 def build(user_id: int, ask: Ask, save_it: bool) -> Built:
+    # "Save it" often comes as the same request again, with `save`. The coach could answer that differently, so building
+    # again could save a workout they never saw.
+    if save_it and (draft := drafts.unsaved(user_id, ask)):
+        return save(user_id, draft.shown.workout_id, ask.name or "", True)
     on = today()
     with reader(user_id) as db:
         pid, place, place_notes = _location(db, ask.location)
@@ -228,16 +275,22 @@ def build(user_id: int, ask: Ask, save_it: bool) -> Built:
 
 
 def rebuild(user_id: int, workout_id: str, changes: Ask, save_it: bool) -> Built:
-    """A new one: the earlier request, with changes."""
+    """A new one: the earlier request, with changes. With `save` and no real change, it's that one that's saved; with a
+    change it isn't saved yet, because nobody has seen it."""
     draft = drafts.get(user_id, workout_id)
     if draft is None or draft.ask is None:
         raise ToolError("That workout isn't here any more. Build a new one with everything they want in it.")
+    if save_it and draft.same(changes, whole=False):
+        return save(user_id, workout_id, changes.name or "", True)
     was = draft.ask if draft.ask.focus not in (None, "any") else replace(draft.ask, focus=draft.shown.focus)
-    out = build(user_id, was.changed(changes), save_it)
+    out = build(user_id, was.changed(changes), False)
+    notes = []
+    if save_it:
+        notes.append("Not saved yet: with those changes it's a different workout from the one they saw. Show them this one, "
+                     "then save it with its workout_id and nothing else.")
     if draft.shown.saved:
-        out = out.model_copy(update={"note": " ".join(filter(None, [
-            out.note, "The earlier one is still saved, so it stays on Today too."]))})
-    return out
+        notes.append("The earlier one is still saved, so it stays on Today too.")
+    return out.model_copy(update={"note": " ".join(notes) or None})
 
 
 def save(user_id: int, workout_id: str, name: str, save_it: bool) -> Built:
