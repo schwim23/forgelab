@@ -147,6 +147,42 @@ private func planJSON(_ id: String, name: String, profile: String = "home", save
         }
     }
 
+    /// Nothing about a saved plan is lost on the phone: read, kept for no connection, and turned into what the workout runs.
+    /// The server's half is test_saved_matches_draft.py.
+    @Test func aSavedPlanKeepsEveryDetail() async throws {
+        let step = #"""
+        {"type":"run","exercise_id":"x","name":"Incline walk","cue":"Tall, short steps","sets":3,"reps_low":10,"reps_high":12,
+         "weight_lb":27.5,"seconds":80,"distance_mi":0.75,"zone":"walk","target_mph":3.5,"mode":"bike","incline_pct":8,
+         "side":"left","swap_options":[{"exercise_id":"y","name":"Other"}]}
+        """#
+        let plan = #"""
+        {"focus":"upper","minutes":42,"exact":true,"style":"circuit","why":"You slept badly",
+         "parts":[{"kind":"warmup","minutes":5,"rounds":3,"steps":[\#(step)]}]}
+        """#
+        let sent = #"{"id":"c1","plan_date":"2026-12-20","seed":1,"created_at":"2026-12-20T10:00:00Z","name":"Push","profile":"home","plan":\#(plan)}"#
+        try await signedIn(9107) { phone, app in
+            await phone.server.answer("/plans/saved", .json(200, "[\(sent)]"))
+            try await app.loadSaved()
+            let want = try #require(JSONSerialization.jsonObject(with: Data(plan.utf8)) as? NSDictionary)
+            for saved in [try #require(app.saved.first), try #require(phone.launch().saved.first)] {
+                let kept = try JSONSerialization.jsonObject(with: JSONEncoder.api.encode(saved.plan)) as? NSDictionary
+                #expect(kept == want)
+            }
+            let shape = try #require(app.saved.first).plan.shape
+            #expect(shape.exact && shape.parts[0].rounds == 3 && shape.parts[0].minutes == 5)
+            let run = shape.parts[0].steps[0]
+            for field in Mirror(reflecting: run).children {  // every one is set
+                let value = Mirror(reflecting: field.value)
+                #expect(value.displayStyle != .optional || value.children.count == 1, "\(field.label ?? "") was lost")
+            }
+            #expect(run.swapOptions.map(\.name) == ["Other"])
+            let card = try #require(Card.cards(from: shape).first)
+            #expect(card.inclinePct == 8 && card.targetMph == 3.5 && card.seconds == 80 && card.distanceMi == 0.75)
+            #expect(card.cue == "Tall, short steps" && card.side == .left && card.mode == "bike" && card.zone == "walk")
+            #expect(card.weight == 27.5 && card.repsLow == 10 && card.repsHigh == 12)
+        }
+    }
+
     @Test func someoneElseSeesNoneOfThem() async throws {
         try await signedIn(9104) { phone, app in
             await phone.server.answer("/plans/saved", .json(200, "[\(planJSON("c1", name: "Push day"))]"))

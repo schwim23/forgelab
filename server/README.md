@@ -200,7 +200,9 @@ The last two can save things, and nothing else can:
 - `create_equipment_profile` takes two calls. The first saves nothing and returns what it would save, with a code; only
   that code, for those exact details, saves it. It replaces a profile only with `overwrite`, only one that same person
   made, and never the home gym. Profiles are the household's, as in the app: everyone can use them.
-- `build_workout` keeps what it built for two hours, so saving it later saves the one they saw. A saved one
+- `build_workout` keeps what it built for two hours, so saving it later saves the one they saw, to the last detail. That
+  goes for the same request sent again with `save`, too: the coach could answer it differently a second time. Saving with
+  real changes builds a new one and doesn't save it until it's been shown. A saved one
   shows on Today in that person's app (`GET /plans/saved`) until it's started or 14 days old, under its `name`, or the
   focus and place if it's given none. It has the same warm-up and cool-down as the app's own. The app says which AI app
   saved it, "From Claude" say: the name that app registered with when it was connected, tidied and cut to 40 characters, or
