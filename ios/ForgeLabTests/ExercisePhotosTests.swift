@@ -59,6 +59,16 @@ import UIKit
         #expect(photos.ready.isEmpty)
     }
 
+    @Test func anAIImageIsMarkedAsOneAfterARelaunchToo() async {
+        await serve("v1", ["burpee", "plank"], on: server)
+        await server.answer("/exercise-photos", .json(200, #"{"version":"v1","exercises":["plank"],"ai":["burpee"]}"#))
+        let photos = ExercisePhotos(folder: folder)
+        await photos.get(["burpee", "plank"], from: client)
+        #expect(photos.ready == ["burpee", "plank"] && photos.made == ["burpee"])
+        let relaunched = ExercisePhotos(folder: folder)
+        #expect(relaunched.ready == ["burpee", "plank"] && relaunched.made == ["burpee"] && relaunched.pair("burpee")?.count == 2)
+    }
+
     @Test func aNewVersionReplacesThemAll() async throws {
         await serve("v1", ["plank", "squat"], on: server)
         let photos = ExercisePhotos(folder: folder)

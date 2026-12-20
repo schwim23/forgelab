@@ -178,7 +178,8 @@ def finish(session_id: uuid.UUID, body: FinishIn, tasks: BackgroundTasks,
                                     reps_low=t.reps_low, reps_high=t.reps_high,
                                     progressed=t.progressed, at_max=t.at_max))
     db.commit()
-    tasks.add_task(write_session_review, s.user_id, s.id, coach)
+    if plan.focus != "stretch":  # five minutes of stretching isn't worth a paid review
+        tasks.add_task(write_session_review, s.user_id, s.id, coach)
     return FinishOut(session_id=s.id, new_bests=bests, next_weights=nexts)
 
 
@@ -222,4 +223,6 @@ def recap(session_id: uuid.UUID, db: Session = Depends(get_db),
     s = _session(db, session_id)
     if s.status != "finished":
         raise HTTPException(409, "Finish the session first")
+    if db.get(PlanRow, s.plan_id).focus == "stretch":
+        raise HTTPException(409, "A stretch has no review")
     return review_out(_session_review(db, s, coach))

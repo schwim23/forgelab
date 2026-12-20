@@ -114,7 +114,7 @@ struct WorkoutView: View {
 
     @ViewBuilder private func center(_ w: Workout, _ card: Card, _ now: Date) -> some View {
         // With photos, the words and the clock give up some room for them.
-        let pair = card.kind == .rest || card.kind == .run ? nil : app.photos.pair(card.exerciseId)
+        let pair = app.photos.pair(card.exerciseId)
         VStack(spacing: 10) {
             Text(card.name)
                 .font(.system(size: pair == nil ? 52 : 42, weight: .heavy))
@@ -127,18 +127,26 @@ struct WorkoutView: View {
                     .padding(.horizontal, 18).padding(.vertical, 6)
                     .background(Color.ember, in: .capsule)
             }
-            if card.kind != .rest && card.sets > 1 {
-                Text("\(card.partKind == "strength" ? "Set" : "Round") \(card.setNo) of \(card.sets)")
+            if let set = card.setLine {
+                Text(set)
                     .font(.system(size: pair == nil ? 30 : 24, weight: .bold)).foregroundStyle(Color.ash)
             }
             if let target = target(card) {
                 Text(target).font(.system(size: 34, weight: .semibold)).monospacedDigit()
             }
-            if let pair { MovePhotos(pair: pair).layoutPriority(-1) }
-            if card.isTimed { Ring(workout: w, card: card, now: now, size: pair == nil ? 230 : 160) }
-            if let cue = card.cue, card.kind != .rest { Text(cue).font(.title3).foregroundStyle(Color.ash).multilineTextAlignment(.center) }
-            if let next = w.upNext {
-                Text("Next: \(next.fullName)").font(.title3.bold()).foregroundStyle(Color.ash).padding(.top, pair == nil ? 6 : 0)
+            // With reps to log there's less room left: the photos and the clock share a line.
+            let tight = card.isTimed && (card.logsReps || w.unlogged != nil)
+            let photos = pair.map { MovePhotos(pair: $0, made: app.photos.made.contains(card.exerciseId ?? ""), height: tight ? 120 : nil) }
+            let ring = Ring(workout: w, card: card, now: now, size: tight ? 120 : pair == nil ? 230 : 160)
+            if tight {
+                HStack(spacing: 16) { photos; ring }
+            } else {
+                photos.layoutPriority(-1)
+                if card.isTimed { ring }
+            }
+            if let cue = card.cue, card.kind != .rest || card.isPaced { Text(cue).font(.title3).foregroundStyle(Color.ash).multilineTextAlignment(.center) }
+            if let next = w.nextName {
+                Text("Next: \(next)").font(.title3.bold()).foregroundStyle(Color.ash).padding(.top, pair == nil ? 6 : 0)
                     .lineLimit(pair == nil ? nil : 1).minimumScaleFactor(0.7)
             }
         }
@@ -154,13 +162,16 @@ struct WorkoutView: View {
         VStack(spacing: 12) {
             if controller.workout.isPaused {
                 Button("Resume") { controller.resume() }.buttonStyle(Primary())
-            } else if card.kind == .lift && !card.isTimed {
+            } else if let late = controller.workout.unlogged, !card.logsReps {
+                // Its time ran out: say what you did while the next one gets going, or don't.
+                Text("\(late.name): how many?").font(.headline).foregroundStyle(Color.ash)
+                repsStepper
                 HStack(spacing: 12) {
-                    Stepper(value: $c.reps, in: 0...100) {
-                        Text("\(controller.reps) reps").font(.title2.bold()).monospacedDigit()
-                    }
-                    .accessibilityLabel("Reps")
+                    Button("Log it") { controller.done(reps: nil, weight: nil) }.buttonStyle(Primary())
+                    Button("Next") { controller.next() }.buttonStyle(Primary(color: .white.opacity(0.85)))
                 }
+            } else if card.logsReps {
+                repsStepper
                 HStack(spacing: 12) {
                     Stepper(value: Binding(get: { controller.weight ?? 0 }, set: { controller.weight = $0 > 0 ? $0 : nil }),
                             in: 0...500, step: weightStep(card)) {
@@ -205,6 +216,14 @@ struct WorkoutView: View {
             .font(.title3.bold())
             .buttonStyle(.bordered)
         }
+    }
+
+    private var repsStepper: some View {
+        @Bindable var c = controller
+        return Stepper(value: $c.reps, in: 0...100) {
+            Text("\(controller.reps) reps").font(.title2.bold()).monospacedDigit()
+        }
+        .accessibilityLabel("Reps")
     }
 
     private var speed: Double? { controller.workout.mph }
@@ -273,14 +292,23 @@ struct WorkoutBar: View {
 private struct MovePhotos: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let pair: [UIImage]
+    var made = false
+    /// A set height; nil takes what's left.
+    var height: CGFloat?
 
     var body: some View {
-        ViewThatFits(in: .vertical) {
-            ForEach([200, 160, 120, 90, 70], id: \.self) { poses.frame(height: $0) }
-            Color.clear.frame(height: 0)
+        Group {
+            if let height {
+                poses.frame(height: height)
+            } else {
+                ViewThatFits(in: .vertical) {
+                    ForEach([200, 160, 120, 90, 70], id: \.self) { poses.frame(height: $0) }
+                    Color.clear.frame(height: 0)
+                }
+            }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Photos of the move")
+        .accessibilityLabel(made ? "AI images of the move" : "Photos of the move")
         .accessibilityIdentifier("movePhotos")
     }
 
@@ -299,6 +327,13 @@ private struct MovePhotos: View {
 
     private func photo(_ image: UIImage) -> some View {
         Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 12))
+            .overlay(alignment: .bottomLeading) {
+                if made {
+                    Text("AI image").font(.caption2.bold()).foregroundStyle(.white)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(.black.opacity(0.6), in: .capsule).padding(6)
+                }
+            }
     }
 }
 
@@ -311,7 +346,7 @@ struct Ring: View {
 
     var body: some View {
         let left = workout.remaining(at: now) ?? card.plannedSeconds
-        let total = max(1, card.kind == .run ? card.plannedSeconds : card.plannedSeconds + workout.extraSeconds)
+        let total = max(1, card.kind == .run && !card.isPaced ? card.plannedSeconds : card.plannedSeconds + workout.extraSeconds)
         ZStack {
             Circle().stroke(.white.opacity(0.12), lineWidth: 16)
             Circle()
@@ -321,7 +356,7 @@ struct Ring: View {
             VStack {
                 Text(clock(left)).font(.system(size: size * 0.28, weight: .heavy)).monospacedDigit()
                 if card.kind == .run {
-                    Text(card.onTreadmill ? "\(miles(card.distanceMi ?? 0)) mi" : (card.zone ?? "easy").zoneName)
+                    Text(card.onTreadmill ? (card.isPaced ? "\(mph(card.targetMph ?? 0)) mph" : "\(miles(card.distanceMi ?? 0)) mi") : (card.zone ?? "easy").zoneName)
                         .font(.title3).foregroundStyle(card.onTreadmill ? Color.ash : Color.zone(card.zone))
                 }
                 if workout.isPaused { Text("Paused").font(.title3.bold()).foregroundStyle(Color.ember) }

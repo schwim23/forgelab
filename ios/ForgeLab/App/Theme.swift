@@ -65,6 +65,8 @@ extension String {
         case "lower": "Lower"
         case "full": "Full body"
         case "core": "Core and conditioning"
+        case "quick": "Quick 10"
+        case "stretch": "Stretch 5"
         default: capitalized
         }
     }
@@ -74,6 +76,8 @@ extension String {
         case "warmup": "Warm-up"
         case "strength": "Strength"
         case "circuit": "Circuit"
+        case "bursts": "Bursts"
+        case "stretch": "Stretch"
         case "finisher": "Finisher"
         case "cooldown": "Cool-down"
         default: capitalized

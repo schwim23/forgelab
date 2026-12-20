@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -167,6 +167,26 @@ def session_summaries(db: Session, since: date) -> list[HistorySession]:
     return out
 
 
+STRETCH_WINDOW = timedelta(hours=3)  # how long a workout just built, or just done, decides the stretch
+
+
+def stretch_for_now(db: Session) -> str:
+    """The stretch that suits the moment: a primer with a workout built and not started, a cool-down after one,
+    else a reset. A class logged today counts as done; its time isn't known."""
+    now = datetime.now(timezone.utc)
+    workout = PlanRow.focus != "stretch"
+    done = [s.ended_at or s.started_at for s, p in counted_sessions(db, today()) if p.focus != "stretch"]
+    last = max(done, default=None)
+    built = db.scalar(select(func.max(PlanRow.created_at)).where(
+        workout, PlanRow.created_at >= now - STRETCH_WINDOW,
+        ~select(SessionRow.id).where(SessionRow.plan_id == PlanRow.id).exists()))
+    if built and (last is None or built > last):
+        return "primer"
+    if last and last >= now - STRETCH_WINDOW:
+        return "cooldown"
+    return "cooldown" if db.scalar(select(OutsideSession.id).where(OutsideSession.date == today()).limit(1)) else "reset"
+
+
 def load_history(db: Session, on: date, profile: str = HOME, lib: Library | None = None) -> History:
     """Every session counts for recovery and variety, wherever it was. For weights, home plans
     read home sets only (travel dumbbells differ); a travel plan reads that profile's own sets,
@@ -190,7 +210,7 @@ def load_history(db: Session, on: date, profile: str = HOME, lib: Library | None
         if day > on:
             continue
         plan = Plan.model_validate(p.plan_json)
-        planned_zones = {st.zone for part in plan.parts if part.kind in ("circuit", "finisher")
+        planned_zones = {st.zone for part in plan.parts if part.kind in ("circuit", "finisher", "bursts")
                          for st in part.steps if st.type == "run" and st.zone}
         days.append(DayRecord(
             day=day, kind="own", focus=p.focus,

@@ -148,7 +148,28 @@ It downloads about 10 MB into the `photos` volume, from one fixed commit, and ke
 `shared/exercise-photos.sha256`. Run again, it gets what's missing and deletes what's no longer used. The
 volume isn't backed up; this makes it again.
 
-**Changing a match:** look at both photos first, then edit `shared/exercise-photos.yaml`. Every move is either
+### AI images
+
+Moves with no match can have two AI-made images instead. Nothing here makes them; put them in the `photos` volume
+by hand, named for the move's id in `shared/exercises.yaml`:
+
+```
+ai/<move id>/0.jpg    the start
+ai/<move id>/1.jpg    the end
+```
+
+- The app marks them "AI image", and they're for signed-in people only, like the photos.
+- Only moves under `none` in `shared/exercise-photos.yaml` use them, and only with both files there.
+- `make photos` leaves `ai/` alone and says how many moves have them. Phones fetch new ones by themselves.
+- **Keep the originals somewhere else.** The volume isn't backed up and nothing here can make them again.
+
+```sh
+docker compose cp ai api:/photos/     # a local folder laid out as above
+```
+
+### Changing a match
+
+Look at both photos first, then edit `shared/exercise-photos.yaml`. Every move is either
 under `photos` or under `none` with the reason. Then write the new checksums, and see in `git diff` that only the
 lines you expect changed:
 

@@ -5,6 +5,7 @@ import Foundation
 enum Cue {
     /// Said when a card comes up: "Smith bench press, set two of three. Eight to ten at ninety-five."
     static func intro(_ card: Card) -> String {
+        if card.isPaced { return paced(card) }
         if card.side == .right {  // straight after the left: the move and the set were just said
             return (["Now the right side"] + [amount(card)].compactMap { $0 }).joined(separator: ". ") + "."
         }
@@ -28,6 +29,35 @@ enum Cue {
         }
     }
 
+    /// An exact session: the move and how to set it up while getting ready, then how it should feel and how to breathe.
+    private static func paced(_ card: Card) -> String {
+        var say: [String?]
+        switch card.kind {
+        case .rest:
+            say = [card.name]
+            if card.getsReady {
+                if card.setNo == 1 { say.append(card.cue) }  // said once
+                say.append(card.repsLow == nil && card.repsHigh == nil ? nil : reps(card, as: .lift))
+            } else {
+                say.append(card.cue)
+            }
+        case .run:
+            let speed = card.onTreadmill ? card.targetMph.map { ", \(VoiceNumbers.speed($0))" } ?? "" : ""
+            // The speed to set comes ten seconds before it's needed (`countdown`), not now.
+            say = [card.name + speed, card.cue.flatMap { $0.hasPrefix("Ten seconds before") ? nil : $0 }]
+        default:
+            let go = card.side.map { $0 == .left ? "Left side first" : "Right side" } ?? (card.setNo > 1 ? "Again" : "Go")
+            say = [go, card.side == .right || card.setNo > 1 ? nil : card.cue]
+        }
+        return say.compactMap { $0 }.joined(separator: ". ") + "."
+    }
+
+    private static func reps(_ card: Card, as kind: Card.Kind) -> String? {
+        var card = card
+        card.kind = kind
+        return amount(card)
+    }
+
     private static func sides(_ card: Card) -> String? { card.side == .left ? "Left side first" : card.sideLine }
 
     /// "Eight to ten at fifty", or "Thirty seconds" for a hold.
@@ -48,10 +78,18 @@ enum Cue {
     }
 
     /// Said as a clock passes a mark: the last 30 and 10 seconds of a run, the last 10 of a rest or hold.
-    static func countdown(_ card: Card, from before: Double, to now: Double) -> String? {
-        let marks: [Double] = card.kind == .run ? [30, 10] : card.kind == .rest || card.kind == .hold ? [10] : []
+    static func countdown(_ card: Card, from before: Double, to now: Double, next: Card? = nil) -> String? {
+        let marks: [Double] = card.kind == .run ? [30, 10] : card.kind == .rest || card.kind == .hold || (card.isPaced && card.kind == .lift) ? [10] : []
         guard let mark = marks.first(where: { before > $0 && now <= $0 }),
               card.plannedSeconds > mark + 5 else { return nil }  // a 12-second hold doesn't need "ten seconds"
+        if mark == 10, card.isPaced, card.kind == .run, let next, next.kind == .run {
+            // In time for the belt to get there.
+            if next.onTreadmill, let speed = next.targetMph, speed != card.targetMph {
+                return speed > card.targetMph ?? 0 ? "Ten seconds. Set \(VoiceNumbers.speed(speed))."
+                    : "Ten seconds. Then \(VoiceNumbers.speed(speed))."
+            }
+            if next.zone == "sprint" { return "Ten seconds. Then \(next.name)." }
+        }
         return mark == 30 ? "Thirty seconds." : "Ten seconds."
     }
 
@@ -62,7 +100,7 @@ enum Cue {
     /// "How am I doing?"
     static func status(_ w: Workout, at now: Date, heartRate: Int?) -> String {
         // Sets done, plus the counted lifts still ahead (this one included).
-        let planned = w.sets.count + w.cards.suffix(w.cardsLeft).filter { $0.kind == .lift && $0.exerciseId != nil && !$0.isTimed && $0.side != .left }.count
+        let planned = w.sets.count + w.cards.suffix(w.cardsLeft).filter { $0.logsReps && $0.exerciseId != nil && $0.side != .left }.count
         var parts = ["\(minutes(w.timeLeft(at: now))) left", "\(word(w.sets.count)) of \(word(max(planned, w.sets.count))) sets done"]
         if let hr = heartRate { parts.insert("Heart rate \(word(hr))", at: 0) }
         if w.runMiles > 0 { parts.append("\(VoiceNumbers.spoken((w.runMiles * 100).rounded() / 100)) miles run") }
@@ -72,6 +110,7 @@ enum Cue {
     /// "What's next?"
     static func whatsNext(_ w: Workout) -> String {
         guard let next = w.upNext else { return "That's the last one." }
+        if next.isPaced { return "Next: \(next.fullName)." }
         return next.side == .right ? "Next: the right side." : "Next: " + intro(next)
     }
 
@@ -81,7 +120,7 @@ enum Cue {
         var parts: [String] = []
         let later = w.cards.dropFirst(w.cards.count - w.cardsLeft)
         if card.partKind == "strength", card.kind == .lift {
-            let sets = later.filter { $0.itemId == card.itemId && $0.kind == .lift && $0.side != .left }.count
+            let sets = later.filter { card.sameMove($0) && $0.kind == .lift && $0.side != .left }.count
             parts.append(sets == 1 ? "This is the last set" : "\(word(sets)) sets of this one left, this one included")
         } else if card.rounds > 1 {
             let rounds = card.rounds - card.round + 1
@@ -140,7 +179,7 @@ struct CueTracker {
         }
         let left = w.remaining(at: now)
         defer { lastLeft = left ?? lastLeft }
-        guard let before = lastLeft, let left, !w.isPaused, let line = Cue.countdown(card, from: before, to: left) else { return [] }
+        guard let before = lastLeft, let left, !w.isPaused, let line = Cue.countdown(card, from: before, to: left, next: w.cards.dropFirst(w.index + 1).first) else { return [] }
         return [line]
     }
 }
@@ -170,7 +209,7 @@ final class CommandRunner {
         if case .pick = command {} else if command != .unknown { offered = [] }
         switch command {
         case let .done(reps, weight, rir):
-            guard card.kind == .lift, !card.isTimed else {
+            guard card.logsReps || w.unlogged != nil else {
                 t.next()
                 return nil
             }
@@ -197,7 +236,7 @@ final class CommandRunner {
             t.swap(to: choice)
             return "\(choice.name)."
         case .rest:
-            if card.kind == .lift && !card.isTimed {
+            if card.logsReps {
                 t.done(reps: t.reps, weight: t.weight, rir: nil)
                 if card.side == .left { return "Left side done." }
                 return Cue.logged(reps: t.reps, weight: t.weight)

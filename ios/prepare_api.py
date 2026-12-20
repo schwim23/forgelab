@@ -15,6 +15,8 @@ spec = json.load(sys.stdin)
 NULL = {"type": "null"}
 ENUMS = {
     ("upper", "lower", "full", "core"): "Focus",
+    ("upper", "lower", "full", "core", "quick", "stretch"): "PlanFocus",
+    ("strength", "bursts", "circuit", "primer", "cooldown", "reset"): "ShortStyle",
     ("walk", "easy", "moderate", "hard", "sprint"): "Zone",
     ("easier", "standard", "harder"): "Intensity",
     ("alpha_fit", "peloton"): "OutsideKind",

@@ -74,7 +74,9 @@ final class WorkoutController: VoiceTarget {
 
     /// Done on the wrist: starts a waiting clock, or finishes what's on the screen.
     func wristDone() {
-        if let card = workout.current, card.isTimed, !workout.isRunning { startClock() } else { done(reps: nil, weight: nil) }
+        if let card = workout.current, card.isTimed, !workout.isRunning { startClock() }
+        else if let card = workout.current, card.isPaced, !card.logsReps { next() }
+        else { done(reps: nil, weight: nil) }
     }
 
     /// Heart rate from the Watch, when it's running.
@@ -169,7 +171,9 @@ final class WorkoutController: VoiceTarget {
     private func prepareSteppers(force: Bool = false) {
         guard force || shownCard != workout.cardsLeft else { return }
         shownCard = workout.cardsLeft
-        guard let card = workout.current, card.kind == .lift else { return }
+        guard let card = workout.current, card.kind == .lift || (card.getsReady && card.repsLow != nil) else { return }
+        // Steppers on a rest are for the set before it, when that's still to be logged.
+        guard card.kind == .lift || workout.unlogged == nil else { return }
         reps = card.repsHigh ?? card.repsLow ?? 10
         weight = card.weight ?? lastWeight(card.exerciseId)
         if card.side == .right, let left = workout.leftHalf { (reps, weight) = (left.reps, left.weight) }  // match the left

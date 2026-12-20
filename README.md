@@ -2,7 +2,8 @@
 
 A home gym coach for one household. Pick a focus and a time, and it builds a session of lifting, short runs
 and stretching from your own history, then coaches you through it by voice, with heart rate from the Apple
-Watch and the workout on the TV if you like. Each person has their own workouts, goals and settings.
+Watch and the workout on the TV if you like. Short on time? Quick 10 is a ten-minute workout and Stretch 5 is
+five minutes of stretching. Each person has their own workouts, goals and settings.
 
 ## How it fits together
 

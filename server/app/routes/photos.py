@@ -1,11 +1,11 @@
-"""Exercise photos, for signed-in people only: they may be copyrighted (app/photos.py)."""
+"""Exercise photos and AI images, for signed-in people only (app/photos.py)."""
 
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path
 from fastapi.responses import FileResponse
 
-from ..photos import photo_file, photo_map, with_photos
+from ..photos import ai_images, photo_file, version, with_photos
 from ..schemas import ExercisePhotosOut
 
 router = APIRouter(tags=["photos"])
@@ -13,7 +13,7 @@ router = APIRouter(tags=["photos"])
 
 @router.get("/exercise-photos", response_model=ExercisePhotosOut, summary="Which moves have photos")
 def list_photos() -> ExercisePhotosOut:
-    return ExercisePhotosOut(version=photo_map().version, exercises=with_photos())
+    return ExercisePhotosOut(version=version(), exercises=with_photos(), ai=ai_images())
 
 
 @router.get("/exercise-photos/{exercise_id}/{pose}", response_class=FileResponse,

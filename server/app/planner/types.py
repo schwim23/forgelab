@@ -14,16 +14,19 @@ from pydantic import BaseModel, Field
 
 Focus = Literal["upper", "lower", "full", "core"]
 Intensity = Literal["easier", "standard", "harder"]
-PartKind = Literal["warmup", "strength", "circuit", "finisher", "cooldown"]
+PlanFocus = Literal["upper", "lower", "full", "core", "quick", "stretch"]  # the last two: short.py
+PartKind = Literal["warmup", "strength", "circuit", "finisher", "cooldown", "bursts", "stretch"]
 StepType = Literal["lift", "run", "hold", "rest", "stretch"]
 Zone = Literal["walk", "easy", "moderate", "hard", "sprint"]
+
+ShortStyle = Literal["strength", "bursts", "circuit", "primer", "cooldown", "reset"]
 
 FOCI: tuple[str, ...] = ("upper", "lower", "full", "core")
 ZONES: tuple[str, ...] = ("walk", "easy", "moderate", "hard", "sprint")
 
 SLOTS: tuple[str, ...] = (
     "horizontal_push", "vertical_pull", "row", "vertical_push", "accessory",
-    "squat", "hinge", "single_leg", "glute", "core", "carry", "warmup", "stretch",
+    "squat", "hinge", "single_leg", "glute", "core", "carry", "warmup", "stretch", "burst",
 )
 STATIONS: tuple[str, ...] = ("treadmill", "FT2", "PowerBlock", "bench", "floor")
 # What a move can touch (exercises.yaml "equipment").
@@ -73,6 +76,8 @@ class Step(BaseModel):
     mode: Literal["bike", "bodyweight"] | None = Field(
         None, description="Run steps only: null is the treadmill; bike or bodyweight intervals "
                           "on travel profiles without one (no speed or distance then)")
+    side: Literal["left", "right"] | None = Field(
+        None, description="Short sessions give each side its own step; elsewhere a one-sided move is one step")
 
 
 class Part(BaseModel):
@@ -83,9 +88,12 @@ class Part(BaseModel):
 
 
 class Plan(BaseModel):
-    focus: Focus
+    focus: PlanFocus
     minutes: int
     parts: list[Part]
+    exact: bool = Field(False, description="Run every step by the clock: their seconds add up to `minutes` exactly")
+    style: ShortStyle | None = Field(None, description="Short sessions only: which of the three kinds this is")
+    why: str | None = Field(None, description="Short sessions only: why this style, when the planner picked it")
 
 
 # --------------------------------------------------------------------------- inputs
@@ -151,6 +159,9 @@ class Library:
     def usable(self, e: Exercise) -> bool:
         if "travel" in e.tags and not self.away:
             return False
+        return self.has_kit(e)
+
+    def has_kit(self, e: Exercise) -> bool:
         if self.kit is None:
             return True
         have = self.kit | ({"bench"} if "adjustable_bench" in self.kit else set())

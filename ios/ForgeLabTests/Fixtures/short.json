@@ -1,0 +1,1273 @@
+{
+ "strength": {
+  "focus": "quick",
+  "minutes": 10,
+  "parts": [
+   {
+    "kind": "warmup",
+    "minutes": 2,
+    "rounds": 1,
+    "steps": [
+     {
+      "type": "rest",
+      "exercise_id": "knee_circles",
+      "name": "Next: Knee circles",
+      "cue": "Feet together, hands on slightly bent knees",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "knee_circles",
+      "name": "Knee circles",
+      "cue": "Feel the knees and ankles loosen with small circles. Breathe easily and change direction halfway",
+      "seconds": 25,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "arm_swings",
+      "name": "Next: Arm swings",
+      "cue": "Stand tall with both arms out in front",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "arm_swings",
+      "name": "Arm swings",
+      "cue": "Feel the chest open as the arms swing wide. Breathe in as they open and out as they cross",
+      "seconds": 25,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "groiner",
+      "name": "Next: Frog step-in",
+      "cue": "Start in a push-up position",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "groiner",
+      "name": "Frog step-in",
+      "cue": "Step or hop both feet up by your hands and feel the hips open. Breathe out as the feet come in",
+      "seconds": 25,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "powerblock_front_squat",
+      "name": "Next: PowerBlock front squat",
+      "cue": "Bells on the shoulders",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "powerblock_front_squat",
+      "name": "Light ramp set: PowerBlock front squat",
+      "cue": "Light and smooth, about half your working weight",
+      "weight_lb": 22.5,
+      "seconds": 25,
+      "swap_options": []
+     }
+    ]
+   },
+   {
+    "kind": "strength",
+    "minutes": 7,
+    "rounds": 1,
+    "steps": [
+     {
+      "type": "rest",
+      "exercise_id": "powerblock_front_squat",
+      "name": "Next: PowerBlock front squat",
+      "cue": "Bells on the shoulders",
+      "seconds": 20,
+      "swap_options": []
+     },
+     {
+      "type": "lift",
+      "exercise_id": "powerblock_front_squat",
+      "name": "PowerBlock front squat",
+      "cue": "Stop with 2 reps left. Chest proud",
+      "sets": 1,
+      "reps_low": 8,
+      "reps_high": 12,
+      "weight_lb": 45.0,
+      "seconds": 35,
+      "swap_options": [
+       {
+        "exercise_id": "goblet_squat",
+        "name": "Goblet squat"
+       },
+       {
+        "exercise_id": "smith_squat",
+        "name": "Smith squat"
+       }
+      ]
+     },
+     {
+      "type": "rest",
+      "exercise_id": "powerblock_bench_press",
+      "name": "Next: PowerBlock bench press",
+      "cue": "Elbows about forty five degrees",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "lift",
+      "exercise_id": "powerblock_bench_press",
+      "name": "PowerBlock bench press",
+      "cue": "Stop with 2 reps left. Press up and slightly in",
+      "sets": 1,
+      "reps_low": 8,
+      "reps_high": 12,
+      "weight_lb": 40.0,
+      "seconds": 35,
+      "swap_options": [
+       {
+        "exercise_id": "powerblock_floor_press",
+        "name": "PowerBlock floor press"
+       },
+       {
+        "exercise_id": "feet_up_push_up",
+        "name": "Feet-up push-up"
+       }
+      ]
+     },
+     {
+      "type": "rest",
+      "exercise_id": "powerblock_front_squat",
+      "name": "Next: PowerBlock front squat",
+      "cue": "Bells on the shoulders",
+      "seconds": 25,
+      "swap_options": []
+     },
+     {
+      "type": "lift",
+      "exercise_id": "powerblock_front_squat",
+      "name": "PowerBlock front squat",
+      "cue": "Stop with 2 reps left. Chest proud",
+      "sets": 1,
+      "reps_low": 8,
+      "reps_high": 12,
+      "weight_lb": 45.0,
+      "seconds": 35,
+      "swap_options": [
+       {
+        "exercise_id": "smith_squat",
+        "name": "Smith squat"
+       },
+       {
+        "exercise_id": "goblet_squat",
+        "name": "Goblet squat"
+       }
+      ]
+     },
+     {
+      "type": "rest",
+      "exercise_id": "powerblock_bench_press",
+      "name": "Next: PowerBlock bench press",
+      "cue": "Elbows about forty five degrees",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "lift",
+      "exercise_id": "powerblock_bench_press",
+      "name": "PowerBlock bench press",
+      "cue": "Stop with 2 reps left. Press up and slightly in",
+      "sets": 1,
+      "reps_low": 8,
+      "reps_high": 12,
+      "weight_lb": 40.0,
+      "seconds": 35,
+      "swap_options": [
+       {
+        "exercise_id": "feet_up_push_up",
+        "name": "Feet-up push-up"
+       },
+       {
+        "exercise_id": "smith_bench_press",
+        "name": "Smith bench press"
+       }
+      ]
+     },
+     {
+      "type": "rest",
+      "exercise_id": "smith_rdl",
+      "name": "Next: Smith Romanian deadlift",
+      "cue": "Soft knees",
+      "seconds": 30,
+      "swap_options": []
+     },
+     {
+      "type": "lift",
+      "exercise_id": "smith_rdl",
+      "name": "Smith Romanian deadlift",
+      "cue": "Stop with 2 reps left. Flat back",
+      "sets": 1,
+      "reps_low": 8,
+      "reps_high": 12,
+      "weight_lb": 45.0,
+      "seconds": 35,
+      "swap_options": [
+       {
+        "exercise_id": "cable_pull_through",
+        "name": "Cable pull-through"
+       },
+       {
+        "exercise_id": "powerblock_rdl",
+        "name": "PowerBlock Romanian deadlift"
+       }
+      ]
+     },
+     {
+      "type": "rest",
+      "exercise_id": "chest_supported_row",
+      "name": "Next: Chest-supported row",
+      "cue": "Chest on the incline bench",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "lift",
+      "exercise_id": "chest_supported_row",
+      "name": "Chest-supported row",
+      "cue": "Stop with 2 reps left. Pause at the top",
+      "sets": 1,
+      "reps_low": 8,
+      "reps_high": 12,
+      "weight_lb": 40.0,
+      "seconds": 35,
+      "swap_options": [
+       {
+        "exercise_id": "seated_cable_row",
+        "name": "Seated cable row"
+       },
+       {
+        "exercise_id": "cable_high_row",
+        "name": "Cable high row"
+       }
+      ]
+     },
+     {
+      "type": "rest",
+      "exercise_id": "smith_rdl",
+      "name": "Next: Smith Romanian deadlift",
+      "cue": "Soft knees",
+      "seconds": 25,
+      "swap_options": []
+     },
+     {
+      "type": "lift",
+      "exercise_id": "smith_rdl",
+      "name": "Smith Romanian deadlift",
+      "cue": "Stop with 2 reps left. Flat back",
+      "sets": 1,
+      "reps_low": 8,
+      "reps_high": 12,
+      "weight_lb": 45.0,
+      "seconds": 35,
+      "swap_options": [
+       {
+        "exercise_id": "cable_pull_through",
+        "name": "Cable pull-through"
+       },
+       {
+        "exercise_id": "cable_romanian_deadlift",
+        "name": "Cable Romanian deadlift"
+       }
+      ]
+     },
+     {
+      "type": "rest",
+      "exercise_id": "chest_supported_row",
+      "name": "Next: Chest-supported row",
+      "cue": "Chest on the incline bench",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "lift",
+      "exercise_id": "chest_supported_row",
+      "name": "Chest-supported row",
+      "cue": "Stop with 2 reps left. Pause at the top",
+      "sets": 1,
+      "reps_low": 8,
+      "reps_high": 12,
+      "weight_lb": 40.0,
+      "seconds": 35,
+      "swap_options": [
+       {
+        "exercise_id": "smith_inverted_row",
+        "name": "Smith inverted row"
+       },
+       {
+        "exercise_id": "smith_bent_over_row",
+        "name": "Smith bent-over row"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "cooldown",
+    "minutes": 1,
+    "rounds": 1,
+    "steps": [
+     {
+      "type": "run",
+      "name": "Cool-down walk",
+      "cue": "Easy walk to bring the heart rate down",
+      "seconds": 35,
+      "distance_mi": 0.034,
+      "zone": "walk",
+      "target_mph": 3.5,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "upper_back_reach",
+      "name": "Next: Upper-back reach",
+      "cue": "Clasp your hands and reach them straight ahead",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "upper_back_reach",
+      "name": "Upper-back reach",
+      "cue": "Round the upper back and feel the shoulder blades spread. Breathe into the space between them",
+      "seconds": 20,
+      "swap_options": []
+     }
+    ]
+   }
+  ],
+  "exact": true,
+  "style": "strength",
+  "why": "Strength pairs suit your goals"
+ },
+ "bursts": {
+  "focus": "quick",
+  "minutes": 10,
+  "parts": [
+   {
+    "kind": "warmup",
+    "minutes": 2,
+    "rounds": 1,
+    "steps": [
+     {
+      "type": "rest",
+      "exercise_id": "march_in_place",
+      "name": "Next: March in place",
+      "cue": "Stand tall with your arms loose",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "march_in_place",
+      "name": "March in place",
+      "cue": "Feel the hips warm as each knee comes up to hip height. Breathe in an easy rhythm with the steps",
+      "seconds": 25,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "elbow_circles",
+      "name": "Next: Elbow circles",
+      "cue": "Fingertips on your shoulders, elbows out",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "elbow_circles",
+      "name": "Elbow circles",
+      "cue": "Feel the shoulder blades glide as the elbows circle. Breathe steadily and change direction halfway",
+      "seconds": 25,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "hip_hinge_drill",
+      "name": "Next: Hip hinge drill",
+      "cue": "Stand with soft knees and hands on your hips",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "hip_hinge_drill",
+      "name": "Hip hinge drill",
+      "cue": "Push the hips back with a flat back until the hamstrings pull. Breathe in going back and out as you stand",
+      "seconds": 25,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "name": "Next: the treadmill",
+      "cue": "Get on and start easy",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "run",
+      "name": "Build up",
+      "cue": "Find your easy pace",
+      "seconds": 25,
+      "distance_mi": 0.042,
+      "zone": "easy",
+      "target_mph": 6.0,
+      "swap_options": []
+     }
+    ]
+   },
+   {
+    "kind": "bursts",
+    "minutes": 7,
+    "rounds": 1,
+    "steps": [
+     {
+      "type": "run",
+      "name": "Easy",
+      "cue": "Ten seconds before the sprint, set 10 mph",
+      "seconds": 40,
+      "distance_mi": 0.067,
+      "zone": "easy",
+      "target_mph": 6.0,
+      "swap_options": []
+     },
+     {
+      "type": "run",
+      "name": "Sprint 1 of 3",
+      "cue": "Very hard: about 9 out of 10",
+      "seconds": 20,
+      "distance_mi": 0.056,
+      "zone": "sprint",
+      "target_mph": 10.0,
+      "swap_options": []
+     },
+     {
+      "type": "run",
+      "name": "Easy",
+      "cue": "Ten seconds before the sprint, set 10 mph",
+      "seconds": 100,
+      "distance_mi": 0.167,
+      "zone": "easy",
+      "target_mph": 6.0,
+      "swap_options": []
+     },
+     {
+      "type": "run",
+      "name": "Sprint 2 of 3",
+      "cue": "Very hard: about 9 out of 10",
+      "seconds": 20,
+      "distance_mi": 0.056,
+      "zone": "sprint",
+      "target_mph": 10.0,
+      "swap_options": []
+     },
+     {
+      "type": "run",
+      "name": "Easy",
+      "cue": "Ten seconds before the sprint, set 10 mph",
+      "seconds": 100,
+      "distance_mi": 0.167,
+      "zone": "easy",
+      "target_mph": 6.0,
+      "swap_options": []
+     },
+     {
+      "type": "run",
+      "name": "Sprint 3 of 3",
+      "cue": "Very hard: about 9 out of 10",
+      "seconds": 20,
+      "distance_mi": 0.056,
+      "zone": "sprint",
+      "target_mph": 10.0,
+      "swap_options": []
+     },
+     {
+      "type": "run",
+      "name": "Easy",
+      "cue": "Easy now: bring the heart rate down",
+      "seconds": 120,
+      "distance_mi": 0.2,
+      "zone": "easy",
+      "target_mph": 6.0,
+      "swap_options": []
+     }
+    ]
+   },
+   {
+    "kind": "cooldown",
+    "minutes": 1,
+    "rounds": 1,
+    "steps": [
+     {
+      "type": "run",
+      "name": "Cool-down walk",
+      "cue": "Easy walk to bring the heart rate down",
+      "seconds": 35,
+      "distance_mi": 0.034,
+      "zone": "walk",
+      "target_mph": 3.5,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "clasped_hands_chest",
+      "name": "Next: Clasped-hands chest stretch",
+      "cue": "Clasp your hands behind your back, arms straight",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "clasped_hands_chest",
+      "name": "Clasped-hands chest stretch",
+      "cue": "Lift the hands a little and feel the chest and upper arms. Breathe slowly and keep the shoulders down",
+      "seconds": 20,
+      "swap_options": []
+     }
+    ]
+   }
+  ],
+  "exact": true,
+  "style": "bursts"
+ },
+ "circuit": {
+  "focus": "quick",
+  "minutes": 10,
+  "parts": [
+   {
+    "kind": "warmup",
+    "minutes": 2,
+    "rounds": 1,
+    "steps": [
+     {
+      "type": "rest",
+      "exercise_id": "march_in_place",
+      "name": "Next: March in place",
+      "cue": "Stand tall with your arms loose",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "march_in_place",
+      "name": "March in place",
+      "cue": "Feel the hips warm as each knee comes up to hip height. Breathe in an easy rhythm with the steps",
+      "seconds": 25,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "overhead_arm_swings",
+      "name": "Next: Overhead arm swings",
+      "cue": "Stand tall with your arms behind you",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "overhead_arm_swings",
+      "name": "Overhead arm swings",
+      "cue": "Swing both arms up and feel the upper back and sides reach. Breathe in as the arms rise",
+      "seconds": 25,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "hip_hinge_drill",
+      "name": "Next: Hip hinge drill",
+      "cue": "Stand with soft knees and hands on your hips",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "hip_hinge_drill",
+      "name": "Hip hinge drill",
+      "cue": "Push the hips back with a flat back until the hamstrings pull. Breathe in going back and out as you stand",
+      "seconds": 25,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "cable_romanian_deadlift",
+      "name": "Next: Cable Romanian deadlift",
+      "cue": "Bar from the low pulleys",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "cable_romanian_deadlift",
+      "name": "Light ramp set: Cable Romanian deadlift",
+      "cue": "Light and smooth, about half your working weight",
+      "weight_lb": 20.0,
+      "seconds": 25,
+      "swap_options": []
+     }
+    ]
+   },
+   {
+    "kind": "circuit",
+    "minutes": 7,
+    "rounds": 1,
+    "steps": [
+     {
+      "type": "rest",
+      "exercise_id": "cable_romanian_deadlift",
+      "name": "Next: Cable Romanian deadlift",
+      "cue": "Bar from the low pulleys",
+      "seconds": 20,
+      "swap_options": []
+     },
+     {
+      "type": "lift",
+      "exercise_id": "cable_romanian_deadlift",
+      "name": "Cable Romanian deadlift",
+      "cue": "Stand up tall",
+      "sets": 1,
+      "weight_lb": 30.0,
+      "seconds": 40,
+      "swap_options": [
+       {
+        "exercise_id": "powerblock_rdl",
+        "name": "PowerBlock Romanian deadlift"
+       },
+       {
+        "exercise_id": "smith_squat",
+        "name": "Smith squat"
+       }
+      ]
+     },
+     {
+      "type": "rest",
+      "exercise_id": "ft2_cable_chest_press",
+      "name": "Next: FT2 cable chest press",
+      "cue": "Staggered stance",
+      "seconds": 20,
+      "swap_options": []
+     },
+     {
+      "type": "lift",
+      "exercise_id": "ft2_cable_chest_press",
+      "name": "FT2 cable chest press",
+      "cue": "Slow on the way back",
+      "sets": 1,
+      "weight_lb": 30.0,
+      "seconds": 40,
+      "swap_options": [
+       {
+        "exercise_id": "smith_bench_press",
+        "name": "Smith bench press"
+       },
+       {
+        "exercise_id": "seated_powerblock_press",
+        "name": "Seated PowerBlock press"
+       }
+      ]
+     },
+     {
+      "type": "rest",
+      "exercise_id": "neutral_grip_pulldown",
+      "name": "Next: Neutral-grip pulldown",
+      "cue": "Palms facing each other",
+      "seconds": 20,
+      "swap_options": []
+     },
+     {
+      "type": "lift",
+      "exercise_id": "neutral_grip_pulldown",
+      "name": "Neutral-grip pulldown",
+      "cue": "Shoulders away from the ears",
+      "sets": 1,
+      "weight_lb": 30.0,
+      "seconds": 40,
+      "swap_options": [
+       {
+        "exercise_id": "straight_arm_cable_pulldown",
+        "name": "Straight-arm cable pulldown"
+       },
+       {
+        "exercise_id": "close_grip_pulldown",
+        "name": "Close-grip pulldown"
+       }
+      ]
+     },
+     {
+      "type": "rest",
+      "exercise_id": "cable_crunch",
+      "name": "Next: Cable crunch",
+      "cue": "Kneel facing the stack",
+      "seconds": 20,
+      "swap_options": []
+     },
+     {
+      "type": "lift",
+      "exercise_id": "cable_crunch",
+      "name": "Cable crunch",
+      "cue": "Hips stay still",
+      "sets": 1,
+      "weight_lb": 30.0,
+      "seconds": 40,
+      "swap_options": [
+       {
+        "exercise_id": "hollow_hold",
+        "name": "Hollow hold"
+       },
+       {
+        "exercise_id": "crunch",
+        "name": "Crunch"
+       }
+      ]
+     },
+     {
+      "type": "rest",
+      "exercise_id": "cable_romanian_deadlift",
+      "name": "Next: Cable Romanian deadlift",
+      "cue": "Bar from the low pulleys",
+      "seconds": 20,
+      "swap_options": []
+     },
+     {
+      "type": "lift",
+      "exercise_id": "cable_romanian_deadlift",
+      "name": "Cable Romanian deadlift",
+      "cue": "Stand up tall",
+      "sets": 1,
+      "weight_lb": 30.0,
+      "seconds": 40,
+      "swap_options": [
+       {
+        "exercise_id": "smith_hip_thrust",
+        "name": "Smith hip thrust"
+       },
+       {
+        "exercise_id": "smith_squat",
+        "name": "Smith squat"
+       }
+      ]
+     },
+     {
+      "type": "rest",
+      "exercise_id": "ft2_cable_chest_press",
+      "name": "Next: FT2 cable chest press",
+      "cue": "Staggered stance",
+      "seconds": 20,
+      "swap_options": []
+     },
+     {
+      "type": "lift",
+      "exercise_id": "ft2_cable_chest_press",
+      "name": "FT2 cable chest press",
+      "cue": "Slow on the way back",
+      "sets": 1,
+      "weight_lb": 30.0,
+      "seconds": 40,
+      "swap_options": [
+       {
+        "exercise_id": "powerblock_floor_press",
+        "name": "PowerBlock floor press"
+       },
+       {
+        "exercise_id": "low_to_high_cable_fly",
+        "name": "Low-to-high cable fly"
+       }
+      ]
+     },
+     {
+      "type": "rest",
+      "exercise_id": "neutral_grip_pulldown",
+      "name": "Next: Neutral-grip pulldown",
+      "cue": "Palms facing each other",
+      "seconds": 20,
+      "swap_options": []
+     },
+     {
+      "type": "lift",
+      "exercise_id": "neutral_grip_pulldown",
+      "name": "Neutral-grip pulldown",
+      "cue": "Shoulders away from the ears",
+      "sets": 1,
+      "weight_lb": 30.0,
+      "seconds": 40,
+      "swap_options": [
+       {
+        "exercise_id": "smith_inverted_row",
+        "name": "Smith inverted row"
+       },
+       {
+        "exercise_id": "seated_cable_row",
+        "name": "Seated cable row"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "cooldown",
+    "minutes": 1,
+    "rounds": 1,
+    "steps": [
+     {
+      "type": "run",
+      "name": "Cool-down walk",
+      "cue": "Easy walk to bring the heart rate down",
+      "seconds": 35,
+      "distance_mi": 0.034,
+      "zone": "walk",
+      "target_mph": 3.5,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "overhead_reach",
+      "name": "Next: Overhead reach",
+      "cue": "Interlace your fingers and turn the palms up overhead",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "overhead_reach",
+      "name": "Overhead reach",
+      "cue": "Reach tall and feel the shoulders and sides. Breathe in as you grow taller and out as you hold",
+      "seconds": 20,
+      "swap_options": []
+     }
+    ]
+   }
+  ],
+  "exact": true,
+  "style": "circuit"
+ },
+ "primer": {
+  "focus": "stretch",
+  "minutes": 5,
+  "parts": [
+   {
+    "kind": "stretch",
+    "minutes": 5,
+    "rounds": 1,
+    "steps": [
+     {
+      "type": "rest",
+      "exercise_id": "knee_circles",
+      "name": "Next: Knee circles",
+      "cue": "Feet together, hands on slightly bent knees",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "knee_circles",
+      "name": "Knee circles",
+      "cue": "Feel the knees and ankles loosen with small circles. Breathe easily and change direction halfway",
+      "seconds": 40,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "arm_circles",
+      "name": "Next: Arm circles",
+      "cue": "Stand tall with your arms out to the sides",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "arm_circles",
+      "name": "Arm circles",
+      "cue": "Feel the shoulders loosen as the circles grow. Breathe steadily and change direction halfway",
+      "seconds": 40,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "cat_cow",
+      "name": "Next: Cat-cow",
+      "cue": "Hands under the shoulders, knees under the hips",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "cat_cow",
+      "name": "Cat-cow",
+      "cue": "Feel the whole spine round up, then arch down. Breathe out as you round and in as you arch",
+      "seconds": 40,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "alternating_lunge",
+      "name": "Next: Alternating lunge",
+      "cue": "Hands on your hips, one knee up",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "alternating_lunge",
+      "name": "Alternating lunge",
+      "cue": "Step into a lunge and feel the front thigh, then change legs. Breathe in as you sink and out as you stand",
+      "seconds": 40,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "all_fours_leg_raise",
+      "name": "Next: All-fours leg raise",
+      "cue": "Hands under the shoulders, knees under the hips",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "all_fours_leg_raise",
+      "name": "All-fours leg raise",
+      "cue": "Lift one straight leg behind you and feel the glute. Breathe out as it lifts and keep the back still",
+      "seconds": 18,
+      "swap_options": [],
+      "side": "left"
+     },
+     {
+      "type": "rest",
+      "exercise_id": "all_fours_leg_raise",
+      "name": "Switch sides",
+      "seconds": 4,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "all_fours_leg_raise",
+      "name": "All-fours leg raise",
+      "cue": "Lift one straight leg behind you and feel the glute. Breathe out as it lifts and keep the back still",
+      "seconds": 18,
+      "swap_options": [],
+      "side": "right"
+     },
+     {
+      "type": "rest",
+      "exercise_id": "groiner",
+      "name": "Next: Frog step-in",
+      "cue": "Start in a push-up position",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "groiner",
+      "name": "Frog step-in",
+      "cue": "Step or hop both feet up by your hands and feel the hips open. Breathe out as the feet come in",
+      "seconds": 40,
+      "swap_options": []
+     }
+    ]
+   }
+  ],
+  "exact": true,
+  "style": "primer"
+ },
+ "cooldown": {
+  "focus": "stretch",
+  "minutes": 5,
+  "parts": [
+   {
+    "kind": "stretch",
+    "minutes": 5,
+    "rounds": 1,
+    "steps": [
+     {
+      "type": "rest",
+      "exercise_id": "quad_stretch",
+      "name": "Next: Quad stretch",
+      "cue": "Hold something for balance and bring one heel to the glute",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "quad_stretch",
+      "name": "Quad stretch",
+      "cue": "Knees together, hips forward, and feel the front of the thigh. Breathe slowly and stand tall",
+      "seconds": 30,
+      "swap_options": [],
+      "side": "left"
+     },
+     {
+      "type": "rest",
+      "exercise_id": "quad_stretch",
+      "name": "Switch sides",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "quad_stretch",
+      "name": "Quad stretch",
+      "cue": "Knees together, hips forward, and feel the front of the thigh. Breathe slowly and stand tall",
+      "seconds": 30,
+      "swap_options": [],
+      "side": "right"
+     },
+     {
+      "type": "rest",
+      "exercise_id": "lying_hamstring_stretch",
+      "name": "Next: Lying hamstring stretch",
+      "cue": "Lie on your back and hold one leg behind the thigh",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "lying_hamstring_stretch",
+      "name": "Lying hamstring stretch",
+      "cue": "Straighten the knee until the back of the thigh pulls. Breathe out slowly and let the leg come closer",
+      "seconds": 30,
+      "swap_options": [],
+      "side": "left"
+     },
+     {
+      "type": "rest",
+      "exercise_id": "lying_hamstring_stretch",
+      "name": "Switch sides",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "lying_hamstring_stretch",
+      "name": "Lying hamstring stretch",
+      "cue": "Straighten the knee until the back of the thigh pulls. Breathe out slowly and let the leg come closer",
+      "seconds": 30,
+      "swap_options": [],
+      "side": "right"
+     },
+     {
+      "type": "rest",
+      "exercise_id": "elbows_back",
+      "name": "Next: Elbows-back chest stretch",
+      "cue": "Stand tall with your hands on your lower back",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "elbows_back",
+      "name": "Elbows-back chest stretch",
+      "cue": "Draw the elbows together and feel the chest open. Breathe in deeply and lift the breastbone",
+      "seconds": 30,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "elbows_back",
+      "name": "Ease off",
+      "cue": "Come out of it, then once more",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "elbows_back",
+      "name": "Elbows-back chest stretch",
+      "cue": "Draw the elbows together and feel the chest open. Breathe in deeply and lift the breastbone",
+      "seconds": 30,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "childs_pose",
+      "name": "Next: Child's pose",
+      "cue": "Kneel with your knees wide and sit back on your heels",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "childs_pose",
+      "name": "Child's pose",
+      "cue": "Reach long and feel the back and lats lengthen. Breathe into your back and sink with each breath out",
+      "seconds": 30,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "childs_pose",
+      "name": "Ease off",
+      "cue": "Come out of it, then once more",
+      "seconds": 5,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "childs_pose",
+      "name": "Child's pose",
+      "cue": "Reach long and feel the back and lats lengthen. Breathe into your back and sink with each breath out",
+      "seconds": 30,
+      "swap_options": []
+     }
+    ]
+   }
+  ],
+  "exact": true,
+  "style": "cooldown"
+ },
+ "reset": {
+  "focus": "stretch",
+  "minutes": 5,
+  "parts": [
+   {
+    "kind": "stretch",
+    "minutes": 5,
+    "rounds": 1,
+    "steps": [
+     {
+      "type": "rest",
+      "exercise_id": "shoulder_shrugs",
+      "name": "Next: Shoulder shrugs",
+      "cue": "Sit or stand tall with your arms loose",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "shoulder_shrugs",
+      "name": "Shoulder shrugs",
+      "cue": "Lift the shoulders to your ears, hold, and feel them drop. Breathe in as you lift and sigh out as you let go",
+      "seconds": 40,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "clasped_hands_chest",
+      "name": "Next: Clasped-hands chest stretch",
+      "cue": "Clasp your hands behind your back, arms straight",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "clasped_hands_chest",
+      "name": "Clasped-hands chest stretch",
+      "cue": "Lift the hands a little and feel the chest and upper arms. Breathe slowly and keep the shoulders down",
+      "seconds": 40,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "march_in_place",
+      "name": "Next: March in place",
+      "cue": "Stand tall with your arms loose",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "march_in_place",
+      "name": "March in place",
+      "cue": "Feel the hips warm as each knee comes up to hip height. Breathe in an easy rhythm with the steps",
+      "seconds": 40,
+      "swap_options": []
+     },
+     {
+      "type": "rest",
+      "exercise_id": "chair_side_reach",
+      "name": "Next: Chair side reach",
+      "cue": "Sit tall and hold the seat with one hand",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "chair_side_reach",
+      "name": "Chair side reach",
+      "cue": "Reach the other arm up and over and feel that side open. Breathe into the long side",
+      "seconds": 18,
+      "swap_options": [],
+      "side": "left"
+     },
+     {
+      "type": "rest",
+      "exercise_id": "chair_side_reach",
+      "name": "Switch sides",
+      "seconds": 4,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "chair_side_reach",
+      "name": "Chair side reach",
+      "cue": "Reach the other arm up and over and feel that side open. Breathe into the long side",
+      "seconds": 18,
+      "swap_options": [],
+      "side": "right"
+     },
+     {
+      "type": "rest",
+      "exercise_id": "chair_leg_extension",
+      "name": "Next: Chair leg stretch",
+      "cue": "Sit tall and hold the sides of the seat",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "chair_leg_extension",
+      "name": "Chair leg stretch",
+      "cue": "Straighten one leg, pull the toes back, and feel the thigh and calf. Breathe out as the leg lifts",
+      "seconds": 18,
+      "swap_options": [],
+      "side": "left"
+     },
+     {
+      "type": "rest",
+      "exercise_id": "chair_leg_extension",
+      "name": "Switch sides",
+      "seconds": 4,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "chair_leg_extension",
+      "name": "Chair leg stretch",
+      "cue": "Straighten one leg, pull the toes back, and feel the thigh and calf. Breathe out as the leg lifts",
+      "seconds": 18,
+      "swap_options": [],
+      "side": "right"
+     },
+     {
+      "type": "rest",
+      "exercise_id": "desk_push_up",
+      "name": "Next: Desk push-up",
+      "cue": "Hands on the edge of a solid desk, feet back",
+      "seconds": 10,
+      "swap_options": []
+     },
+     {
+      "type": "stretch",
+      "exercise_id": "desk_push_up",
+      "name": "Desk push-up",
+      "cue": "Lower your chest to the edge and feel the chest and arms work. Breathe in going down and out as you push",
+      "seconds": 40,
+      "swap_options": []
+     }
+    ]
+   }
+  ],
+  "exact": true,
+  "style": "reset",
+  "why": "A reset: standing or in a chair, for a break from sitting"
+ }
+}

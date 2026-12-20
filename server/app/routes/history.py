@@ -17,7 +17,8 @@ router = APIRouter(tags=["history"])
 
 CSV_COLUMNS = ["date", "type", "focus", "minutes", "run_miles", "avg_hr", "calories",
                "effort", "energy", "notes"]
-FOCUS_NAMES = {"upper": "Upper", "lower": "Lower", "full": "Full body", "core": "Core and conditioning"}
+FOCUS_NAMES = {"upper": "Upper", "lower": "Lower", "full": "Full body", "core": "Core and conditioning",
+               "quick": "Quick 10", "stretch": "Stretch 5"}
 
 
 @router.get("/history", response_model=HistoryOut,

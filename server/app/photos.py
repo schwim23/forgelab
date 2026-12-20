@@ -2,6 +2,9 @@
 them. They may be copyrighted, so they live only in the server's `photos` volume, never in the repo or the image,
 and only routes/photos.py serves them, to signed-in people. The MCP server's container doesn't have the volume.
 
+A move with no photo there can have two AI-made images instead, put by hand in the volume as ai/<move id>/0.jpg and
+1.jpg. The app labels them. Nothing here makes, changes or deletes them: they can't be downloaded again.
+
     python -m app.photos        download what's missing or changed, and drop what's no longer used (make photos)
     python -m app.photos lock   after changing the yaml: print the checksums for exercise-photos.sha256
 """
@@ -23,6 +26,7 @@ from .exercise_library import yaml_path
 
 POSES = (0, 1)
 MAX_BYTES = 2 * 1024 * 1024
+AI = "ai"  # no free-exercise-db id is this; a test checks
 
 
 @dataclass(frozen=True)
@@ -58,14 +62,29 @@ def checksums() -> dict[str, str]:
 
 
 def photo_file(exercise_id: str, pose: int) -> Path | None:
-    """Where a move's photo is, if it has one and it's been fetched."""
-    source = photo_map().photos.get(exercise_id)
+    """Where a move's photo is, if it has one and it's been fetched; or its AI image, if that's been put there.
+    Only ids from the mapping become part of a path."""
+    m = photo_map()
+    source = m.photos.get(exercise_id) or (f"{AI}/{exercise_id}" if exercise_id in m.none else None)
     path = Path(get_settings().photos_dir) / f"{source}/{pose}.jpg"
     return path if source and path.is_file() else None
 
 
 def with_photos() -> list[str]:
     return [e for e in photo_map().photos if all(photo_file(e, pose) for pose in POSES)]
+
+
+def ai_images() -> list[str]:
+    return [e for e in photo_map().none if all(photo_file(e, pose) for pose in POSES)]
+
+
+def version() -> str:
+    """The mapping's version, and the AI images' too, so putting in or replacing one reaches the phones."""
+    files = [(e, pose, photo_file(e, pose).stat()) for e in ai_images() for pose in POSES]
+    if not files:
+        return photo_map().version
+    seen = [(e, pose, st.st_size, st.st_mtime_ns) for e, pose, st in files]
+    return hashlib.sha256(repr((photo_map().version, seen)).encode()).hexdigest()[:12]
 
 
 def _digest(data: bytes) -> str:
@@ -98,6 +117,8 @@ def fetch(http: httpx.Client, folder: Path) -> tuple[int, int]:
         part.replace(path)
         got += 1
     for path in folder.glob("*/*"):
+        if path.parent.name == AI:
+            continue
         if path.relative_to(folder).as_posix() not in want:
             path.unlink()
             dropped += 1
@@ -113,7 +134,8 @@ def main(args: list[str]) -> int:
             print(__doc__, file=sys.stderr)
             return 2
         got, dropped = fetch(http, Path(get_settings().photos_dir))
-    print(f"{len(with_photos())} moves have photos; {got} downloaded, {dropped} dropped.")
+    print(f"{len(with_photos())} moves have photos; {got} downloaded, {dropped} dropped. "
+          f"{len(ai_images())} more have AI images.")
     return 0
 
 

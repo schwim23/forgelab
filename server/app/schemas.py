@@ -9,7 +9,8 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator, model_validator
 
-from .planner.types import ZONES, Focus, Intensity, Plan, Step, Zone
+from .planner.short import STYLES as SHORT_STYLES
+from .planner.types import ZONES, Focus, Intensity, Plan, ShortStyle, Step, Zone
 
 ClientId = Annotated[str, Field(min_length=1, max_length=64)]
 
@@ -225,6 +226,27 @@ class PlanRequest(BaseModel):
     skip: list[str] = Field(default_factory=list, description="Exercise ids to leave out today")
     date: Date | None = Field(None, description="Defaults to today on Prometheus")
     seed: int | None = Field(None, description="Defaults to one derived from the date and options")
+
+
+class ShortPlanRequest(BaseModel):
+    """A ten-minute workout or five minutes of stretching, exact to the second."""
+
+    kind: Literal["quick", "stretch"]
+    style: ShortStyle | None = Field(
+        None, description="quick: strength, bursts or circuit, by default the one for their goals. stretch: primer, "
+                          "cooldown or reset, by default the one for the moment (docs/DESIGN.md, \"Short sessions\")")
+    bursts_on: Literal["cardio", "floor"] | None = Field(
+        None, description="bursts: the profile's treadmill or bike, or floor moves. They take turns by default")
+    profile: str = Field("home", description="Equipment profile id from GET /profiles")
+    skip: list[str] = Field(default_factory=list, description="Exercise ids to leave out today")
+    date: Date | None = Field(None, description="Defaults to today on Prometheus")
+    seed: int | None = Field(None, description="Defaults to one derived from the date and options")
+
+    @model_validator(mode="after")
+    def _style_of_its_kind(self) -> ShortPlanRequest:
+        if self.style and self.style not in SHORT_STYLES[self.kind]:
+            raise ValueError(f"a {self.kind} session is {', '.join(SHORT_STYLES[self.kind])}")
+        return self
 
 
 class PlanOut(BaseModel):
@@ -554,3 +576,4 @@ class DescribeOut(BaseModel):
 class ExercisePhotosOut(BaseModel):
     version: str = Field(description="Changes when any move's photos do; a copy kept from another version is out of date")
     exercises: list[str] = Field(description="The moves with photos. Get each one's pose 0 and pose 1; show them in turn")
+    ai: list[str] = Field(default_factory=list, description="Moves with two AI-made images instead, got the same way. Label them as that")

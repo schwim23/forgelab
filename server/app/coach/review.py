@@ -263,7 +263,7 @@ def write_review(db: Session, kind: str, start: date, end: date, coach: Coach | 
             payload = dict(facts, kind=kind, catalog=[
                 {"id": e.id, "name": e.name, "slot": e.slot, "compound": e.compound}
                 for e in lib.exercises.values() if e.active and e.id not in lib.banned
-                and e.slot not in ("warmup", "stretch")])
+                and e.slot not in ("warmup", "stretch", "burst")])
             body = ReviewBody.model_validate(coach.ask(SYSTEM, payload, SCHEMA, max_tokens=3000))
             built_by, model, fallback = "ai", getattr(coach, "model", None), None
         except CoachUnavailable as exc:

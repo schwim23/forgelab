@@ -41,6 +41,10 @@ final class AppModel {
     var plan: Schemas.PlanOut?
     /// The profile the plan above was built for ("home" or a travel profile's id).
     var planProfile = ProfilePick.home
+    /// The last Quick 10 or Stretch 5 built, and where. Apart from `plan`, so a stretch before the workout
+    /// doesn't lose the workout.
+    private(set) var short: Schemas.PlanOut?
+    private(set) var shortProfile = ProfilePick.home
     /// Home first, then travel profiles, from GET /profiles.
     var profiles: [Schemas.ProfileOut] = []
     /// Sessions done on a travel profile: session id to the profile's name. GET /history doesn't say,
@@ -259,6 +263,7 @@ final class AppModel {
         recommendation = signedIn ? load("recommendation") : nil
         history = signedIn ? load("history") : nil
         plan = signedIn ? load("plan") : nil
+        short = nil
         planProfile = (signedIn ? load("planProfile") : nil) ?? ProfilePick.home
         profiles = (signedIn ? load("profiles") : nil) ?? []
         travelSessions = (signedIn ? load("travelSessions") : nil) ?? [:]
@@ -356,6 +361,23 @@ final class AppModel {
         }
     }
 
+    /// Ten minutes or a stretch, on the equipment Build has picked. No style: the one for your goals, or for the moment.
+    func buildShort(_ kind: Schemas.ShortPlanRequest.KindPayload, style: Schemas.ShortStyle? = nil,
+                    burstsOn: Schemas.ShortPlanRequest.BurstsOnPayload? = nil, skip: Set<String> = []) async throws {
+        let profile = request.profile ?? ProfilePick.home
+        let visit = visit
+        let body = Schemas.ShortPlanRequest(kind: kind, style: style, burstsOn: burstsOn, profile: profile,
+                                            skip: skip.sorted(), date: Date().day)
+        switch try await authed().createShortPlanPlansShortPost(body: .json(body)) {
+        case .created(let created):
+            let new = try created.body.json
+            try still(visit)
+            (short, shortProfile) = (new, profile)
+            getPhotos()
+        case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+        }
+    }
+
     private func setPlan(_ new: Schemas.PlanOut, profile: String) {
         plan = new
         planProfile = profile
@@ -370,7 +392,7 @@ final class AppModel {
     private func getPhotos() {
         guard let client else { return }
         var moves: Set<String> = []
-        for step in (plan?.plan.parts ?? []).flatMap(\.steps) {
+        for step in [plan, short].flatMap({ $0?.plan.parts ?? [] }).flatMap(\.steps) {
             if let exercise = step.exerciseId { moves.insert(exercise) }
             moves.formUnion((step.swapOptions ?? []).map(\.exerciseId))
         }
@@ -452,7 +474,7 @@ final class AppModel {
             try still(visit)
             setPlan(new, profile: day.profile!)
             request.profile = day.profile
-            request.focus = new.plan.focus
+            request.focus = .init(rawValue: new.plan.focus.rawValue) ?? request.focus
             request.minutes = .init(rawValue: day.minutes.rawValue) ?? request.minutes
         case .undocumented(let code, let payload): throw await APIError.from(code, payload)
         }
@@ -621,10 +643,18 @@ final class AppModel {
 
     /// Starts the previewed plan on this phone. The server hears about it whenever it answers.
     func startWorkout() {
-        guard let plan, workout == nil else { return }
+        if let plan { start(plan, profile: planProfile) }
+    }
+
+    func startShort() {
+        if let short { start(short, profile: shortProfile) }
+    }
+
+    private func start(_ plan: Schemas.PlanOut, profile: String) {
+        guard workout == nil else { return }
         let id = UUID()
         let now = Date()
-        let travel = travelName(planProfile)
+        let travel = travelName(profile)
         queue.start(.init(planId: plan.id, id: id.uuidString.lowercased(), startedAt: now))
         if let travel {
             travelSessions[id.uuidString.lowercased()] = travel
@@ -673,9 +703,13 @@ final class AppModel {
         Task { await voice.stop() }
         showWorkout = false
         workout?.detach()
+        let wasShort = workout?.workout.isExact == true
         workout = nil
-        plan = nil
-        save("plan", Optional<Schemas.PlanOut>.none)
+        short = nil
+        if !wasShort {  // the workout you built is still there after its stretch
+            plan = nil
+            save("plan", Optional<Schemas.PlanOut>.none)
+        }
         Task { try? await loadHistory(); try? await loadRecommendation(); try? await loadReviews() }
     }
 
@@ -713,9 +747,9 @@ extension Schemas.Plan {
                     cue: step.cue, sets: step.sets, repsLow: step.repsLow, repsHigh: step.repsHigh, weight: step.weightLb,
                     seconds: step.seconds, distanceMi: step.distanceMi, zone: step.zone?.rawValue, targetMph: step.targetMph,
                     swapOptions: (step.swapOptions ?? []).map { SwapChoice(exerciseId: $0.exerciseId, name: $0.name) },
-                    mode: step.mode?.rawValue)
+                    mode: step.mode?.rawValue, side: step.side.flatMap { Sides.Side(rawValue: $0.rawValue) })
             })
-        })
+        }, exact: exact ?? false)
     }
 }
 

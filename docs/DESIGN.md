@@ -107,6 +107,50 @@ When time runs short the app cuts in this order: finisher, then circuit rounds, 
 6. **Read the morning.** If resting heart rate is up and overnight heart rate variability is down against your two-week average, suggest the lighter variant of the day's session. You decide.
 7. **Peloton is a whole class.** On a cardio day the app can suggest a 20, 30 or 45 minute Peloton class, never a Peloton warm-up or finisher.
 
+### Short sessions
+
+Two sessions on Today that don't need a plan: **Quick 10**, a ten-minute workout, and **Stretch 5**, five minutes of
+stretching. `server/app/planner/short.py` builds them.
+
+**Exact by construction.** Every step has its own seconds: each set, each side of a stretch, and each change between
+moves. They add up to exactly 10:00 or 5:00, and the phone runs every one by the clock. Finish a set early and the time
+left goes to the rest after it. If the clock runs out first, the reps can still be logged during the rest. Skip, "30 more seconds" and Pause
+change the length; nothing else does.
+
+| Quick 10 | Time | What |
+| --- | --- | --- |
+| Warm-up | 2:00 | Three moving stretches and a light ramp set of the first move. No held stretches, which can take a little off strength just after ([Behm 2016](https://pubmed.ncbi.nlm.nih.gov/26642915/)) |
+| Main: pairs | 7:00 | Two pairs of compound lifts, two sets each, 8 to 12 reps, stopping with 2 left |
+| Main: bursts | 7:00 | Three 20-second bursts, very hard, 1:40 easy between. Treadmill or bike at the person's own sprint and easy paces, the speed called 10 seconds early; or squat jumps, thrusters, burpees and skaters |
+| Main: circuit | 7:00 | Four moves, 40 seconds on and 20 off, then the first three again |
+| Cool-down | 1:00 | A walk at the person's cool-down pace, then one stretch |
+
+- **Which main part:** from the goals. Strength: pairs. Endurance: bursts. Burning calories, all three or none: the
+  circuit. Bursts give way to the circuit the day before a class or within 7 days of a sprint. Any can be picked.
+- **Why pairs:** supersets roughly halve the time for the same volume, and 6 to 15 reps with warm-up sets of the lift
+  itself are enough when time is short ([Iversen 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8449772/)). That
+  review asks for at least 4 sets a muscle a week: two Quick 10s cover much of it, one doesn't.
+- **Why 3 × 20 seconds:** in [Gillen 2016](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0154075),
+  three all-out 20-second cycle sprints in a 10-minute session, three times a week for 12 weeks, raised fitness (VO2peak)
+  19%, the same as 45 minutes of moderate cycling. That was 27 inactive men on bikes going all out; here it's "very
+  hard", about 85% of max heart rate when Settings has one, so expect less certainty, not the same number.
+- **Legs that need rest** get an upper-body version, and the app says so.
+
+| Stretch 5 | What | Offered by itself |
+| --- | --- | --- |
+| Before (primer) | Six moving stretches, 40 seconds each | With a workout built in the last 3 hours and not started |
+| After (cool-down) | Four muscles, two 30-second holds each, one a side where there are sides | Within 3 hours of a workout, or on a class day |
+| Desk (reset) | Standing or in a chair, no equipment: four stretches and two active moves | Otherwise |
+
+- **60 seconds a muscle** after training follows the ACSM position stand: 60 seconds in total per stretch, two or
+  more days a week ([Garber 2011](https://digitalcommons.uri.edu/kinesiology_facpubs/137)). The muscles are those trained that day.
+- **The desk reset is for energy, not output.** A [2022 review of breaks of 10 minutes or less](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0272460)
+  found a small lift in vigor and a small drop in fatigue, and no clear effect on performance overall.
+- **Cues** have three parts: how to set up, what to feel, how to breathe. The first is said while getting ready.
+- **Moves rotate:** each pick is the one done longest ago, so two in a row differ. Every kind has three or more choices for each body region.
+- **What counts:** a stretch isn't training, isn't reviewed by the coach and changes no weights. Quick 10 is logged,
+  reviewed and used for weights like any other, but isn't a hard day; its sprints do count toward one sprint day a week.
+
 ### Travel mode
 
 Away from home the same planner builds the session from what the hotel has.
@@ -441,6 +485,10 @@ Training
 - [Steele et al. 2021, interval versus moderate continuous training and body composition](https://pmc.ncbi.nlm.nih.gov/articles/PMC8619923), Sports
 - [Morton et al. 2018, protein and resistance training gains](https://pmc.ncbi.nlm.nih.gov/articles/PMC5867436/), British Journal of Sports Medicine
 - [Behm et al. 2016, acute effects of stretching](https://pubmed.ncbi.nlm.nih.gov/26642915/), Applied Physiology, Nutrition, and Metabolism
+- [Gillen et al. 2016, twelve weeks of sprint interval training](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0154075), PLoS ONE
+- [Iversen et al. 2021, no time to lift?](https://pmc.ncbi.nlm.nih.gov/articles/PMC8449772/), Sports Medicine
+- [Garber et al. 2011, ACSM position stand on quantity and quality of exercise](https://digitalcommons.uri.edu/kinesiology_facpubs/137), Medicine and Science in Sports and Exercise
+- [Albulescu et al. 2022, micro-breaks, a review and meta-analysis](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0272460), PLoS ONE
 - [Kassiano et al. 2022, does varying resistance exercises promote superior hypertrophy and strength?](https://pubmed.ncbi.nlm.nih.gov/35438660/), Journal of Strength and Conditioning Research
 - [Kassiano et al. 2024, constant versus systematically varied exercises](https://ro.ecu.edu.au/ecuworks2022-2026/4912), Research Quarterly for Exercise and Sport
 

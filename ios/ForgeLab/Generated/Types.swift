@@ -127,6 +127,11 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /plans`.
     /// - Remark: Generated from `#/paths//plans/post(create_plan_plans_post)`.
     func createPlanPlansPost(_ input: Operations.CreatePlanPlansPost.Input) async throws -> Operations.CreatePlanPlansPost.Output
+    /// Build a ten-minute workout or a five-minute stretch
+    ///
+    /// - Remark: HTTP `POST /plans/short`.
+    /// - Remark: Generated from `#/paths//plans/short/post(create_short_plan_plans_short_post)`.
+    func createShortPlanPlansShortPost(_ input: Operations.CreateShortPlanPlansShortPost.Input) async throws -> Operations.CreateShortPlanPlansShortPost.Output
     /// A plan built earlier
     ///
     /// - Remark: HTTP `GET /plans/{plan_id}`.
@@ -461,6 +466,19 @@ extension APIProtocol {
         body: Operations.CreatePlanPlansPost.Input.Body
     ) async throws -> Operations.CreatePlanPlansPost.Output {
         try await createPlanPlansPost(Operations.CreatePlanPlansPost.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Build a ten-minute workout or a five-minute stretch
+    ///
+    /// - Remark: HTTP `POST /plans/short`.
+    /// - Remark: Generated from `#/paths//plans/short/post(create_short_plan_plans_short_post)`.
+    internal func createShortPlanPlansShortPost(
+        headers: Operations.CreateShortPlanPlansShortPost.Input.Headers = .init(),
+        body: Operations.CreateShortPlanPlansShortPost.Input.Body
+    ) async throws -> Operations.CreateShortPlanPlansShortPost.Output {
+        try await createShortPlanPlansShortPost(Operations.CreateShortPlanPlansShortPost.Input(
             headers: headers,
             body: body
         ))
