@@ -19,7 +19,13 @@ enum Sides {
         "worlds_greatest_stretch", "chest_stretch", "lat_stretch", "cross_body_shoulder", "hip_flexor_stretch",
         "hamstring_stretch", "figure_four_glute", "quad_stretch", "thread_the_needle", "overhead_triceps_stretch",
         "single_leg_rdl_bodyweight", "bodyweight_reverse_lunge", "bodyweight_split_squat", "single_leg_glute_bridge",
-        "band_pallof_press"
+        "band_pallof_press",
+        // Short sessions' moves. Their plans name the side of each step; this list is for anywhere else.
+        "ankle_circles", "crossover_lunge", "all_fours_leg_raise", "wall_chest_stretch", "wall_lat_stretch",
+        "all_fours_quad_stretch", "side_lying_quad_stretch", "lying_hamstring_stretch", "standing_hamstring_stretch",
+        "seated_hamstring_stretch", "knee_to_chest", "knee_across_body", "wall_calf_stretch", "soleus_stretch",
+        "seated_calf_stretch", "seated_twist", "standing_side_bend", "side_neck_stretch", "chair_side_reach",
+        "chair_twist", "standing_hip_flexor", "chair_leg_extension"
     ]
     /// The sides take turns, rep by rep: one card.
     static let alternating: Set<String> = ["dead_bug", "renegade_row", "walking_lunge"]
@@ -59,6 +65,22 @@ struct Card: Codable, Hashable, Sendable {
     var mode: String? = nil
     /// Which side this card is for, when the move is done one side at a time; its other side is the next card.
     var side: Sides.Side? = nil
+    /// A card of an exact session: the clock runs it, whatever it is, and starts it.
+    var paced: Bool? = nil
+
+    var isPaced: Bool { paced == true }
+    /// A lift whose reps you log: not one done for time.
+    var logsReps: Bool { kind == .lift && (repsLow != nil || repsHigh != nil || plannedSeconds == 0) }
+    /// The seconds before a new move, in an exact session: "Next: Goblet squat", with its photos and its setup.
+    var getsReady: Bool { isPaced && kind == .rest && name.hasPrefix(Card.next) }
+    static let next = "Next: "
+
+    /// The same move as this card, in the same part: what a skip, a swap or a new weight also changes.
+    /// In an exact session every set is a step of its own, so it goes by the move. Its runs stand alone.
+    func sameMove(_ other: Card) -> Bool {
+        guard isPaced, kind != .run, let exerciseId else { return itemId == other.itemId }
+        return part == other.part && exerciseId == other.exerciseId && other.kind != .run
+    }
 
     /// "Left side", "Each side, taking turns", or nil for a move with no sides.
     var sideLine: String? {
@@ -73,6 +95,7 @@ struct Card: Codable, Hashable, Sendable {
 
     /// The card, or its left and right halves.
     var bySide: [Card] {
+        if isPaced { return [self] }  // the plan has done it already
         var one = self
         one.side = nil
         guard kind != .run, kind != .rest, Sides.splits(exerciseId) else { return [one] }
@@ -83,10 +106,10 @@ struct Card: Codable, Hashable, Sendable {
     var itemId: String { "\(part).\(step)" }
 
     /// Whether the clock needs a tap to start: you have to get on the treadmill or into the plank first.
-    var waitsForStart: Bool { kind != .rest && kind != .stretch }
+    var waitsForStart: Bool { !isPaced && kind != .rest && kind != .stretch }
     /// Whether a clock runs it. A lift counted in reps doesn't; one done for time (a carry) does.
     var isTimed: Bool {
-        if kind == .lift && (repsLow != nil || repsHigh != nil) { return false }
+        if !isPaced && kind == .lift && (repsLow != nil || repsHigh != nil) { return false }
         return plannedSeconds > 0
     }
 
@@ -159,16 +182,20 @@ struct PlanShape: Sendable {
         var targetMph: Double?
         var swapOptions: [SwapChoice] = []
         var mode: String? = nil
+        var side: Sides.Side? = nil
     }
     var focus: String
     var minutes: Int
     var parts: [Part]
+    /// Run every step by the clock: their seconds add up to `minutes` exactly (docs/DESIGN.md, "Short sessions").
+    var exact = false
 }
 
 extension Card {
     /// Strength: the main lift, its paired move and a rest, done `sets` times; no rest after the part's last set.
     /// Everything else: the steps in order, `rounds` times; a trailing rest is between rounds only.
     static func cards(from plan: PlanShape) -> [Card] {
+        if plan.exact { return paced(plan) }
         var cards: [Card] = []
         for (p, part) in plan.parts.enumerated() {
             func card(_ s: Int, _ step: PlanShape.Step, round: Int, rounds: Int, setNo: Int, sets: Int) -> Card {
@@ -214,5 +241,34 @@ extension Card {
             }
         }
         return cards.flatMap(\.bySide)
+    }
+
+    /// An exact plan: a card per step, as they come. A move's sets (or rounds, or holds) are counted across its part.
+    private static func paced(_ plan: PlanShape) -> [Card] {
+        var cards: [Card] = []
+        for (p, part) in plan.parts.enumerated() {
+            func key(_ s: PlanShape.Step) -> String? {
+                s.type == .rest || s.type == .run ? nil : s.exerciseId.map { "\($0) \(s.side?.rawValue ?? "")" }
+            }
+            let totals = Dictionary(part.steps.compactMap(key).map { ($0, 1) }, uniquingKeysWith: +)
+            var done: [String: Int] = [:]
+            for (i, step) in part.steps.enumerated() {
+                let key = key(step)
+                if let key { done[key, default: 0] += 1 }
+                cards.append(Card(part: p, partKind: part.kind, step: i, round: 1, rounds: 1,
+                                  setNo: key.flatMap { done[$0] } ?? 1, sets: key.flatMap { totals[$0] } ?? 1,
+                                  kind: step.type, exerciseId: step.exerciseId, name: step.name, cue: step.cue,
+                                  repsLow: step.repsLow, repsHigh: step.repsHigh, weight: step.weight, seconds: step.seconds,
+                                  distanceMi: step.distanceMi, zone: step.zone, targetMph: step.targetMph,
+                                  swapOptions: step.swapOptions, mode: step.mode, side: step.side, paced: true))
+            }
+        }
+        // Getting ready for a set shows its reps and weight, in time to pick it up, and it can be swapped already.
+        for i in cards.indices.dropLast() where cards[i].getsReady {
+            let next = cards[i + 1]
+            (cards[i].repsLow, cards[i].repsHigh, cards[i].weight) = (next.repsLow, next.repsHigh, next.weight)
+            (cards[i].setNo, cards[i].sets, cards[i].swapOptions) = (next.setNo, next.sets, next.swapOptions)
+        }
+        return cards
     }
 }

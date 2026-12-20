@@ -8,9 +8,14 @@ extension Card {
         case .run:
             if let effort { return effort }
             guard let d = distanceMi, let mph = targetMph else { return nil }
+            if isPaced { return "\(ForgeLab.mph(mph)) mph" }
             return "\(miles(d)) mi at \(ForgeLab.mph(mph)) mph"
         case .lift:
             return [reps, weight.map { "\(number($0)) lb" }].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
+        case .rest where getsReady:
+            return [reps, weight.map { "\(number($0)) lb" }].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
+        case .stretch where isPaced, .hold where isPaced:
+            return weight.map { "\(number($0)) lb" }
         default:
             return nil
         }
@@ -22,7 +27,7 @@ extension Card {
     /// The same on the Watch, where one button does whatever comes next.
     func watchButton(running: Bool) -> String {
         if kind == .rest || kind == .stretch { return "Next" }
-        if isTimed { return running ? "Done" : "Start" }
+        if isTimed && !(isPaced && logsReps) { return running ? "Done" : "Start" }
         return side == nil ? "Done set" : doneLabel
     }
 
@@ -32,11 +37,14 @@ extension Card {
     /// "Set 2 of 3", "Round 2 of 3", or nil for a one-off.
     var setLine: String? {
         guard kind != .rest, sets > 1 else { return nil }
-        return "\(partKind == "strength" ? "Set" : "Round") \(setNo) of \(sets)"
+        return "\(partKind == "strength" ? "Set" : partKind == "stretch" ? "Hold" : "Round") \(setNo) of \(sets)"
     }
 }
 
 extension Workout {
+    /// What comes after this, unless the card says so itself ("Next: Goblet squat").
+    var nextName: String? { current?.getsReady == true ? nil : upNext?.fullName }
+
     /// What the Lock Screen shows right now. Pure, so it's tested; the clock's end is a date, so the
     /// system counts it down without the app waking up.
     func activityState(at now: Date, heartRate: Int? = nil, heartZone: String? = nil) -> WorkoutActivityAttributes.ContentState {
@@ -50,7 +58,7 @@ extension Workout {
             clockEnd: running ? now.addingTimeInterval(left ?? 0) : nil,
             clockSeconds: running ? nil : card.flatMap { $0.isTimed ? (left ?? $0.plannedSeconds) : nil },
             paused: isPaused,
-            next: upNext?.fullName,
+            next: nextName,
             heartRate: heartRate,
             zone: card?.kind == .run ? card?.zone : heartZone,
             sessionEnd: isPaused ? nil : now.addingTimeInterval(timeLeft(at: now)),

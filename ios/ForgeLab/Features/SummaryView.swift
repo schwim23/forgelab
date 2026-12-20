@@ -17,6 +17,9 @@ struct SummaryView: View {
                 if let travel = w.travel { TravelLabel(name: travel).font(.headline) }
                 Text("\(w.focus.focusName), done").font(.largeTitle.bold())
                 Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 12) {
+                    if stretch {
+                        stat("Time", clock(w.active(at: w.finishedAt ?? Date())))
+                    } else {
                     GridRow { stat("Time", clock(w.active(at: w.finishedAt ?? Date()))); stat("Sets", "\(w.sets.count)") }
                     GridRow {
                         stat("Weight moved", "\(number(w.totalWeight)) lb")
@@ -25,6 +28,7 @@ struct SummaryView: View {
                         } else {
                             stat("Run", "\(miles(w.runMiles)) mi")
                         }
+                    }
                     }
                 }
                 if let hr = controller.hr {
@@ -54,6 +58,8 @@ struct SummaryView: View {
             .padding()
         }
     }
+
+    private var stretch: Bool { controller.workout.focus == "stretch" }
 
     private func stat(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading) {
@@ -99,9 +105,9 @@ struct SummaryView: View {
                     }
                 }
             }
-            SessionRecap(sessionId: controller.sessionId)
+            if !stretch { SessionRecap(sessionId: controller.sessionId) }  // a stretch isn't reviewed
         } else if app.queue.waiting == 0 {
-            SessionRecap(sessionId: controller.sessionId)  // sent before the app was last closed
+            if !stretch { SessionRecap(sessionId: controller.sessionId) }  // sent before the app was last closed
         } else {
             Text("Saved on this phone. It reaches Prometheus by itself when it answers.").foregroundStyle(Color.ash)
             SyncLine()

@@ -576,4 +576,4 @@ class DescribeOut(BaseModel):
 class ExercisePhotosOut(BaseModel):
     version: str = Field(description="Changes when any move's photos do; a copy kept from another version is out of date")
     exercises: list[str] = Field(description="The moves with photos. Get each one's pose 0 and pose 1; show them in turn")
-    ai: list[str] = Field(description="Moves with two AI-made images instead, got the same way. Label them as that")
+    ai: list[str] = Field(default_factory=list, description="Moves with two AI-made images instead, got the same way. Label them as that")

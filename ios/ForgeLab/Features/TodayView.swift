@@ -13,6 +13,7 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     if let health = app.health { Problem(text: health) }
                     recommendation
+                    shorter
                     Week(history: app.history, names: app.classNames)
                     outside
                     SyncLine()
@@ -52,6 +53,19 @@ struct TodayView: View {
         }
         .padding()
         .background(.white.opacity(0.06), in: .rect(cornerRadius: 20))
+    }
+
+    private var shorter: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Short on time?").font(.headline)
+            HStack {
+                NavigationLink { ShortView(kind: .quick) } label: { Label("Quick 10", systemImage: "bolt.fill").frame(maxWidth: .infinity) }
+                NavigationLink { ShortView(kind: .stretch) } label: { Label("Stretch 5", systemImage: "figure.flexibility").frame(maxWidth: .infinity) }
+            }
+            .font(.title3.bold()).buttonStyle(.bordered).controlSize(.large)
+            Text("A 10-minute workout, or a 5-minute stretch for before, after or a break from your desk.")
+                .font(.footnote).foregroundStyle(Color.ash)
+        }
     }
 
     private var outside: some View {

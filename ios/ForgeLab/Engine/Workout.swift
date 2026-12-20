@@ -45,6 +45,11 @@ struct Workout: Codable, Sendable {
         var rir: Int?
     }
     private(set) var leftHalf: HalfSet?
+    /// An exact session (optional for older saved workouts): every card runs by the clock.
+    let exact: Bool?
+    /// A set whose time ran out before its reps were said. They can be until the next lift starts.
+    private(set) var unlogged: Card?
+    var isExact: Bool { exact == true }
 
     // The current card's clock, in active seconds; nil until it starts.
     private(set) var clockStart: Double?
@@ -61,6 +66,7 @@ struct Workout: Codable, Sendable {
         self.focus = plan.focus
         self.plannedMinutes = plan.minutes
         self.cards = Card.cards(from: plan)
+        self.exact = plan.exact ? true : nil
         self.startedAt = startedAt
         enter(at: 0, now: startedAt)
     }
@@ -78,13 +84,16 @@ struct Workout: Codable, Sendable {
         return end.timeIntervalSince(startedAt) - pausedSeconds - (pausedAt.map { end.timeIntervalSince($0) } ?? 0)
     }
 
-    func timeLeft(at now: Date) -> Double { max(0, Double(plannedMinutes * 60) - active(at: now)) }
+    func timeLeft(at now: Date) -> Double {
+        guard isExact else { return max(0, Double(plannedMinutes * 60) - active(at: now)) }
+        return (remaining(at: now) ?? 0) + cards.dropFirst(index + 1).reduce(0) { $0 + $1.plannedSeconds }
+    }
 
     /// Seconds left on the current card's clock, or nil if it has none or hasn't started.
     func remaining(at now: Date) -> Double? {
         guard let card = current, card.isTimed, let start = clockStart else { return nil }
         let elapsed = active(at: now) - start
-        if card.kind == .run, let distance = card.distanceMi, let mph, mph > 0 {
+        if card.kind == .run, !card.isPaced, let distance = card.distanceMi, let mph, mph > 0 {
             let left = distance - covered(at: now)
             return max(0, left / mph * 3600)
         }
@@ -102,16 +111,37 @@ struct Workout: Codable, Sendable {
 
     /// Moves the clocks on: a finished rest, hold, stretch or run ends by itself.
     mutating func tick(at now: Date) -> [WorkoutEvent] {
-        guard !isPaused, !isFinished, let left = remaining(at: now), left <= 0 else { return [] }
-        return complete(at: now, early: false)
+        guard isExact else {
+            guard !isPaused, !isFinished, let left = remaining(at: now), left <= 0 else { return [] }
+            return complete(at: now, early: false)
+        }
+        // Each card ends when it was due, not when the phone noticed, so the session stays exact. After a while
+        // asleep that can be several cards.
+        var events: [WorkoutEvent] = []
+        while !isPaused, !isFinished, let card = current, let start = clockStart {
+            let over = active(at: now) - start - card.plannedSeconds - extraSeconds
+            guard over >= 0 else { break }
+            let due = now.addingTimeInterval(-over)
+            // Closed until after the end: nobody was following, so it waits where it was.
+            if over > cards.dropFirst(index + 1).reduce(60, { $0 + $1.plannedSeconds }) { pause(at: due); break }
+            events += complete(at: due, early: false)
+            if card.logsReps { unlogged = card }
+        }
+        return events
     }
 
     /// Logs a set of the current lift and moves on.
     mutating func done(reps: Int, weight: Double?, rir: Int? = nil, at now: Date) -> [WorkoutEvent] {
         guard let card = current, !isFinished else { return [] }
+        if card.isPaced, !card.logsReps {
+            guard let late = unlogged, let exercise = late.exerciseId else { return next(at: now) }
+            unlogged = nil
+            for i in cards.indices where i > index && late.sameMove(cards[i]) { cards[i].weight = weight }
+            return [log(exercise, late, reps: reps, weight: weight, rir: rir, at: now)]
+        }
         guard card.kind == .lift, let exercise = card.exerciseId else { return next(at: now) }
         // Later sets of this move start from what you just did.
-        for i in cards.indices where i > index && cards[i].itemId == card.itemId { cards[i].weight = weight }
+        for i in cards.indices where i > index && card.sameMove(cards[i]) { cards[i].weight = weight }
         if card.side == .left {
             leftHalf = HalfSet(card: card, reps: reps, weight: weight, rir: rir)
             advance(at: now)
@@ -125,7 +155,10 @@ struct Workout: Codable, Sendable {
             if let a = rir, let b = left.rir { rir = min(a, b) } else { rir = rir ?? left.rir }
         }
         leftHalf = nil
+        // Done before the clock: what's left goes to the rest after it.
+        let early = card.isPaced ? remaining(at: now) ?? 0 : 0
         advance(at: now)
+        if current != nil { extraSeconds += early }
         return [log(exercise, card, reps: reps, weight: weight, rir: rir, at: now)]
     }
 
@@ -172,22 +205,28 @@ struct Workout: Codable, Sendable {
     /// Skips the current move for the rest of its part.
     mutating func skip(at now: Date) -> [WorkoutEvent] {
         guard let card = current, !isFinished else { return [] }
-        let item = card.itemId
         let half = logLeftHalf(at: now)
-        cards = cards.enumerated().filter { $0.offset < index || $0.element.itemId != item }.map(\.element)
+        cards = cards.enumerated().filter { $0.offset < index || !card.sameMove($0.element) }.map(\.element)
         enter(at: index, now: now)
-        return half + [.skip(itemId: item, exerciseId: card.exerciseId, at: now)]
+        return half + [.skip(itemId: card.itemId, exerciseId: card.exerciseId, at: now)]
     }
 
     /// Changes the current move, and its later sets, to another from the same slot.
     mutating func swap(to choice: SwapChoice, at now: Date) -> [WorkoutEvent] {
         guard let card = current, let from = card.exerciseId, !isFinished else { return [] }
-        let others = card.swapOptions.filter { $0 != choice } + [SwapChoice(exerciseId: from, name: card.name)]
+        let name = card.getsReady ? String(card.name.dropFirst(Card.next.count)) : card.name
+        let others = card.swapOptions.filter { $0 != choice } + [SwapChoice(exerciseId: from, name: name)]
         let half = logLeftHalf(at: now)
         // One card per set again, then split (or not) as the new move needs.
         var seen = Set<[Int]>()
         cards = Array(cards[..<index]) + cards[index...].flatMap { old -> [Card] in
-            guard old.itemId == card.itemId else { return [old] }
+            guard card.sameMove(old) else { return [old] }
+            if old.isPaced {
+                var new = old
+                (new.exerciseId, new.cue, new.weight, new.swapOptions) = (choice.exerciseId, nil, nil, others)
+                new.name = old.getsReady ? Card.next + choice.name : choice.name
+                return [new]
+            }
             guard seen.insert([old.round, old.setNo]).inserted else { return [] }
             var new = old
             new.exerciseId = choice.exerciseId
@@ -300,7 +339,7 @@ struct Workout: Codable, Sendable {
     private mutating func runEvent(at now: Date, early: Bool) -> [WorkoutEvent] {
         guard let card = current, let start = clockStart else { return [] }
         let planned = card.distanceMi ?? 0
-        let miles = early ? min(planned, covered(at: now)) : planned
+        let miles = card.isPaced ? (card.onTreadmill ? covered(at: now) : 0) : early ? min(planned, covered(at: now)) : planned
         let rounded = (miles * 100).rounded() / 100
         let seconds = (active(at: now) - start).rounded()
         runMiles += rounded
@@ -320,7 +359,12 @@ struct Workout: Codable, Sendable {
         let previous = cards.indices.contains(newIndex - 1) && newIndex == index + 1 ? cards[newIndex - 1] : nil
         index = newIndex
         (clockStart, extraSeconds, mph, coveredBefore, speedSince) = (nil, 0, nil, 0, 0)
-        guard let card = current, card.isTimed else { return }
+        guard let card = current else {
+            if isExact { finishedAt = now }
+            return
+        }
+        if card.kind == .lift { unlogged = nil }
+        guard card.isTimed else { return }
         let alreadyGoing = card.kind == .run && previous?.kind == .run
         guard !card.waitsForStart || alreadyGoing else { return }
         clockStart = active(at: now)

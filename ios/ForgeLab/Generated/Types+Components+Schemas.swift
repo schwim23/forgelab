@@ -555,21 +555,29 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ExercisePhotosOut/exercises`.
             internal var exercises: [Swift.String]
+            /// Moves with two AI-made images instead, got the same way. Label them as that
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExercisePhotosOut/ai`.
+            internal var ai: [Swift.String]?
             /// Creates a new `ExercisePhotosOut`.
             ///
             /// - Parameters:
             ///   - version: Changes when any move's photos do; a copy kept from another version is out of date
             ///   - exercises: The moves with photos. Get each one's pose 0 and pose 1; show them in turn
+            ///   - ai: Moves with two AI-made images instead, got the same way. Label them as that
             internal init(
                 version: Swift.String,
-                exercises: [Swift.String]
+                exercises: [Swift.String],
+                ai: [Swift.String]? = nil
             ) {
                 self.version = version
                 self.exercises = exercises
+                self.ai = ai
             }
             internal enum CodingKeys: String, CodingKey {
                 case version
                 case exercises
+                case ai
             }
         }
         /// - Remark: Generated from `#/components/schemas/FinishIn`.
@@ -1354,6 +1362,8 @@ extension Components {
                 case circuit = "circuit"
                 case finisher = "finisher"
                 case cooldown = "cooldown"
+                case bursts = "bursts"
+                case stretch = "stretch"
             }
             /// - Remark: Generated from `#/components/schemas/Part/kind`.
             internal var kind: Components.Schemas.Part.KindPayload
@@ -1432,30 +1442,54 @@ extension Components {
         /// - Remark: Generated from `#/components/schemas/Plan`.
         internal struct Plan: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Plan/focus`.
-            internal var focus: Components.Schemas.Focus
+            internal var focus: Components.Schemas.PlanFocus
             /// - Remark: Generated from `#/components/schemas/Plan/minutes`.
             internal var minutes: Swift.Int
             /// - Remark: Generated from `#/components/schemas/Plan/parts`.
             internal var parts: [Components.Schemas.Part]
+            /// Run every step by the clock: their seconds add up to `minutes` exactly
+            ///
+            /// - Remark: Generated from `#/components/schemas/Plan/exact`.
+            internal var exact: Swift.Bool?
+            /// Short sessions only: which of the three kinds this is
+            ///
+            /// - Remark: Generated from `#/components/schemas/Plan/style`.
+            internal var style: Components.Schemas.ShortStyle?
+            /// Short sessions only: why this style, when the planner picked it
+            ///
+            /// - Remark: Generated from `#/components/schemas/Plan/why`.
+            internal var why: Swift.String?
             /// Creates a new `Plan`.
             ///
             /// - Parameters:
             ///   - focus:
             ///   - minutes:
             ///   - parts:
+            ///   - exact: Run every step by the clock: their seconds add up to `minutes` exactly
+            ///   - style: Short sessions only: which of the three kinds this is
+            ///   - why: Short sessions only: why this style, when the planner picked it
             internal init(
-                focus: Components.Schemas.Focus,
+                focus: Components.Schemas.PlanFocus,
                 minutes: Swift.Int,
-                parts: [Components.Schemas.Part]
+                parts: [Components.Schemas.Part],
+                exact: Swift.Bool? = nil,
+                style: Components.Schemas.ShortStyle? = nil,
+                why: Swift.String? = nil
             ) {
                 self.focus = focus
                 self.minutes = minutes
                 self.parts = parts
+                self.exact = exact
+                self.style = style
+                self.why = why
             }
             internal enum CodingKeys: String, CodingKey {
                 case focus
                 case minutes
                 case parts
+                case exact
+                case style
+                case why
             }
         }
         /// - Remark: Generated from `#/components/schemas/PlanOut`.
@@ -2623,6 +2657,85 @@ extension Components {
                 case banned
             }
         }
+        /// A ten-minute workout or five minutes of stretching, exact to the second.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ShortPlanRequest`.
+        internal struct ShortPlanRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ShortPlanRequest/kind`.
+            internal enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case quick = "quick"
+                case stretch = "stretch"
+            }
+            /// - Remark: Generated from `#/components/schemas/ShortPlanRequest/kind`.
+            internal var kind: Components.Schemas.ShortPlanRequest.KindPayload
+            /// quick: strength, bursts or circuit, by default the one for their goals. stretch: primer, cooldown or reset, by default the one for the moment (docs/DESIGN.md, "Short sessions")
+            ///
+            /// - Remark: Generated from `#/components/schemas/ShortPlanRequest/style`.
+            internal var style: Components.Schemas.ShortStyle?
+            /// bursts: the profile's treadmill or bike, or floor moves. They take turns by default
+            ///
+            /// - Remark: Generated from `#/components/schemas/ShortPlanRequest/bursts_on`.
+            internal enum BurstsOnPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case cardio = "cardio"
+                case floor = "floor"
+            }
+            /// bursts: the profile's treadmill or bike, or floor moves. They take turns by default
+            ///
+            /// - Remark: Generated from `#/components/schemas/ShortPlanRequest/bursts_on`.
+            internal var burstsOn: Components.Schemas.ShortPlanRequest.BurstsOnPayload?
+            /// Equipment profile id from GET /profiles
+            ///
+            /// - Remark: Generated from `#/components/schemas/ShortPlanRequest/profile`.
+            internal var profile: Swift.String?
+            /// Exercise ids to leave out today
+            ///
+            /// - Remark: Generated from `#/components/schemas/ShortPlanRequest/skip`.
+            internal var skip: [Swift.String]?
+            /// Defaults to today on Prometheus
+            ///
+            /// - Remark: Generated from `#/components/schemas/ShortPlanRequest/date`.
+            internal var date: Swift.String?
+            /// Defaults to one derived from the date and options
+            ///
+            /// - Remark: Generated from `#/components/schemas/ShortPlanRequest/seed`.
+            internal var seed: Swift.Int?
+            /// Creates a new `ShortPlanRequest`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - style: quick: strength, bursts or circuit, by default the one for their goals. stretch: primer, cooldown or reset, by default the one for the moment (docs/DESIGN.md, "Short sessions")
+            ///   - burstsOn: bursts: the profile's treadmill or bike, or floor moves. They take turns by default
+            ///   - profile: Equipment profile id from GET /profiles
+            ///   - skip: Exercise ids to leave out today
+            ///   - date: Defaults to today on Prometheus
+            ///   - seed: Defaults to one derived from the date and options
+            internal init(
+                kind: Components.Schemas.ShortPlanRequest.KindPayload,
+                style: Components.Schemas.ShortStyle? = nil,
+                burstsOn: Components.Schemas.ShortPlanRequest.BurstsOnPayload? = nil,
+                profile: Swift.String? = nil,
+                skip: [Swift.String]? = nil,
+                date: Swift.String? = nil,
+                seed: Swift.Int? = nil
+            ) {
+                self.kind = kind
+                self.style = style
+                self.burstsOn = burstsOn
+                self.profile = profile
+                self.skip = skip
+                self.date = date
+                self.seed = seed
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case kind
+                case style
+                case burstsOn = "bursts_on"
+                case profile
+                case skip
+                case date
+                case seed
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/SignInOut`.
         internal struct SignInOut: Codable, Hashable, Sendable {
             /// Send as `Authorization: Bearer ...`. Shown only in this answer
@@ -2740,6 +2853,17 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Step/mode`.
             internal var mode: Components.Schemas.Step.ModePayload?
+            /// Short sessions give each side its own step; elsewhere a one-sided move is one step
+            ///
+            /// - Remark: Generated from `#/components/schemas/Step/side`.
+            internal enum SidePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case left = "left"
+                case right = "right"
+            }
+            /// Short sessions give each side its own step; elsewhere a one-sided move is one step
+            ///
+            /// - Remark: Generated from `#/components/schemas/Step/side`.
+            internal var side: Components.Schemas.Step.SidePayload?
             /// Creates a new `Step`.
             ///
             /// - Parameters:
@@ -2757,6 +2881,7 @@ extension Components {
             ///   - targetMph:
             ///   - swapOptions:
             ///   - mode: Run steps only: null is the treadmill; bike or bodyweight intervals on travel profiles without one (no speed or distance then)
+            ///   - side: Short sessions give each side its own step; elsewhere a one-sided move is one step
             internal init(
                 _type: Components.Schemas.Step._TypePayload,
                 exerciseId: Swift.String? = nil,
@@ -2771,7 +2896,8 @@ extension Components {
                 zone: Components.Schemas.Zone? = nil,
                 targetMph: Swift.Double? = nil,
                 swapOptions: [Components.Schemas.SwapOption]? = nil,
-                mode: Components.Schemas.Step.ModePayload? = nil
+                mode: Components.Schemas.Step.ModePayload? = nil,
+                side: Components.Schemas.Step.SidePayload? = nil
             ) {
                 self._type = _type
                 self.exerciseId = exerciseId
@@ -2787,6 +2913,7 @@ extension Components {
                 self.targetMph = targetMph
                 self.swapOptions = swapOptions
                 self.mode = mode
+                self.side = side
             }
             internal enum CodingKeys: String, CodingKey {
                 case _type = "type"
@@ -2803,6 +2930,7 @@ extension Components {
                 case targetMph = "target_mph"
                 case swapOptions = "swap_options"
                 case mode
+                case side
             }
         }
         /// - Remark: Generated from `#/components/schemas/SuggestionOut`.
@@ -3083,6 +3211,24 @@ extension Components {
             case lower = "lower"
             case full = "full"
             case core = "core"
+        }
+        /// - Remark: Generated from `#/components/schemas/PlanFocus`.
+        internal enum PlanFocus: String, Codable, Hashable, Sendable, CaseIterable {
+            case upper = "upper"
+            case lower = "lower"
+            case full = "full"
+            case core = "core"
+            case quick = "quick"
+            case stretch = "stretch"
+        }
+        /// - Remark: Generated from `#/components/schemas/ShortStyle`.
+        internal enum ShortStyle: String, Codable, Hashable, Sendable, CaseIterable {
+            case strength = "strength"
+            case bursts = "bursts"
+            case circuit = "circuit"
+            case primer = "primer"
+            case cooldown = "cooldown"
+            case reset = "reset"
         }
         /// - Remark: Generated from `#/components/schemas/Zone`.
         internal enum Zone: String, Codable, Hashable, Sendable, CaseIterable {
