@@ -17,5 +17,6 @@ def health(db: Session = Depends(get_db)) -> Health:
         db_ok = True
     except Exception:
         db_ok = False
+    s = get_settings()
     return Health(status="ok" if db_ok else "degraded", db="ok" if db_ok else "error",
-                  version=get_settings().version)
+                  version=s.version, build=s.build, commit=s.commit)

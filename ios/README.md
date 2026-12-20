@@ -24,6 +24,11 @@ Spikes/           an old test app, not part of Forge Lab
 
 The project file is made from `project.yml`: after editing that, run `xcodegen` here.
 
+**Which version is it?** Settings > Version shows the app's and the server's, such as `0.1 (78) · abc1234`: the version,
+the number of commits, and the short commit (with a `+` if it was built with uncommitted changes). If the two aren't
+from the same commit, it says so and which is older. The Watch shows its own under Start. The numbers come from git
+when Xcode builds (`Tools/stamp-version.sh`); the version itself is `MARKETING_VERSION` in `project.yml`.
+
 ### On the Watch
 
 The Watch app installs with the iPhone app. If it doesn't, register the Watch once:

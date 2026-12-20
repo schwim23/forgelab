@@ -44,9 +44,12 @@ The address is `https://<machine>.<tailnet>.ts.net:8443`; the app takes it from
 make backup-now
 git pull --ff-only
 make up
-curl http://127.0.0.1:8081/health
+curl http://127.0.0.1:8081/health  # "commit" is the one you just pulled
 make logs                          # if it isn't healthy
 ```
+
+`make` puts the commit and the number of commits in the image, and `/health` reports them. The app shows them in
+Settings > Version, next to its own, with a note if they differ. An image built without `make` doesn't know its commit.
 
 Not around 03:15, when the nightly dump holds the tables.
 

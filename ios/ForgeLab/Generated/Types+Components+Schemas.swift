@@ -683,25 +683,41 @@ extension Components {
             internal var db: Components.Schemas.Health.DbPayload
             /// - Remark: Generated from `#/components/schemas/Health/version`.
             internal var version: Swift.String
+            /// How many commits the server was built from. None if it doesn't know
+            ///
+            /// - Remark: Generated from `#/components/schemas/Health/build`.
+            internal var build: Swift.Int?
+            /// The short git commit, with a + if it had uncommitted changes
+            ///
+            /// - Remark: Generated from `#/components/schemas/Health/commit`.
+            internal var commit: Swift.String?
             /// Creates a new `Health`.
             ///
             /// - Parameters:
             ///   - status:
             ///   - db:
             ///   - version:
+            ///   - build: How many commits the server was built from. None if it doesn't know
+            ///   - commit: The short git commit, with a + if it had uncommitted changes
             internal init(
                 status: Components.Schemas.Health.StatusPayload,
                 db: Components.Schemas.Health.DbPayload,
-                version: Swift.String
+                version: Swift.String,
+                build: Swift.Int? = nil,
+                commit: Swift.String? = nil
             ) {
                 self.status = status
                 self.db = db
                 self.version = version
+                self.build = build
+                self.commit = commit
             }
             internal enum CodingKeys: String, CodingKey {
                 case status
                 case db
                 case version
+                case build
+                case commit
             }
         }
         /// - Remark: Generated from `#/components/schemas/HistoryOut`.

@@ -12,13 +12,22 @@ settings:
   CODE_SIGN_STYLE: Automatic
   TARGETED_DEVICE_FAMILY: "1"
   MARKETING_VERSION: "0.1"
-  CURRENT_PROJECT_VERSION: "1"
+  CURRENT_PROJECT_VERSION: "1"  # Tools/stamp-version.sh puts in the real one
+  ENABLE_USER_SCRIPT_SANDBOXING: NO  # it reads git
+targetTemplates:
+  Stamped:
+    postBuildScripts:
+      - name: Stamp the build number and commit
+        path: Tools/stamp-version.sh
+        inputFiles: [$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)]
+        basedOnDependencyAnalysis: false
 packages:
   OpenAPIRuntime: { url: https://github.com/apple/swift-openapi-runtime, from: 1.8.0 }
   OpenAPIURLSession: { url: https://github.com/apple/swift-openapi-urlsession, from: 1.1.0 }
   GoogleCast: { url: https://github.com/googlecast/google-cast-ios-sdk, from: 4.8.6 }
 targets:
   ForgeLab:
+    templates: [Stamped]
     type: application
     platform: iOS
     sources: [ForgeLab, Shared]
@@ -46,6 +55,7 @@ targets:
         ForgeServer: $(FORGE_SERVER)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ForgeCommit: ""
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIUserInterfaceStyle: Dark
@@ -62,12 +72,14 @@ targets:
         NSMicrophoneUsageDescription: Forge Lab listens through your AirPods for commands like "ten at fifty" during a workout, on this iPhone.
         NSSpeechRecognitionUsageDescription: Forge Lab turns what you say during a workout into text on this iPhone; nothing is sent anywhere.
   ForgeLabWatch:
+    templates: [Stamped]
     type: application
     platform: watchOS
     sources:
       - ForgeLabWatch
       - Shared/WatchMessages.swift
       - Shared/HeartZones.swift
+      - Shared/AppVersion.swift
       - ForgeLab/Data/Keychain.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.schwim23.forgelab.app.watchkitapp
@@ -78,6 +90,7 @@ targets:
         CFBundleDisplayName: Forge Lab
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ForgeCommit: ""
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.schwim23.forgelab.app
         WKBackgroundModes: [workout-processing]
@@ -89,6 +102,7 @@ targets:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
   ForgeLabWidgets:
+    templates: [Stamped]
     type: app-extension
     platform: iOS
     sources: [ForgeLabWidgets, Shared]
@@ -101,6 +115,7 @@ targets:
         CFBundleDisplayName: Forge Lab
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ForgeCommit: ""
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   ForgeLabTests:

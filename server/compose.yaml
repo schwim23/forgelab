@@ -23,6 +23,7 @@ services:
     build:
       context: ..
       dockerfile: server/Dockerfile
+      args: {GIT_SHA: "${GIT_SHA:-}", GIT_BUILD: "${GIT_BUILD:-}"}  # from the Makefile, for GET /health
     image: forgelab-api
     restart: unless-stopped
     env_file: .env
@@ -47,6 +48,7 @@ services:
     build:
       context: ..
       dockerfile: server/Dockerfile
+      args: {GIT_SHA: "${GIT_SHA:-}", GIT_BUILD: "${GIT_BUILD:-}"}  # from the Makefile, for GET /health
     image: forgelab-api
     restart: unless-stopped
     command: ["python", "-m", "app.mcp_server"]

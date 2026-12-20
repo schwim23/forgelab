@@ -22,6 +22,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>CastAppID</key>
 	<string>$(CAST_APP_ID)</string>
+	<key>ForgeCommit</key>
+	<string></string>
 	<key>ForgeServer</key>
 	<string>$(FORGE_SERVER)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

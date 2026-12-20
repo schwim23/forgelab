@@ -36,7 +36,10 @@ struct WatchView: View {
             if workout.running {
                 TimelineView(.periodic(from: .now, by: 1)) { content(at: $0.date) }
             } else {
-                content(at: .now)
+                ViewThatFits(in: .vertical) {  // it scrolls on a small Watch or with large text
+                    content(at: .now)
+                    ScrollView { content(at: .now) }
+                }
             }
         }
         .confirmationDialog("End on the Watch?", isPresented: $ending, titleVisibility: .visible) {
@@ -89,6 +92,8 @@ struct WatchView: View {
                     Text("Signed in as \(name)").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Button("Start") { Task { await workout.start() } }
+                Text(AppVersion.current.text).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                    .minimumScaleFactor(0.7).accessibilityLabel("Version \(AppVersion.current.text)")
             }
         }
     }

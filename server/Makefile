@@ -1,6 +1,10 @@
 # Run from server/. Everything runs in Docker; nothing is installed on the host.
 COMPOSE := docker compose
 
+# Which commit this is, for GET /health: the short commit (+ if there are uncommitted changes) and how many commits.
+export GIT_SHA := $(shell sha=$$(git rev-parse --short=7 HEAD 2>/dev/null) && { git diff --quiet HEAD -- . ../shared && echo $$sha || echo $$sha+; })
+export GIT_BUILD := $(shell [ "$$(git rev-parse --is-shallow-repository 2>/dev/null)" = false ] && git rev-list --count HEAD)
+
 .PHONY: up down restart logs ps build test test-unit openapi owner-code migrate revision backup-now offsite-now offsite-setup offsite-list psql photos mcp-role mcp-connections mcp-disconnect mcp-up mcp-down mcp-logs mcp-public mcp-private mcp-public-status
 
 up:            ## build and start the stack

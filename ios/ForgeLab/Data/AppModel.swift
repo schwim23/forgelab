@@ -35,6 +35,8 @@ final class AppModel {
     let watchAccount = WatchAccountLink()
     /// For tests: answers in place of the server.
     private let transport: (any ClientTransport)?
+    /// What the server runs, from the last time it answered.
+    var serverVersion: AppVersion?
     var health: String?  // nil while fine; otherwise what's wrong, in plain words
     var recommendation: Schemas.RecommendationOut?
     var history: Schemas.HistoryOut?
@@ -316,6 +318,8 @@ final class AppModel {
             switch try await client.healthHealthGet() {
             case .ok(let ok):
                 let body = try ok.body.json
+                // Older servers put the commit, if they had one, in the version: "0.1.0+abc1234".
+                serverVersion = AppVersion(version: String(body.version.prefix { $0 != "+" }), build: body.build, commit: body.commit)
                 health = body.status == .ok ? nil : "Prometheus is up, but its database isn't answering."
             case .undocumented(let code, _): health = APIError.status(code).errorDescription
             }

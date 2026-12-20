@@ -19,6 +19,8 @@ class Health(BaseModel):
     status: Literal["ok", "degraded"]
     db: Literal["ok", "error"]
     version: str
+    build: int | None = Field(None, description="How many commits the server was built from. None if it doesn't know")
+    commit: str | None = Field(None, description="The short git commit, with a + if it had uncommitted changes")
 
 
 # --------------------------------------------------------------------------- account, household

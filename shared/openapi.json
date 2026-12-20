@@ -2594,6 +2594,30 @@
           "version": {
             "type": "string",
             "title": "Version"
+          },
+          "build": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build",
+            "description": "How many commits the server was built from. None if it doesn't know"
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit",
+            "description": "The short git commit, with a + if it had uncommitted changes"
           }
         },
         "type": "object",

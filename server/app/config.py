@@ -52,8 +52,19 @@ class Settings(BaseSettings):
 
     @property
     def version(self) -> str:
-        sha = os.environ.get("GIT_SHA", "")
-        return f"{__version__}+{sha[:7]}" if sha else __version__
+        return f"{__version__}+{self.commit}" if self.commit else __version__
+
+    # Put in the image by `make` (Makefile, Dockerfile), so the phone can say if it's on another version.
+    @property
+    def commit(self) -> str | None:
+        """The short commit, with a + if it was built with changes that weren't committed."""
+        return os.environ.get("GIT_SHA") or None
+
+    @property
+    def build(self) -> int | None:
+        """How many commits there are up to that one."""
+        n = os.environ.get("GIT_BUILD", "")
+        return int(n) if n.isdecimal() else None
 
 
 @lru_cache
