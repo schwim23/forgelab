@@ -44,7 +44,11 @@ The Watch app installs with the iPhone app. If it doesn't, register the Watch on
 - **The workout runs on the phone.** The plan comes from the server and is saved, so losing Wi-Fi or closing
   the app never loses a workout. Every set and run waits in a queue and is sent when the server answers;
   sending it twice doesn't log it twice.
-- **Exercise photos:** the Workout screen flips between a move's two photos, if it has them. They come from the
+- **Quick 10 and Stretch 5** (Today) run by the clock from the tap on Start, to the second. Finish a set early and the
+  time goes to the rest; if it runs out first, log the reps during the rest. A stretch leaves a workout you've built
+  ready to start. [docs/DESIGN.md](../docs/DESIGN.md), "Short sessions", says how they're built.
+- **Exercise photos:** the Workout screen flips between a move's two photos, if it has them; ones made by AI say
+  "AI image". They come from the
   server for the moves in your plan and their swaps, stay on the phone, and are deleted when you sign out.
 - **Signing in:** the session is kept in the Keychain. The iPhone passes the person's account to the Watch,
   which makes no calls to the server.
