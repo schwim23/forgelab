@@ -1432,6 +1432,165 @@
         }
       }
     },
+    "/heart/days": {
+      "post": {
+        "tags": [
+          "heart"
+        ],
+        "summary": "Save days of heart data (sending a day again replaces it)",
+        "operationId": "add_heart_days_heart_days_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HeartDaysIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeartDaysOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/heart/readiness": {
+      "get": {
+        "tags": [
+          "heart"
+        ],
+        "summary": "How recovered you are, and why",
+        "operationId": "get_readiness_heart_readiness_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/heart/trends": {
+      "get": {
+        "tags": [
+          "heart"
+        ],
+        "summary": "Resting heart rate, HRV and VO2 max over time",
+        "operationId": "get_heart_trends_heart_trends_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 20000,
+                  "minimum": 7
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How far back; all of it by default. Up to 92 days a point is a day, beyond that a week",
+              "title": "Days"
+            },
+            "description": "How far back; all of it by default. Up to 92 days a point is a day, beyond that a week"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeartTrends"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/coach/status": {
       "get": {
         "tags": [
@@ -2178,6 +2337,12 @@
             "title": "Run",
             "default": true
           },
+          "use_readiness": {
+            "type": "boolean",
+            "title": "Use Readiness",
+            "description": "Low readiness makes a standard session easier. false: not today",
+            "default": true
+          },
           "date": {
             "anyOf": [
               {
@@ -2627,6 +2792,176 @@
           "version"
         ],
         "title": "Health"
+      },
+      "HeartDayIn": {
+        "properties": {
+          "metric": {
+            "type": "string",
+            "enum": [
+              "resting_hr",
+              "hrv",
+              "vo2_max"
+            ],
+            "title": "Metric"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date",
+            "description": "The day in the phone's time zone"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "The day's average: bpm, ms (SDNN) or ml/kg/min. Without one, the day has no readings any more and is removed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric",
+          "date"
+        ],
+        "title": "HeartDayIn"
+      },
+      "HeartDaysIn": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/HeartDayIn"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days"
+        ],
+        "title": "HeartDaysIn"
+      },
+      "HeartDaysOut": {
+        "properties": {
+          "saved": {
+            "type": "integer",
+            "title": "Saved"
+          },
+          "removed": {
+            "type": "integer",
+            "title": "Removed"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped",
+            "description": "Days with a value no person has, or in the future: left out"
+          }
+        },
+        "type": "object",
+        "required": [
+          "saved",
+          "removed",
+          "skipped"
+        ],
+        "title": "HeartDaysOut"
+      },
+      "HeartPoint": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "value"
+        ],
+        "title": "HeartPoint"
+      },
+      "HeartTrend": {
+        "properties": {
+          "metric": {
+            "type": "string",
+            "enum": [
+              "resting_hr",
+              "hrv",
+              "vo2_max"
+            ],
+            "title": "Metric"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/HeartPoint"
+            },
+            "type": "array",
+            "title": "Points",
+            "description": "Oldest first; a day or week without readings is left out"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric",
+          "unit",
+          "points"
+        ],
+        "title": "HeartTrend"
+      },
+      "HeartTrends": {
+        "properties": {
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since",
+            "description": "null: everything there is"
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week"
+            ],
+            "title": "Step",
+            "description": "week: each point is a week's average, dated its Monday"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/HeartTrend"
+            },
+            "type": "array",
+            "title": "Metrics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "since",
+          "step",
+          "metrics"
+        ],
+        "title": "HeartTrends"
       },
       "HistoryOut": {
         "properties": {
@@ -3636,6 +3971,12 @@
             "title": "Intensity",
             "default": "standard"
           },
+          "use_readiness": {
+            "type": "boolean",
+            "title": "Use Readiness",
+            "description": "Low readiness makes a standard session easier. false: not today",
+            "default": true
+          },
           "skip": {
             "items": {
               "type": "string"
@@ -3909,6 +4250,89 @@
         ],
         "title": "Providers"
       },
+      "ReadinessNumber": {
+        "properties": {
+          "recent": {
+            "type": "number",
+            "title": "Recent",
+            "description": "Average of the last 7 days"
+          },
+          "normal": {
+            "type": "number",
+            "title": "Normal",
+            "description": "Their own average over the 30 days with readings before those"
+          },
+          "off": {
+            "type": "boolean",
+            "title": "Off",
+            "description": "Past their normal, on the tiring side"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recent",
+          "normal",
+          "off"
+        ],
+        "title": "ReadinessNumber"
+      },
+      "ReadinessOut": {
+        "properties": {
+          "band": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "good",
+                  "fair",
+                  "low"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band",
+            "description": "null without enough readings to say"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "One line, with the numbers"
+          },
+          "hrv": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadinessNumber"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Heart rate variability (SDNN), ms"
+          },
+          "resting_hr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadinessNumber"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Beats a minute"
+          }
+        },
+        "type": "object",
+        "required": [
+          "band",
+          "reason",
+          "hrv",
+          "resting_hr"
+        ],
+        "title": "ReadinessOut",
+        "description": "How recovered they are. Low makes a standard plan easier; no band changes nothing."
+      },
       "RecommendationOut": {
         "properties": {
           "date": {
@@ -3950,6 +4374,16 @@
           "legs_ready": {
             "type": "boolean",
             "title": "Legs Ready"
+          },
+          "readiness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadinessOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -4060,6 +4494,14 @@
             },
             "type": "array",
             "title": "Change"
+          },
+          "heart": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Heart",
+            "description": "Weekly reviews: VO2 max, resting heart rate and HRV, a line each"
           },
           "suggestions": {
             "items": {

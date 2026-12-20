@@ -230,6 +230,10 @@ extension Components {
             internal var notes: Swift.String?
             /// - Remark: Generated from `#/components/schemas/DayRequest/run`.
             internal var run: Swift.Bool?
+            /// Low readiness makes a standard session easier. false: not today
+            ///
+            /// - Remark: Generated from `#/components/schemas/DayRequest/use_readiness`.
+            internal var useReadiness: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/DayRequest/date`.
             internal var date: Swift.String?
             /// Creates a new `DayRequest`.
@@ -242,6 +246,7 @@ extension Components {
             ///   - soreness:
             ///   - notes: Anything else, in your words
             ///   - run:
+            ///   - useReadiness: Low readiness makes a standard session easier. false: not today
             ///   - date:
             internal init(
                 minutes: Components.Schemas.DayRequest.MinutesPayload,
@@ -251,6 +256,7 @@ extension Components {
                 soreness: Components.Schemas.DayRequest.SorenessPayload? = nil,
                 notes: Swift.String? = nil,
                 run: Swift.Bool? = nil,
+                useReadiness: Swift.Bool? = nil,
                 date: Swift.String? = nil
             ) {
                 self.minutes = minutes
@@ -260,6 +266,7 @@ extension Components {
                 self.soreness = soreness
                 self.notes = notes
                 self.run = run
+                self.useReadiness = useReadiness
                 self.date = date
             }
             internal enum CodingKeys: String, CodingKey {
@@ -270,6 +277,7 @@ extension Components {
                 case soreness
                 case notes
                 case run
+                case useReadiness = "use_readiness"
                 case date
             }
         }
@@ -718,6 +726,191 @@ extension Components {
                 case version
                 case build
                 case commit
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/HeartDayIn`.
+        internal struct HeartDayIn: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/HeartDayIn/metric`.
+            internal enum MetricPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case restingHr = "resting_hr"
+                case hrv = "hrv"
+                case vo2Max = "vo2_max"
+            }
+            /// - Remark: Generated from `#/components/schemas/HeartDayIn/metric`.
+            internal var metric: Components.Schemas.HeartDayIn.MetricPayload
+            /// The day in the phone's time zone
+            ///
+            /// - Remark: Generated from `#/components/schemas/HeartDayIn/date`.
+            internal var date: Swift.String
+            /// The day's average: bpm, ms (SDNN) or ml/kg/min. Without one, the day has no readings any more and is removed
+            ///
+            /// - Remark: Generated from `#/components/schemas/HeartDayIn/value`.
+            internal var value: Swift.Double?
+            /// Creates a new `HeartDayIn`.
+            ///
+            /// - Parameters:
+            ///   - metric:
+            ///   - date: The day in the phone's time zone
+            ///   - value: The day's average: bpm, ms (SDNN) or ml/kg/min. Without one, the day has no readings any more and is removed
+            internal init(
+                metric: Components.Schemas.HeartDayIn.MetricPayload,
+                date: Swift.String,
+                value: Swift.Double? = nil
+            ) {
+                self.metric = metric
+                self.date = date
+                self.value = value
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case metric
+                case date
+                case value
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/HeartDaysIn`.
+        internal struct HeartDaysIn: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/HeartDaysIn/days`.
+            internal var days: [Components.Schemas.HeartDayIn]
+            /// Creates a new `HeartDaysIn`.
+            ///
+            /// - Parameters:
+            ///   - days:
+            internal init(days: [Components.Schemas.HeartDayIn]) {
+                self.days = days
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case days
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/HeartDaysOut`.
+        internal struct HeartDaysOut: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/HeartDaysOut/saved`.
+            internal var saved: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/HeartDaysOut/removed`.
+            internal var removed: Swift.Int
+            /// Days with a value no person has, or in the future: left out
+            ///
+            /// - Remark: Generated from `#/components/schemas/HeartDaysOut/skipped`.
+            internal var skipped: Swift.Int
+            /// Creates a new `HeartDaysOut`.
+            ///
+            /// - Parameters:
+            ///   - saved:
+            ///   - removed:
+            ///   - skipped: Days with a value no person has, or in the future: left out
+            internal init(
+                saved: Swift.Int,
+                removed: Swift.Int,
+                skipped: Swift.Int
+            ) {
+                self.saved = saved
+                self.removed = removed
+                self.skipped = skipped
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case saved
+                case removed
+                case skipped
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/HeartPoint`.
+        internal struct HeartPoint: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/HeartPoint/date`.
+            internal var date: Swift.String
+            /// - Remark: Generated from `#/components/schemas/HeartPoint/value`.
+            internal var value: Swift.Double
+            /// Creates a new `HeartPoint`.
+            ///
+            /// - Parameters:
+            ///   - date:
+            ///   - value:
+            internal init(
+                date: Swift.String,
+                value: Swift.Double
+            ) {
+                self.date = date
+                self.value = value
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case date
+                case value
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/HeartTrend`.
+        internal struct HeartTrend: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/HeartTrend/metric`.
+            internal enum MetricPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case restingHr = "resting_hr"
+                case hrv = "hrv"
+                case vo2Max = "vo2_max"
+            }
+            /// - Remark: Generated from `#/components/schemas/HeartTrend/metric`.
+            internal var metric: Components.Schemas.HeartTrend.MetricPayload
+            /// - Remark: Generated from `#/components/schemas/HeartTrend/unit`.
+            internal var unit: Swift.String
+            /// Oldest first; a day or week without readings is left out
+            ///
+            /// - Remark: Generated from `#/components/schemas/HeartTrend/points`.
+            internal var points: [Components.Schemas.HeartPoint]
+            /// Creates a new `HeartTrend`.
+            ///
+            /// - Parameters:
+            ///   - metric:
+            ///   - unit:
+            ///   - points: Oldest first; a day or week without readings is left out
+            internal init(
+                metric: Components.Schemas.HeartTrend.MetricPayload,
+                unit: Swift.String,
+                points: [Components.Schemas.HeartPoint]
+            ) {
+                self.metric = metric
+                self.unit = unit
+                self.points = points
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case metric
+                case unit
+                case points
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/HeartTrends`.
+        internal struct HeartTrends: Codable, Hashable, Sendable {
+            /// null: everything there is
+            ///
+            /// - Remark: Generated from `#/components/schemas/HeartTrends/since`.
+            internal var since: Swift.String?
+            /// week: each point is a week's average, dated its Monday
+            ///
+            /// - Remark: Generated from `#/components/schemas/HeartTrends/step`.
+            internal enum StepPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case day = "day"
+                case week = "week"
+            }
+            /// week: each point is a week's average, dated its Monday
+            ///
+            /// - Remark: Generated from `#/components/schemas/HeartTrends/step`.
+            internal var step: Components.Schemas.HeartTrends.StepPayload
+            /// - Remark: Generated from `#/components/schemas/HeartTrends/metrics`.
+            internal var metrics: [Components.Schemas.HeartTrend]
+            /// Creates a new `HeartTrends`.
+            ///
+            /// - Parameters:
+            ///   - since: null: everything there is
+            ///   - step: week: each point is a week's average, dated its Monday
+            ///   - metrics:
+            internal init(
+                since: Swift.String? = nil,
+                step: Components.Schemas.HeartTrends.StepPayload,
+                metrics: [Components.Schemas.HeartTrend]
+            ) {
+                self.since = since
+                self.step = step
+                self.metrics = metrics
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case since
+                case step
+                case metrics
             }
         }
         /// - Remark: Generated from `#/components/schemas/HistoryOut`.
@@ -1648,6 +1841,10 @@ extension Components {
             internal var runDistanceMi: Swift.Double?
             /// - Remark: Generated from `#/components/schemas/PlanRequest/intensity`.
             internal var intensity: Components.Schemas.Intensity?
+            /// Low readiness makes a standard session easier. false: not today
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanRequest/use_readiness`.
+            internal var useReadiness: Swift.Bool?
             /// Exercise ids to leave out today
             ///
             /// - Remark: Generated from `#/components/schemas/PlanRequest/skip`.
@@ -1669,6 +1866,7 @@ extension Components {
             ///   - run:
             ///   - runDistanceMi: Distance per circuit run; default 0.5 Upper and Core, 0.25 Lower and Full
             ///   - intensity:
+            ///   - useReadiness: Low readiness makes a standard session easier. false: not today
             ///   - skip: Exercise ids to leave out today
             ///   - date: Defaults to today on Prometheus
             ///   - seed: Defaults to one derived from the date and options
@@ -1679,6 +1877,7 @@ extension Components {
                 run: Swift.Bool? = nil,
                 runDistanceMi: Swift.Double? = nil,
                 intensity: Components.Schemas.Intensity? = nil,
+                useReadiness: Swift.Bool? = nil,
                 skip: [Swift.String]? = nil,
                 date: Swift.String? = nil,
                 seed: Swift.Int? = nil
@@ -1689,6 +1888,7 @@ extension Components {
                 self.run = run
                 self.runDistanceMi = runDistanceMi
                 self.intensity = intensity
+                self.useReadiness = useReadiness
                 self.skip = skip
                 self.date = date
                 self.seed = seed
@@ -1700,6 +1900,7 @@ extension Components {
                 case run
                 case runDistanceMi = "run_distance_mi"
                 case intensity
+                case useReadiness = "use_readiness"
                 case skip
                 case date
                 case seed
@@ -1976,6 +2177,94 @@ extension Components {
                 case dev
             }
         }
+        /// - Remark: Generated from `#/components/schemas/ReadinessNumber`.
+        internal struct ReadinessNumber: Codable, Hashable, Sendable {
+            /// Average of the last 7 days
+            ///
+            /// - Remark: Generated from `#/components/schemas/ReadinessNumber/recent`.
+            internal var recent: Swift.Double
+            /// Their own average over the 30 days with readings before those
+            ///
+            /// - Remark: Generated from `#/components/schemas/ReadinessNumber/normal`.
+            internal var normal: Swift.Double
+            /// Past their normal, on the tiring side
+            ///
+            /// - Remark: Generated from `#/components/schemas/ReadinessNumber/off`.
+            internal var off: Swift.Bool
+            /// Creates a new `ReadinessNumber`.
+            ///
+            /// - Parameters:
+            ///   - recent: Average of the last 7 days
+            ///   - normal: Their own average over the 30 days with readings before those
+            ///   - off: Past their normal, on the tiring side
+            internal init(
+                recent: Swift.Double,
+                normal: Swift.Double,
+                off: Swift.Bool
+            ) {
+                self.recent = recent
+                self.normal = normal
+                self.off = off
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case recent
+                case normal
+                case off
+            }
+        }
+        /// How recovered they are. Low makes a standard plan easier; no band changes nothing.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ReadinessOut`.
+        internal struct ReadinessOut: Codable, Hashable, Sendable {
+            /// null without enough readings to say
+            ///
+            /// - Remark: Generated from `#/components/schemas/ReadinessOut/band`.
+            internal enum BandPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case good = "good"
+                case fair = "fair"
+                case low = "low"
+            }
+            /// null without enough readings to say
+            ///
+            /// - Remark: Generated from `#/components/schemas/ReadinessOut/band`.
+            internal var band: Components.Schemas.ReadinessOut.BandPayload?
+            /// One line, with the numbers
+            ///
+            /// - Remark: Generated from `#/components/schemas/ReadinessOut/reason`.
+            internal var reason: Swift.String
+            /// Heart rate variability (SDNN), ms
+            ///
+            /// - Remark: Generated from `#/components/schemas/ReadinessOut/hrv`.
+            internal var hrv: Components.Schemas.ReadinessNumber?
+            /// Beats a minute
+            ///
+            /// - Remark: Generated from `#/components/schemas/ReadinessOut/resting_hr`.
+            internal var restingHr: Components.Schemas.ReadinessNumber?
+            /// Creates a new `ReadinessOut`.
+            ///
+            /// - Parameters:
+            ///   - band: null without enough readings to say
+            ///   - reason: One line, with the numbers
+            ///   - hrv: Heart rate variability (SDNN), ms
+            ///   - restingHr: Beats a minute
+            internal init(
+                band: Components.Schemas.ReadinessOut.BandPayload? = nil,
+                reason: Swift.String,
+                hrv: Components.Schemas.ReadinessNumber? = nil,
+                restingHr: Components.Schemas.ReadinessNumber? = nil
+            ) {
+                self.band = band
+                self.reason = reason
+                self.hrv = hrv
+                self.restingHr = restingHr
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case band
+                case reason
+                case hrv
+                case restingHr = "resting_hr"
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/RecommendationOut`.
         internal struct RecommendationOut: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/RecommendationOut/date`.
@@ -1992,6 +2281,8 @@ extension Components {
             internal var restDay: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/RecommendationOut/legs_ready`.
             internal var legsReady: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/RecommendationOut/readiness`.
+            internal var readiness: Components.Schemas.ReadinessOut?
             /// Creates a new `RecommendationOut`.
             ///
             /// - Parameters:
@@ -2002,6 +2293,7 @@ extension Components {
             ///   - reason:
             ///   - restDay:
             ///   - legsReady:
+            ///   - readiness:
             internal init(
                 date: Swift.String,
                 focus: Components.Schemas.Focus,
@@ -2009,7 +2301,8 @@ extension Components {
                 intensity: Components.Schemas.Intensity,
                 reason: Swift.String,
                 restDay: Swift.Bool,
-                legsReady: Swift.Bool
+                legsReady: Swift.Bool,
+                readiness: Components.Schemas.ReadinessOut? = nil
             ) {
                 self.date = date
                 self.focus = focus
@@ -2018,6 +2311,7 @@ extension Components {
                 self.reason = reason
                 self.restDay = restDay
                 self.legsReady = legsReady
+                self.readiness = readiness
             }
             internal enum CodingKeys: String, CodingKey {
                 case date
@@ -2027,6 +2321,7 @@ extension Components {
                 case reason
                 case restDay = "rest_day"
                 case legsReady = "legs_ready"
+                case readiness
             }
         }
         /// - Remark: Generated from `#/components/schemas/ReviewOut`.
@@ -2069,6 +2364,10 @@ extension Components {
             internal var stalled: [Swift.String]
             /// - Remark: Generated from `#/components/schemas/ReviewOut/change`.
             internal var change: [Swift.String]
+            /// Weekly reviews: VO2 max, resting heart rate and HRV, a line each
+            ///
+            /// - Remark: Generated from `#/components/schemas/ReviewOut/heart`.
+            internal var heart: [Swift.String]?
             /// - Remark: Generated from `#/components/schemas/ReviewOut/suggestions`.
             internal var suggestions: [Components.Schemas.SuggestionOut]
             /// Creates a new `ReviewOut`.
@@ -2087,6 +2386,7 @@ extension Components {
             ///   - improving:
             ///   - stalled:
             ///   - change:
+            ///   - heart: Weekly reviews: VO2 max, resting heart rate and HRV, a line each
             ///   - suggestions:
             internal init(
                 id: Swift.Int,
@@ -2102,6 +2402,7 @@ extension Components {
                 improving: [Swift.String],
                 stalled: [Swift.String],
                 change: [Swift.String],
+                heart: [Swift.String]? = nil,
                 suggestions: [Components.Schemas.SuggestionOut]
             ) {
                 self.id = id
@@ -2117,6 +2418,7 @@ extension Components {
                 self.improving = improving
                 self.stalled = stalled
                 self.change = change
+                self.heart = heart
                 self.suggestions = suggestions
             }
             internal enum CodingKeys: String, CodingKey {
@@ -2133,6 +2435,7 @@ extension Components {
                 case improving
                 case stalled
                 case change
+                case heart
                 case suggestions
             }
         }

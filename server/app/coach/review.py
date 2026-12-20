@@ -27,6 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import local_date, today
+from ..heart import trend_lines, weeks_until
 from ..models import BodyWeight, CoachReview, HrSummary, OutsideSession, RunSegment, SetLog
 from ..planner.person import Person
 from ..planner.progression import next_target, topped_out
@@ -47,7 +48,8 @@ SYSTEM = """You are the coach in Forge Lab, a home-gym training app, writing a s
 review from logged workout data: weights, reps, reps in reserve, effort, energy, heart rate,
 soreness, notes, body weight and classes done elsewhere. Write to the person, plainly and
 briefly. Judge progress against the goals in `person`, and the program there if there is one;
-assume no others. `headline` is at most two short sentences (it is shown as the recap).
+assume no others. `heart`, when it's there, holds weekly averages from Apple Health, oldest first: resting
+heart rate (bpm), HRV (hrv, ms) and VO2 max. Use them for fitness and recovery only; never diagnose. `headline` is at most two short sentences (it is shown as the recap).
 `improving`, `stalled` and `change` hold at most four short items each, grounded in the
 numbers given; say so if there is too little data. `suggestions` holds at most three plan
 changes, each one of: add_weight (exercise_id), swap_move (exercise_id of a stalled move, and
@@ -250,6 +252,11 @@ def gather(db: Session, start: date, end: date, lib: Library) -> dict:
             "sessions": sessions, "lifts": lifts, "outside": outside, "body_weight": body_weight}
 
 
+def _stored(body: ReviewBody, heart: dict) -> dict:
+    """The review as it's kept. The heart lines are always the rules', so their numbers are right."""
+    return body.model_dump(exclude={"suggestions"}) | {"heart": trend_lines(heart)}
+
+
 def _checked(db: Session, body: ReviewBody, lib: Library, end: date) -> list[dict]:
     sets, easy_until = load_set_history(db, end), get_settings_row(db).easy_until
     return [check_suggestion(s, lib, sets, easy_until, end) for s in body.suggestions if s.kind in KINDS][:MAX_SUGGESTIONS]
@@ -266,7 +273,7 @@ def recount_weeks(db: Session, day: date) -> None:
         seen = {(s["kind"], s.get("exercise_id")) for s in answered}
         row.suggestions = answered + [s for s in _checked(db, body, lib, row.period_end)
                                       if (s["kind"], s.get("exercise_id")) not in seen]
-        row.body = body.model_dump(exclude={"suggestions"})
+        row.body = _stored(body, weeks_until(db, row.period_end))
         row.built_by, row.model, row.fallback_reason = "rules", None, "a workout in it was deleted"
 
 
@@ -276,6 +283,9 @@ def write_review(db: Session, kind: str, start: date, end: date, coach: Coach | 
     facts = gather(db, start, end, lib)
     if session_id:
         facts["this_session"] = next((s for s in facts["sessions"] if s["id"] == str(session_id)), None)
+    heart = weeks_until(db, end) if kind == "weekly" else {}  # only the weekly review looks at trends
+    if heart:
+        facts["heart"] = heart
     built_by, model, fallback = "rules", None, off_reason or "coach is off"
     body = None
     if coach is not None:
@@ -296,7 +306,7 @@ def write_review(db: Session, kind: str, start: date, end: date, coach: Coach | 
     checked = _checked(db, body, lib, end)
     row = CoachReview(kind=kind, session_id=session_id, period_start=start, period_end=end,
                       built_by=built_by, model=model, fallback_reason=fallback,
-                      body=body.model_dump(exclude={"suggestions"}), suggestions=checked)
+                      body=_stored(body, heart), suggestions=checked)
     db.add(row)
     db.commit()
     db.refresh(row)

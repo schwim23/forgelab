@@ -16,6 +16,7 @@ from ..coach.review import apply_suggestion, write_review
 from ..coach.shape import DayInput, settle, shape_day
 from ..config import get_settings, today
 from ..db import current_user_id, get_db
+from ..heart import load_readiness
 from ..models import BodyWeight, CoachReview, PlanRow
 from ..planner import Structure, recommend
 from ..schemas import (
@@ -34,7 +35,7 @@ def review_out(r: CoachReview) -> ReviewOut:
                      period_end=r.period_end, created_at=r.created_at, built_by=r.built_by,
                      model=r.model, fallback_reason=r.fallback_reason,
                      headline=b.get("headline", ""), improving=b.get("improving", []),
-                     stalled=b.get("stalled", []), change=b.get("change", []),
+                     stalled=b.get("stalled", []), change=b.get("change", []), heart=b.get("heart", []),
                      suggestions=r.suggestions or [])
 
 
@@ -58,10 +59,11 @@ def build_day(db: Session, body: DayRequest, coach: Coach | None, why_off: str =
     rec = recommend(history, on, person)
     decision = shape_day(
         DayInput(minutes=body.minutes, focus=body.focus, energy=body.energy,
-                 soreness=tuple(body.soreness), notes=body.notes, structure=structure),
+                 soreness=tuple(body.soreness), notes=body.notes, structure=structure,
+                 readiness=load_readiness(db, on).band if body.use_readiness else None),
         lib, history, on, rec, person, coach, "" if coach else why_off or off_reason())
     req = PlanRequest(focus=decision.focus, minutes=body.minutes, run=body.run,
-                      intensity=decision.intensity, date=on, profile=body.profile)
+                      intensity=decision.intensity, use_readiness=body.use_readiness, date=on, profile=body.profile)
     row = build(db, req, decision.lib, decision.built_by, decision.coach, structure)
     row.coach = settle(decision, {s["exercise_id"] for p in row.plan_json["parts"] for s in p["steps"]
                                   if s["exercise_id"]})

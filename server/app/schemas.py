@@ -207,6 +207,59 @@ class SettingsUpdate(BaseModel):
 # --------------------------------------------------------------------------- plans
 
 
+HeartMetric = Literal["resting_hr", "hrv", "vo2_max"]
+Band = Literal["good", "fair", "low"]
+
+
+class HeartDayIn(BaseModel):
+    metric: HeartMetric
+    date: Date = Field(ge=Date(2000, 1, 1), description="The day in the phone's time zone")
+    value: float | None = Field(None, allow_inf_nan=False, description=(
+        "The day's average: bpm, ms (SDNN) or ml/kg/min. Without one, the day has no readings any more and is removed"))
+
+
+class HeartDaysIn(BaseModel):
+    days: list[HeartDayIn] = Field(min_length=1, max_length=1000)
+
+
+class HeartDaysOut(BaseModel):
+    saved: int
+    removed: int
+    skipped: int = Field(description="Days with a value no person has, or in the future: left out")
+
+
+class ReadinessNumber(BaseModel):
+    recent: float = Field(description="Average of the last 7 days")
+    normal: float = Field(description="Their own average over the 30 days with readings before those")
+    off: bool = Field(description="Past their normal, on the tiring side")
+
+
+class ReadinessOut(BaseModel):
+    """How recovered they are. Low makes a standard plan easier; no band changes nothing."""
+
+    band: Band | None = Field(description="null without enough readings to say")
+    reason: str = Field(description="One line, with the numbers")
+    hrv: ReadinessNumber | None = Field(description="Heart rate variability (SDNN), ms")
+    resting_hr: ReadinessNumber | None = Field(description="Beats a minute")
+
+
+class HeartPoint(BaseModel):
+    date: Date
+    value: float
+
+
+class HeartTrend(BaseModel):
+    metric: HeartMetric
+    unit: str
+    points: list[HeartPoint] = Field(description="Oldest first; a day or week without readings is left out")
+
+
+class HeartTrends(BaseModel):
+    since: Date | None = Field(description="null: everything there is")
+    step: Literal["day", "week"] = Field(description="week: each point is a week's average, dated its Monday")
+    metrics: list[HeartTrend]
+
+
 class RecommendationOut(BaseModel):
     date: Date
     focus: Focus
@@ -215,6 +268,7 @@ class RecommendationOut(BaseModel):
     reason: str
     rest_day: bool
     legs_ready: bool
+    readiness: ReadinessOut | None = None
 
 
 class PlanRequest(BaseModel):
@@ -225,6 +279,7 @@ class PlanRequest(BaseModel):
     run_distance_mi: Literal[0.25, 0.5] | None = Field(
         None, description="Distance per circuit run; default 0.5 Upper and Core, 0.25 Lower and Full")
     intensity: Intensity = "standard"
+    use_readiness: bool = Field(True, description="Low readiness makes a standard session easier. false: not today")
     skip: list[str] = Field(default_factory=list, description="Exercise ids to leave out today")
     date: Date | None = Field(None, description="Defaults to today on Prometheus")
     seed: int | None = Field(None, description="Defaults to one derived from the date and options")
@@ -464,6 +519,7 @@ class DayRequest(BaseModel):
     soreness: list[SoreArea] = Field(default_factory=list)
     notes: str = Field("", max_length=300, description="Anything else, in your words")
     run: bool = True
+    use_readiness: bool = Field(True, description="Low readiness makes a standard session easier. false: not today")
     date: Date | None = None
 
 
@@ -491,6 +547,7 @@ class ReviewOut(BaseModel):
     improving: list[str]
     stalled: list[str]
     change: list[str]
+    heart: list[str] = Field(default_factory=list, description="Weekly reviews: VO2 max, resting heart rate and HRV, a line each")
     suggestions: list[SuggestionOut]
 
 

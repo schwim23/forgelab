@@ -9,15 +9,18 @@ from sqlalchemy.orm import Session
 
 from ..config import today
 from ..db import get_db
+from ..heart import load_readiness
 from ..models import PlanRow
 from ..planner import PlanError, PlanOptions, build_plan, recommend, swap_options_for
 from ..planner.builder import find_step, move_step
 from ..planner.progression import next_target
+from ..planner.readiness import EASIER, EASIER_AS_ASKED
 from ..planner.short import ShortOptions, build_short
 from ..planner.types import Library, Plan, Structure
 from ..profiles import cardio_mode
 from ..schemas import PlanOut, PlanRequest, RecommendationOut, ShortPlanRequest, SwapOut, SwapRequest
 from ..services import get_settings_row, load_history, load_library, load_person, saved_by, saved_plans, stretch_for_now
+from .heart import readiness_out
 
 log = logging.getLogger("forgelab.plans")
 router = APIRouter(tags=["plans"])
@@ -29,7 +32,7 @@ def recommendation(on: Date | None = Query(None, alias="date"),
                    db: Session = Depends(get_db)) -> RecommendationOut:
     on = on or today()
     rec = recommend(load_history(db, on), on, load_person(db))
-    return RecommendationOut(date=on, **rec.__dict__)
+    return RecommendationOut(date=on, **rec.__dict__, readiness=readiness_out(load_readiness(db, on)))
 
 
 def _plan_out(row: PlanRow) -> PlanOut:
@@ -65,6 +68,10 @@ def build(db: Session, body: PlanRequest, lib: Library | None = None,
     if easy_until and on <= easy_until and intensity == "standard":
         intensity = "easier"
         pre_warnings.append(f"Easier week until {easy_until:%a %b %-d} (a coach suggestion you accepted).")
+    if intensity == "standard" and body.use_readiness and (ready := load_readiness(db, on)).low:
+        intensity = "easier"
+        kept = structure and structure.run == "intervals"
+        pre_warnings.append(f"Readiness is low. {ready.reason} {EASIER_AS_ASKED if kept else EASIER}")
     opts = PlanOptions(focus=body.focus, minutes=body.minutes, run=body.run,
                        run_distance_mi=body.run_distance_mi, intensity=intensity,
                        skip=frozenset(body.skip), cardio=cardio_mode(lib.kit), structure=structure)

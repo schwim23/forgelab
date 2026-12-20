@@ -39,6 +39,7 @@ def consent(request_id: str, csrf: str, name: str, who: str, back_to: str, forms
     return _page(f"Let {name} use your Forge Lab?", f"""
 <p>It will be able to read:</p>
 <ul><li>your workouts, and how they felt</li><li>your goals, equipment and body weight</li>
+<li>your resting heart rate, heart rate variability and VO2 max, if you connected Apple Health</li>
 <li>your coach’s notes</li></ul>
 <p>And when you ask it to:</p>
 <ul><li>build you a workout, and save it</li><li>save an equipment profile, which everyone in your household can

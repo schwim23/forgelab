@@ -38,7 +38,7 @@ else:
 
     TABLES = ("set_logs", "run_segments", "hr_summaries", "sessions", "plans", "exercise_prefs",
               "outside_sessions", "settings", "exercises", "body_weights",
-              "coach_reviews", "equipment_profiles", "invites", "auth_sessions", "auth_identities", "auth_nonces",
+              "coach_reviews", "heart_days", "equipment_profiles", "invites", "auth_sessions", "auth_identities", "auth_nonces",
               "oauth_tokens", "oauth_grants", "oauth_clients", "users")
 
     @pytest.fixture(autouse=True)
