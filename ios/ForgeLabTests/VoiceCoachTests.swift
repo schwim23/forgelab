@@ -63,7 +63,7 @@ private final class FakeTarget: VoiceTarget {
             .init(type: .stretch, exerciseId: "inchworm", name: "Inchworm", cue: "Feel the hamstrings", repsLow: 5, repsHigh: 5, seconds: 30),
             .init(type: .stretch, exerciseId: "leg_swing", name: "Leg swing", cue: "Feel the hip loosen", repsLow: 10, repsHigh: 10, seconds: 15),
             .init(type: .stretch, exerciseId: "bench", name: "Light ramp set: Bench", cue: "Light and smooth", repsLow: 8, repsHigh: 8, weight: 45, seconds: 30),
-        ])]))
+        ])])).filter { !$0.isChange }
         #expect(cards.map(Cue.intro) == [
             "Incline walk, eighty seconds at three point five, eight percent incline.",
             "Inchworm. Five reps. Feel the hamstrings.",
@@ -79,7 +79,7 @@ private final class FakeTarget: VoiceTarget {
             .init(type: .run, name: "Cool-down walk", seconds: 120, distanceMi: 0.1, zone: "walk", targetMph: 3),
             .init(type: .stretch, exerciseId: "quad_stretch", name: "Quad stretch", cue: "Feel the thigh. Breathe slowly", seconds: 30),
             .init(type: .stretch, exerciseId: "childs_pose", name: "Child's pose", cue: "Once more. Breathe slowly", seconds: 30),
-        ])]))
+        ])])).filter { !$0.isChange }
         #expect(cards.map(Cue.intro) == [
             "Cool-down walk, two minutes at three.",
             "Quad stretch. Left side first. Thirty seconds. Feel the thigh. Breathe slowly.",

@@ -77,6 +77,8 @@ move on,next
 moving on,next
 next exercise,next
 next set,next
+Coach next.,next
+"Coach, next set.",next
 skip,skip
 skip this,skip
 skip it,skip
@@ -114,12 +116,16 @@ add thirty seconds,more 30
 add a minute,more 60
 two more minutes,more 120
 pause,pause
+Coach pause.,pause
+coach paws,pause
 Pause.,pause
 hold on,pause
 wait,pause
 stop,pause
 give me a second,pause
 resume,resume
+Coach resume.,resume
+"Coach, résumé.",resume
 unpause,resume
 continue,resume
 keep going,resume

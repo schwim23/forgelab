@@ -63,7 +63,7 @@ struct VoiceGate {
     enum Verdict: Equatable { case command(String), armed, ignored }
 
     mutating func judge(_ text: String, route: VoiceRoute, mode: ListenMode, at now: Date) -> Verdict {
-        guard route.isPhone, mode == .wakeWord else { return .command(text) }
+        guard route.isPhone, mode == .wakeWord else { return Self.afterWakeWord(text) == "" ? .armed : .command(text) }
         if let rest = Self.afterWakeWord(text) {
             if rest.isEmpty {
                 armedUntil = now.addingTimeInterval(Self.armedFor)
@@ -76,13 +76,21 @@ struct VoiceGate {
             armedUntil = nil
             return .command(text)
         }
+        // The room talked first, in the same line: "… and that's the game, coach, pause".
+        if let word = Self.control(atTheEndOf: Utterances.words(text)) { return .command(word) }
         return .ignored
     }
 
+    /// Whether the mic stays open while the coach speaks, for "coach, pause" over it (`interruption`). Not when the phone
+    /// takes every line as a command: it would take its own.
+    static func hearsOverItself(route: VoiceRoute, mode: ListenMode) -> Bool { !route.isPhone || mode == .wakeWord }
+
+    /// While the coach speaks and just after, what's heard is mostly the coach: only "coach" and a control word count.
+    func overItself(speaking: Bool, at now: Date) -> Bool { speaking || spokeUntil.map { now < $0 } == true }
+
     /// Whether the mic should feed silence now.
     func muted(speaking: Bool, holding: Bool, route: VoiceRoute, mode: ListenMode, at now: Date) -> Bool {
-        if speaking { return true }
-        if let until = spokeUntil, now < until { return true }
+        if overItself(speaking: speaking, at: now), !Self.hearsOverItself(route: route, mode: mode) { return true }
         if route.isPhone, mode == .hold, !holding {
             guard let released = releasedAt else { return true }
             return now.timeIntervalSince(released) > Self.holdTail
@@ -94,6 +102,28 @@ struct VoiceGate {
         spokeUntil = now.addingTimeInterval(route.isPhone ? Self.echoTail.phone : Self.echoTail.headset)
     }
 
+    static let wakeWords: Set = ["coach", "couch", "coach's", "coaches"]
+    /// Commands clear from one word, so they needn't wait for the end of the line.
+    static let controls: Set = ["pause", "paws", "paused", "resume", "next", "skip"]
+    private static let afterControl: Set = ["set", "one", "move", "exercise", "it", "this", "that", "please", "now"]
+
+    /// "Coach" straight before a control word: where the control word is. Anywhere in the line, or only at its start.
+    static func interruption(in words: [String], anywhere: Bool) -> Int? {
+        let at = words.indices.dropFirst().last {
+            controls.contains(plain(words[$0])) && wakeWords.contains(words[$0 - 1])
+        }
+        guard let at, anywhere || at == 1 || ["hey", "ok", "okay", "yo"].contains(words[0]) && at == 2 else { return nil }
+        return at
+    }
+
+    /// The same, with nothing after it but "set" or "please": somebody talking about a coach goes on.
+    static func control(atTheEndOf words: [String]) -> String? {
+        guard let at = interruption(in: words, anywhere: true), words[(at + 1)...].allSatisfy(afterControl.contains) else { return nil }
+        return words[at]
+    }
+
+    private static func plain(_ word: String) -> String { word.folding(options: .diacriticInsensitive, locale: nil) }  // "résumé"
+
     /// The words after "coach" ("hey coach", "okay coach", "couch", as it's sometimes heard), or nil
     /// when the line doesn't start with it.
     static func afterWakeWord(_ text: String) -> String? {
@@ -101,7 +131,7 @@ struct VoiceGate {
         var i = 0
         func bare(_ s: Substring) -> String { s.lowercased().trimmingCharacters(in: .punctuationCharacters) }
         while i < words.count, ["hey", "ok", "okay", "yo"].contains(bare(words[i])) { i += 1 }
-        guard i < words.count, ["coach", "couch", "coach's", "coaches"].contains(bare(words[i])) else { return nil }
+        guard i < words.count, wakeWords.contains(bare(words[i])) else { return nil }
         return words[(i + 1)...].joined(separator: " ").trimmingCharacters(in: .whitespaces.union(.punctuationCharacters))
     }
 }

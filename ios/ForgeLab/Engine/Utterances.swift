@@ -28,6 +28,23 @@ struct Utterances {
         return p.words.joined(separator: " ")
     }
 
+    /// "Coach, pause", taken as soon as it's there: the control word, with everything up to it acted on.
+    mutating func interruption(anywhere: Bool) -> String? {
+        guard let p = pending, let i = VoiceGate.interruption(in: p.words, anywhere: anywhere) else { return nil }
+        consumed += p.words[...i]
+        let rest = Array(p.words[(i + 1)...])
+        pending = rest.isEmpty ? nil : (rest, p.since)
+        return p.words[i]
+    }
+
+    /// The coach has stopped speaking: what's there is its own voice, up to a "coach" someone may have just said.
+    mutating func dropEcho() {
+        guard let p = pending else { return }
+        let keep = p.words.lastIndex(where: VoiceGate.wakeWords.contains) ?? p.words.endIndex
+        consumed += p.words[..<keep]
+        pending = keep < p.words.endIndex ? (Array(p.words[keep...]), p.since) : nil
+    }
+
     /// The final text for the line: whatever of it hasn't been acted on yet (nil: all of it was).
     mutating func final(_ text: String) -> String? {
         let all = Self.words(text)

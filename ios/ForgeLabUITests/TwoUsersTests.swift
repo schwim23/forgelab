@@ -201,7 +201,8 @@ final class TwoUsersTests: XCTestCase {
             for name in ["Done", "Left side done", "Right side done", "Start the run", "Start the interval", "Run done", "Interval done", "Start", "Next"] {
                 let button = app.buttons[name]
                 guard button.exists && button.isHittable else { continue }
-                if ["Done", "Left side done", "Right side done"].contains(name) { sets += 1 }
+                // a set with reps to log; not the ramp set, which isn't logged
+                if ["Done", "Left side done", "Right side done"].contains(name), app.descendants(matching: .any)["repsStepper"].exists { sets += 1 }
                 button.tap()
                 break
             }

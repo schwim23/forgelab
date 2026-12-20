@@ -76,9 +76,15 @@ struct Card: Codable, Hashable, Sendable {
     var isPaced: Bool { paced == true }
     /// A lift whose reps you log: not one done for time.
     var logsReps: Bool { kind == .lift && (repsLow != nil || repsHigh != nil || plannedSeconds == 0) }
-    /// The seconds before a new move, in an exact session: "Next: Goblet squat", with its photos and its setup.
-    var getsReady: Bool { isPaced && kind == .rest && name.hasPrefix(Card.next) }
+    /// The seconds before a new move that the clock starts: "Next: Goblet squat", with its photos and its setup.
+    var getsReady: Bool { kind == .rest && name.hasPrefix(Card.next) }
     static let next = "Next: "
+    static let switchSides = "Switch sides"
+    /// Getting into a move, or changing sides, rather than a rest.
+    var isChange: Bool { getsReady || (kind == .rest && name == Card.switchSides) }
+    /// The seconds for each, outside exact sessions, where the plan has its own. The planner counts the same ones in the
+    /// session's length (server edges.py, STRETCH_TRANSITION_S and SIDE_SWITCH_S).
+    static let changeSeconds = (move: 10, side: 5)
 
     /// The same move as this card, in the same part: what a skip, a swap or a new weight also changes.
     /// In an exact session every set is a step of its own, so it goes by the move. Its runs stand alone.
@@ -250,7 +256,18 @@ extension Card {
                 }
             }
         }
-        return cards.flatMap(\.bySide)
+        return withChanges(cards.flatMap(\.bySide))
+    }
+
+    /// A stretch's clock starts by itself, so each gets time to change first: into the move, or to its other side.
+    private static func withChanges(_ cards: [Card]) -> [Card] {
+        cards.flatMap { card -> [Card] in
+            guard card.kind == .stretch, card.isTimed else { return [card] }
+            var change = card
+            change.kind = .rest
+            (change.name, change.seconds) = card.side == .right ? (switchSides, changeSeconds.side) : (next + card.name, changeSeconds.move)
+            return [change, card]
+        }
     }
 
     /// An exact plan: a card per step, as they come. A move's sets (or rounds, or holds) are counted across its part.

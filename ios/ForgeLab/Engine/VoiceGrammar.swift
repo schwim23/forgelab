@@ -102,13 +102,13 @@ enum VoiceGrammar {
         if let mph = speed(words) { return .speed(mph: mph) }
 
         if has("pause", "hold on", "hold up", "wait", "give me a second", "give me a minute", "one second", "stop the clock", "stop the timer")
-            || text == "stop" { return .pause }
+            || ["stop", "paused", "paws", "pose"].contains(text) { return .pause }  // the last two: how "pause" can be heard
         if has("resume", "unpause", "continue", "keep going", "i'm back", "im back", "back to it", "carry on") { return .resume }
         if text == "rest" || has("rest now", "take a rest", "resting", "start rest", "start the rest", "rest time") { return .rest }
         if has("start the run", "start run", "start running", "start the interval", "start the timer", "start the clock", "start the hold",
                "start", "begin", "go", "let's go", "lets go", "ready", "i'm ready", "im ready", "starting", "i'm on", "im on")
             && !has("start over") { return .start }
-        if has("next", "next one", "move on", "moving on", "next move", "next exercise", "next set", "carry on to the next") { return .next }
+        if has("next", "next one", "move on", "moving on", "next move", "next exercise", "next set", "carry on to the next") || ["necks", "nex"].contains(text) { return .next }
         if text == "rest" || has("rest now", "take a rest", "resting", "start rest", "start the rest", "rest time") { return .rest }
 
         return doneCommand(words) ?? .unknown
@@ -233,7 +233,7 @@ enum VoiceGrammar {
     /// Lowercased words, punctuation gone except a decimal point inside a number and apostrophes.
     static func tokens(_ text: String) -> [String] {
         var out: [String] = []
-        for raw in text.lowercased().replacingOccurrences(of: "’", with: "'").split(whereSeparator: { $0 == " " || $0 == "-" || $0 == "/" }) {
+        for raw in text.lowercased().folding(options: .diacriticInsensitive, locale: nil).replacingOccurrences(of: "’", with: "'").split(whereSeparator: { $0 == " " || $0 == "-" || $0 == "/" }) {
             var word = String(raw)
             word = word.trimmingCharacters(in: CharacterSet(charactersIn: ".,!?;:\"()"))
             if word.hasSuffix("lbs") && word.count > 3, Double(word.dropLast(3)) != nil { out += [String(word.dropLast(3)), "lbs"]; continue }

@@ -72,10 +72,13 @@ The Watch app installs with the iPhone app. If it doesn't, register the Watch on
   shows the readiness, Build can ignore it for the day, and History > Heart and fitness has the charts.
   `ForgeLab/Data/HeartSync.swift` does the syncing.
 - **Voice** is recognized on the phone; no audio leaves it. With AirPods, just speak: "ten at fifty", "swap
-  this", "how am I doing?". Without them, say "Coach" first, or change that in Settings > Voice.
+  this", "how am I doing?". Without them, say "Coach" first, or change that in Settings > Voice. "Next" logs the set
+  you're on as shown and goes to the next one; "done" logs it and rests. While the coach is talking, "Coach, pause" (or
+  next, resume, skip) cuts in; anything else has to wait until it's finished.
   `ForgeLab/Engine/VoiceGrammar.swift` has every command, and `ForgeLabTests/Fixtures/phrases.csv` tests
   them: add phrases it got wrong there.
-- **The Watch** runs the workout that records heart rate and calories, and saves it to Apple Health. With no
+- **The Watch** runs the workout that records heart rate and calories, and saves it to Apple Health. It shows the move
+  you're on and, beside the workout's timer, a small countdown while a clock runs. With no
   Watch workout, the phone saves it without heart rate. A Watch workout ends with the phone's, with **End**
   on the Watch, after 30 minutes without the iPhone if the phone started it, or after 3 hours.
 

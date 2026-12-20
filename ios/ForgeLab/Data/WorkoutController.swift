@@ -32,6 +32,7 @@ final class WorkoutController: VoiceTarget {
         UIApplication.shared.isIdleTimerDisabled = true
         app?.liveActivity.start(workout)
         app?.watch.now(workout.current, running: workout.isRunning)
+        app?.watch.clock(workout.wristClock(at: Date()))
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -144,6 +145,7 @@ final class WorkoutController: VoiceTarget {
         if workout.isFinished {
             app.liveActivity.end(workout)
             app.watch.restEnds(nil)
+            app.watch.clock(nil)
             app.cast.update(nil, focus: workout.focus)
             wrapUp()
             return
@@ -151,6 +153,7 @@ final class WorkoutController: VoiceTarget {
         app.liveActivity.update(workout, heartRate: heartRate, heartZone: heartZone.map(String.init))
         app.cast.update(workout.activityState(at: now, heartRate: heartRate, heartZone: heartZone.map(String.init)), focus: workout.focus)
         app.watch.now(workout.current, running: workout.isRunning)
+        app.watch.clock(workout.wristClock(at: now))
         // The Watch taps your wrist 5 seconds before a running rest ends.
         let resting = workout.current?.kind == .rest && !workout.isPaused
         app.watch.restEnds(resting ? workout.remaining(at: now).map { now.addingTimeInterval($0) } : nil)
@@ -171,7 +174,7 @@ final class WorkoutController: VoiceTarget {
     private func prepareSteppers(force: Bool = false) {
         guard force || shownCard != workout.cardsLeft else { return }
         shownCard = workout.cardsLeft
-        guard let card = workout.current, card.kind == .lift || (card.getsReady && card.repsLow != nil) else { return }
+        guard let card = workout.current, card.kind == .lift || (card.isPaced && card.getsReady && card.repsLow != nil) else { return }
         // Steppers on a rest are for the set before it, when that's still to be logged.
         guard card.kind == .lift || workout.unlogged == nil else { return }
         reps = card.repsHigh ?? card.repsLow ?? 10
