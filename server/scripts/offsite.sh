@@ -10,15 +10,26 @@ set -eu
 REMOTE=${OFFSITE_REMOTE:-forgelab-crypt:}
 AT=${OFFSITE_AT:-03:45}
 KEEP_DAYS=${OFFSITE_KEEP_DAYS:-60}
+LOG=/tmp/offsite.$$.log
+trap 'rm -f "$LOG"' EXIT
 
 run() {
   if ! rclone listremotes 2>/dev/null | grep -qx "$REMOTE"; then
     echo "$(date -Iseconds) offsite: remote $REMOTE not configured yet; see server/README.md, Off-site copies"
     return 1
   fi
-  # copy, never sync: a dump pruned locally stays off-site until KEEP_DAYS
-  rclone copy /backups "$REMOTE" --include 'forgelab_*.dump' --immutable --stats-one-line -v 2>&1 | tail -2
-  rclone delete "$REMOTE" --min-age "${KEEP_DAYS}d" --include 'forgelab_*.dump'
+  # copy, never sync: a dump pruned locally stays off-site until KEEP_DAYS.
+  # Into a file, not a pipe: piped into tail, a failed copy looked like a good one.
+  if ! rclone copy /backups "$REMOTE" --include 'forgelab_*.dump' --immutable --stats-one-line -v >"$LOG" 2>&1; then
+    tail -5 "$LOG"
+    echo "$(date -Iseconds) offsite: S3 copy FAILED" >&2
+    return 1
+  fi
+  tail -2 "$LOG"
+  if ! rclone delete "$REMOTE" --min-age "${KEEP_DAYS}d" --include 'forgelab_*.dump'; then
+    echo "$(date -Iseconds) offsite: copied, but deleting copies over $KEEP_DAYS days FAILED" >&2
+    return 1
+  fi
   echo "$(date -Iseconds) offsite: $(rclone lsf "$REMOTE" --include 'forgelab_*.dump' | wc -l) dumps off-site"
 }
 

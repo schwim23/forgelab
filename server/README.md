@@ -123,7 +123,8 @@ config, `rclone/rclone.conf`, is git-ignored; until it exists the container only
 
 3. **Set up:** `make offsite-setup` asks for the bucket, the key and two encryption passwords. **Save both
    passwords in a password manager:** without them the copies can't be read. `FORCE=1` starts over.
-4. **Check:** `make offsite-now` should end with "N dumps off-site".
+4. **Check:** `make offsite-now` should end with "N dumps off-site". A failed copy ends with "S3 copy FAILED"
+   instead, also in `docker compose logs offsite` for the nightly one.
 
 To get one back, then restore it as above:
 
