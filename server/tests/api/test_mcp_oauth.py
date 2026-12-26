@@ -36,6 +36,17 @@ CODEX_DOCUMENT = {"client_id": CODEX, "client_uri": "https://chatgpt.com/codex",
                   "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"],
                   "client_name": "Codex", "logo_uri": "https://persistent.oaistatic.com/sonic/misc/openai-logo.png"}
 CODEX_BACK = "http://127.0.0.1:53817/callback"
+CHATGPT = "https://chatgpt.com/oauth/client.json"  # ChatGPT on the web, as chatgpt.com serves it, 2026-12-25
+CHATGPT_BACK = "https://chatgpt.com/connector_platform_oauth_redirect"
+CHATGPT_DOCUMENT = {"client_id": CHATGPT, "client_uri": "https://chatgpt.com/",
+                    "client_ip_ranges_uri": "https://openai.com/chatgpt-connectors-oauth.json",
+                    "redirect_uris": [CHATGPT_BACK], "client_name": "ChatGPT",
+                    "logo_uri": "https://persistent.oaistatic.com/sonic/misc/openai-logo.png",
+                    "token_endpoint_auth_method": "private_key_jwt",
+                    "token_endpoint_auth_methods_supported": ["none", "private_key_jwt"],
+                    "grant_types": ["authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:jwt-bearer"],
+                    "response_types": ["code"], "token_endpoint_auth_signing_alg": "RS256",
+                    "jwks_uri": "https://chatgpt.com/oauth/jwks.json"}
 VERIFIER = "v" * 43
 CHALLENGE = base64.urlsafe_b64encode(hashlib.sha256(VERIFIER.encode()).digest()).decode().rstrip("=")
 APPLES = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -43,16 +54,17 @@ APPLES = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 @pytest.fixture
 def claude(monkeypatch):
-    """What claude.ai serves at its client id, and chatgpt.com at Codex's. Change `doc` or `codex`, or set `down`."""
+    """What claude.ai serves at its client id, and chatgpt.com at Codex's and ChatGPT's. Change `doc`, `codex` or
+    `chatgpt`, or set `down`."""
     class Page:
-        doc, codex, down, fetched = dict(DOCUMENT), dict(CODEX_DOCUMENT), False, 0
+        doc, codex, chatgpt, down, fetched = dict(DOCUMENT), dict(CODEX_DOCUMENT), dict(CHATGPT_DOCUMENT), False, 0
     page = Page()
 
     async def get(url):
         page.fetched += 1
         if page.down:
             raise httpx.ConnectError("down")
-        return json.dumps(page.codex if url == CODEX else page.doc).encode(), 300
+        return json.dumps({CODEX: page.codex, CHATGPT: page.chatgpt}.get(url, page.doc)).encode(), 300
     monkeypatch.setattr(clients, "_get", get)
     return page
 
@@ -353,6 +365,51 @@ def test_claude_cannot_be_sent_to_this_computer_unless_its_page_says_so(web, cla
     "https://chatgpt.com/codex/client.json", "https://chatgpt.com:443/oauth/codex/client.json"])
 def test_only_these_pages_on_chatgpt_are_fetched(web, claude, client_id):
     assert ask(web, client_id=client_id).status_code == 400 and claude.fetched == 0
+
+
+# ------------------------------------------------------------------ ChatGPT on the web: from OpenAI's servers
+
+
+def test_chatgpt_the_whole_way(web, claude, at_apple):
+    page, _ = consent_form(web, client_id=CHATGPT, redirect_uri=CHATGPT_BACK)
+    assert "Let ChatGPT use" in page.text and page.text.count("chatgpt.com") == 2
+    assert page.headers["content-security-policy"].endswith("form-action 'self' https://appleid.apple.com https://chatgpt.com")
+    r = web.get("/oauth/apple/callback", params={
+        "code": "apples-code", "state": to_apple(web, at_apple, client_id=CHATGPT, redirect_uri=CHATGPT_BACK)["state"]})
+    assert r.status_code == 303 and r.headers["location"].startswith(CHATGPT_BACK + "?")
+    back = query(r.headers["location"])
+    assert (back["iss"], back["state"]) == (URL, "claudes-state")  # without iss, ChatGPT stops (RFC 9207)
+    assert swap(web, back["code"], client_id=CHATGPT).status_code == 400  # not where it was sent
+    tokens = swap(web, back["code"], client_id=CHATGPT, redirect_uri=CHATGPT_BACK).json()
+    assert works(web, tokens) and refresh(web, tokens["refresh_token"], CHATGPT).status_code == 200
+    assert refresh(web, tokens["refresh_token"], CODEX).status_code == 400  # Codex can't use ChatGPT's
+    with new_session() as db:
+        assert db.scalar(select(OAuthGrant.client_name).where(OAuthGrant.client_id == CHATGPT)) == "ChatGPT"
+
+
+@pytest.mark.parametrize("uri", [
+    CHATGPT_BACK + "/", CHATGPT_BACK + "?x=1", "https://chatgpt.com/connector/oauth/abc123", "https://chatgpt.com/",
+    "http://chatgpt.com/connector_platform_oauth_redirect", "https://evil.example/connector_platform_oauth_redirect",
+    CODEX_BACK, BACK])
+def test_chatgpt_is_never_sent_anywhere_else(web, uri):
+    r = ask(web, client_id=CHATGPT, redirect_uri=uri)
+    assert r.status_code == 400 and "location" not in r.headers
+
+
+def test_chatgpts_callback_is_only_for_chatgpts_own_pages(web, claude):
+    claude.doc["redirect_uris"] = [BACK, CHATGPT_BACK]
+    assert ask(web, redirect_uri=CHATGPT_BACK).status_code == 400  # a page on claude.ai can't name it
+    assert register(web, redirect_uris=[CHATGPT_BACK]).json()["error"] == "invalid_redirect_uri"
+
+
+@pytest.mark.parametrize("change", [
+    {"token_endpoint_auth_methods_supported": ["private_key_jwt"]}, {"token_endpoint_auth_methods_supported": "none"},
+    {"token_endpoint_auth_methods_supported": None}, {"client_secret": "x"}, {"client_id": CODEX},
+    {"redirect_uris": ["https://chatgpt.com/connector/oauth/abc123"]}])
+def test_a_chatgpt_document_that_is_wrong(web, claude, change):
+    claude.chatgpt.update(change)
+    r = ask(web, client_id=CHATGPT, redirect_uri=CHATGPT_BACK)
+    assert r.status_code == 400 and "location" not in r.headers
 
 
 def test_the_document_is_kept_and_an_outage_at_claude_is_survived(web, claude, at_apple):

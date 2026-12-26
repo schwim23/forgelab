@@ -246,6 +246,14 @@ join from here.
   or chatgpt.com (`DOCUMENT_HOSTS` in `app/mcp_server/clients.py`) can ask for that; a client that registers itself
   can't. The page says "An app on this computer". To connect, add `<MCP_PUBLIC_URL>/mcp` as a server in Codex
   and sign in when it opens the browser, on the same computer.
+- ChatGPT on the web (and the ChatGPT mode of its desktop app) connects from OpenAI's servers. It says who it is with
+  `https://chatgpt.com/oauth/client.json` and is sent back to `https://chatgpt.com/connector_platform_oauth_redirect`,
+  the one address it uses with a server that names itself in every answer (RFC 9207), as this one does. That address is
+  allowed only for a document on chatgpt.com (`OFFICIAL_REDIRECTS` in `app/mcp_server/clients.py`), not for a client
+  that registers itself, and needs nothing in `MCP_REDIRECT_URIS`. Its document prefers `private_key_jwt` but also
+  lists `none`, the only way this server takes, so it uses that. To connect, add `<MCP_PUBLIC_URL>/mcp` in ChatGPT as
+  a custom app or connector with OAuth, then sign in. Where that is depends on the plan and ChatGPT's version
+  (developer mode under Settings, Apps, Advanced settings, or chatgpt.com/plugins); some plans allow only reading.
 - Removing someone from the household cuts their connections at once.
 - `make mcp-connections` lists who has connected what; `make mcp-disconnect ID=3` cuts one off, `ID=all` all of them.
 - Requests are limited per address. `make mcp-logs` shows each request and tool call: who, which tool, how long, and

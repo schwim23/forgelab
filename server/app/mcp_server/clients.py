@@ -6,7 +6,8 @@ A client without one can register itself.
 
 Where a sign-in may send someone back to: an address in MCP_REDIRECT_URIS, or, for a client whose page is on one of
 DOCUMENT_HOSTS and says so, an app on the person's own computer (http://127.0.0.1 or http://localhost, on whatever
-port it's listening, RFC 8252). That's how Codex signs in. A client that registered itself gets only the first.
+port it's listening, RFC 8252). That's how Codex signs in. Or, for ChatGPT's own page on chatgpt.com, ChatGPT's
+one fixed callback there (OFFICIAL_REDIRECTS). A client that registered itself gets only the first.
 """
 
 from __future__ import annotations
@@ -35,6 +36,10 @@ SCOPES = [SCOPE, WRITE_SCOPE, "offline_access"]  # the last only says "with a re
 DOCUMENT_HOSTS = ("claude.ai", "chatgpt.com")  # a new one is a change to review, not a setting
 DOCUMENT_PATH = re.compile(r"/oauth/[A-Za-z0-9_\-/.]{1,100}")
 LOOPBACK = ("127.0.0.1", "localhost")
+# Where ChatGPT on the web, which connects from OpenAI's servers, wants people sent back. Only for a document from
+# that host, and only this exact address. It's the one ChatGPT uses with a server that names itself in every answer
+# (RFC 9207), as this one does; its document is https://chatgpt.com/oauth/client.json.
+OFFICIAL_REDIRECTS = {"chatgpt.com": frozenset({"https://chatgpt.com/connector_platform_oauth_redirect"})}
 MAX_BYTES = 16_384
 STALE_OK = 24 * 3600  # if claude.ai can't be reached, the last copy does for a day
 
@@ -83,9 +88,16 @@ def _read_document(client_id: str, body: bytes) -> OAuthClientInformationFull:
     name, uris = doc.get("client_name"), doc.get("redirect_uris")
     if not isinstance(name, str) or not name.strip() or not isinstance(uris, list):
         raise ValueError("client_name or redirect_uris is missing")
-    if doc.get("token_endpoint_auth_method", "none") != "none" or "client_secret" in doc:
+    # It must be able to sign in without a secret, the only way here: its one method is "none", or "none" is among the
+    # ones it lists (ChatGPT's prefers private_key_jwt but lists both, and then uses what both sides have).
+    methods = doc.get("token_endpoint_auth_methods_supported")
+    public = doc.get("token_endpoint_auth_method", "none") == "none" or (
+        isinstance(methods, list) and "none" in methods)
+    if not public or "client_secret" in doc:
         raise ValueError("it isn't a public client")
-    allowed = [u for u in uris if isinstance(u, str) and (u in get_mcp_settings().redirects or _loopback(u))]
+    official = OFFICIAL_REDIRECTS.get(urlsplit(client_id).netloc, frozenset())
+    allowed = [u for u in uris if isinstance(u, str) and (
+        u in get_mcp_settings().redirects or u in official or _loopback(u))]
     if not allowed:
         raise ValueError("none of its redirect_uris is allowed here")
     return _public(client_id, name.strip()[:80], allowed)
