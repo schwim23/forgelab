@@ -224,7 +224,8 @@ class Provider:
             back_to = urlsplit(str(waiting.params.redirect_uri))
             page = pages.consent(
                 request_id, waiting.csrf, waiting.client_name,
-                "A client that registered itself" if registered else urlsplit(waiting.client_id).netloc, back_to.netloc,
+                "A client that registered itself" if registered else urlsplit(waiting.client_id).netloc,
+                back_to.netloc if back_to.scheme == "https" else f"An app on this computer ({back_to.netloc})",
                 f"'self' {_origin(apple_web.AUTHORIZE_URL)} {_origin(str(waiting.params.redirect_uri))}")
             _set_cookie(page, CONSENT_COOKIE, waiting.csrf)
             return page

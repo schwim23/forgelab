@@ -240,6 +240,12 @@ join from here.
   connection is cut. After 30 days unused, they sign in again. Only hashes are stored.
 - Claude says who it is with the document it publishes on claude.ai, or registers itself. Either way it can only send
   people back to `MCP_REDIRECT_URIS`.
+- Codex, from ChatGPT, says who it is with its document on chatgpt.com
+  (`https://chatgpt.com/oauth/codex/client.json`) and is sent back to itself on the person's own computer:
+  `http://127.0.0.1` or `http://localhost`, on any port, at the path its document names. Only a document on claude.ai
+  or chatgpt.com (`DOCUMENT_HOSTS` in `app/mcp_server/clients.py`) can ask for that; a client that registers itself
+  can't. The page says "An app on this computer". To connect, add `<MCP_PUBLIC_URL>/mcp` as a server in Codex
+  and sign in when it opens the browser, on the same computer.
 - Removing someone from the household cuts their connections at once.
 - `make mcp-connections` lists who has connected what; `make mcp-disconnect ID=3` cuts one off, `ID=all` all of them.
 - Requests are limited per address. `make mcp-logs` shows each request and tool call: who, which tool, how long, and
@@ -316,7 +322,7 @@ Set in `.env`, then `make up`. Only `POSTGRES_PASSWORD` is required.
 | `MCP_DB_PASSWORD`, `MCP_OAUTH_DB_PASSWORD`, `MCP_WRITE_DB_PASSWORD` | none | The MCP server's three database logins |
 | `MCP_PORT` | 8082 | The MCP server's port on 127.0.0.1 |
 | `MCP_PUBLIC_URL` | http://127.0.0.1:8082 | Its address for the world: https, no path. It answers to no other name |
-| `MCP_REDIRECT_URIS` | Claude's | Where a sign-in may send someone back to, comma-separated and exact |
+| `MCP_REDIRECT_URIS` | Claude's | Where a sign-in may send someone back to, comma-separated and exact. Codex's own-computer address needs nothing here |
 | `MCP_APPLE_SERVICES_ID`, `MCP_APPLE_TEAM_ID`, `MCP_APPLE_KEY_ID`, `MCP_APPLE_KEY` | none | Sign in with Apple on the web |
 | `TS_AUTHKEY`, `MCP_TAILSCALE_NAME` | none, forgelab-mcp | For `make mcp-public`: the key for the first start, and its name |
 | `COACH_WEEKLY_HOUR` | 18 | The hour of Sunday's review; -1 turns it off |

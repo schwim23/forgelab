@@ -29,6 +29,13 @@ BACK = "https://claude.ai/api/mcp/auth_callback"
 DOCUMENT = {"client_id": CLAUDE, "client_name": "Claude", "client_uri": "https://claude.ai", "redirect_uris": [BACK],
             "grant_types": ["authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:jwt-bearer"],
             "response_types": ["code"], "token_endpoint_auth_method": "none"}
+CODEX = "https://chatgpt.com/oauth/codex/client.json"  # as chatgpt.com serves it, 2026-12-25
+CODEX_DOCUMENT = {"client_id": CODEX, "client_uri": "https://chatgpt.com/codex", "application_type": "native",
+                  "redirect_uris": ["http://127.0.0.1/callback", "http://localhost/callback"],
+                  "token_endpoint_auth_method": "none", "token_endpoint_auth_methods_supported": ["none"],
+                  "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"],
+                  "client_name": "Codex", "logo_uri": "https://persistent.oaistatic.com/sonic/misc/openai-logo.png"}
+CODEX_BACK = "http://127.0.0.1:53817/callback"
 VERIFIER = "v" * 43
 CHALLENGE = base64.urlsafe_b64encode(hashlib.sha256(VERIFIER.encode()).digest()).decode().rstrip("=")
 APPLES = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -36,16 +43,16 @@ APPLES = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 @pytest.fixture
 def claude(monkeypatch):
-    """What claude.ai serves at its client id. Change `doc`, or set `down`."""
+    """What claude.ai serves at its client id, and chatgpt.com at Codex's. Change `doc` or `codex`, or set `down`."""
     class Page:
-        doc, down, fetched = dict(DOCUMENT), False, 0
+        doc, codex, down, fetched = dict(DOCUMENT), dict(CODEX_DOCUMENT), False, 0
     page = Page()
 
     async def get(url):
         page.fetched += 1
         if page.down:
             raise httpx.ConnectError("down")
-        return json.dumps(page.doc).encode(), 300
+        return json.dumps(page.codex if url == CODEX else page.doc).encode(), 300
     monkeypatch.setattr(clients, "_get", get)
     return page
 
@@ -288,6 +295,63 @@ def test_a_client_document_that_is_wrong(web, claude, change):
     "https://claude.ai@evil.example/oauth/x", "https://claude.ai/elsewhere", "https://claude.ai/oauth/x?u=http://10.0.0.1",
     "https://claude.ai.evil.example/oauth/x", "https://127.0.0.1/oauth/x", "https://claude.ai/oauth/../x", "nobody"])
 def test_only_claudes_own_pages_are_ever_fetched(web, claude, client_id):
+    assert ask(web, client_id=client_id).status_code == 400 and claude.fetched == 0
+
+
+# ------------------------------------------------------------------ Codex, from ChatGPT: an app on the person's computer
+
+
+def test_codex_the_whole_way(web, claude, at_apple):
+    page, _ = consent_form(web, client_id=CODEX, redirect_uri=CODEX_BACK)
+    assert "Let Codex use" in page.text and "chatgpt.com" in page.text and "An app on this computer (127.0.0.1:53817)" in page.text
+    assert page.headers["content-security-policy"].endswith("form-action 'self' https://appleid.apple.com http://127.0.0.1:53817")
+    r = web.get("/oauth/apple/callback", params={
+        "code": "apples-code", "state": to_apple(web, at_apple, client_id=CODEX, redirect_uri=CODEX_BACK)["state"]})
+    assert r.status_code == 303 and r.headers["location"].startswith(CODEX_BACK + "?")
+    code = query(r.headers["location"])["code"]
+    assert swap(web, code, client_id=CODEX).status_code == 400  # not where it was sent
+    tokens = swap(web, code, client_id=CODEX, redirect_uri=CODEX_BACK).json()
+    assert works(web, tokens) and refresh(web, tokens["refresh_token"], CODEX).status_code == 200
+    assert refresh(web, tokens["refresh_token"]).status_code == 400  # Claude can't use Codex's
+    with new_session() as db:
+        assert db.scalar(select(OAuthGrant.client_name).where(OAuthGrant.client_id == CODEX)) == "Codex"
+    assert clients.describe(CODEX) == "chatgpt.com"
+
+
+@pytest.mark.parametrize("uri", ["http://localhost/callback", "http://127.0.0.1:1/callback", "http://localhost:65535/callback"])
+def test_codex_may_use_any_port_on_this_computer(web, uri):
+    assert ask(web, client_id=CODEX, redirect_uri=uri).headers["location"].startswith(f"{URL}/oauth/consent?")
+
+
+@pytest.mark.parametrize("uri", [
+    "http://127.0.0.1:53817/other", "http://127.0.0.1:53817/callback/", "http://127.0.0.1:53817/callback?x=1",
+    "https://127.0.0.1:53817/callback", "http://127.0.0.2:53817/callback", "http://[::1]:53817/callback",
+    "http://me@127.0.0.1:53817/callback", "http://127.0.0.1.evil.example/callback", "http://evil.example/callback", BACK])
+def test_codex_is_never_sent_anywhere_else(web, uri):
+    r = ask(web, client_id=CODEX, redirect_uri=uri)
+    assert r.status_code == 400 and "location" not in r.headers
+
+
+@pytest.mark.parametrize("uris", [
+    ["http://127.0.0.1:53817/callback"], ["https://127.0.0.1/callback"], ["http://10.0.0.1/callback"],
+    ["http://127.0.0.1/callback?x=1"], ["http://127.0.0.1"]])
+def test_a_codex_page_naming_anywhere_else(web, claude, uris):
+    claude.codex["redirect_uris"] = uris
+    assert ask(web, client_id=CODEX, redirect_uri=uris[0]).status_code == 400
+
+
+def test_claude_cannot_be_sent_to_this_computer_unless_its_page_says_so(web, claude):
+    assert ask(web, redirect_uri=CODEX_BACK).status_code == 400
+    claude.doc["redirect_uris"] = [BACK, "http://localhost/cb"]
+    clients._documents.clear()
+    assert ask(web, redirect_uri="http://localhost:9/cb").status_code == 302
+
+
+@pytest.mark.parametrize("client_id", [
+    "https://chatgpt.com/oauth/../x", "https://chatgpt.com/oauth/./x", "https://chatgpt.com/oauth/.x",
+    "https://chatgpt.com.evil.example/oauth/x.json", "https://openai.com/oauth/codex/client.json",
+    "https://chatgpt.com/codex/client.json", "https://chatgpt.com:443/oauth/codex/client.json"])
+def test_only_these_pages_on_chatgpt_are_fetched(web, claude, client_id):
     assert ask(web, client_id=client_id).status_code == 400 and claude.fetched == 0
 
 

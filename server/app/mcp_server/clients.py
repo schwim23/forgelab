@@ -1,8 +1,12 @@
 """Which AI clients may ask to connect.
 
 Claude's id is the address of a page it publishes about itself (a Client ID Metadata Document), so this server
-fetches that page. Only from claude.ai, so nobody can make it fetch anything else. A client without one can
-register itself. Either way it can only send people back to an address in MCP_REDIRECT_URIS.
+fetches that page; so is ChatGPT's (Codex). Only from DOCUMENT_HOSTS, so nobody can make it fetch anything else.
+A client without one can register itself.
+
+Where a sign-in may send someone back to: an address in MCP_REDIRECT_URIS, or, for a client whose page is on one of
+DOCUMENT_HOSTS and says so, an app on the person's own computer (http://127.0.0.1 or http://localhost, on whatever
+port it's listening, RFC 8252). That's how Codex signs in. A client that registered itself gets only the first.
 """
 
 from __future__ import annotations
@@ -28,8 +32,9 @@ log = logging.getLogger("forgelab.mcp")
 SCOPE = "forgelab:read"
 WRITE_SCOPE = "forgelab:write"
 SCOPES = [SCOPE, WRITE_SCOPE, "offline_access"]  # the last only says "with a refresh token"
-DOCUMENT_HOST = "claude.ai"
-DOCUMENT_PATH = re.compile(r"/oauth/[A-Za-z0-9_\-/]{1,100}")
+DOCUMENT_HOSTS = ("claude.ai", "chatgpt.com")  # a new one is a change to review, not a setting
+DOCUMENT_PATH = re.compile(r"/oauth/[A-Za-z0-9_\-/.]{1,100}")
+LOOPBACK = ("127.0.0.1", "localhost")
 MAX_BYTES = 16_384
 STALE_OK = 24 * 3600  # if claude.ai can't be reached, the last copy does for a day
 
@@ -38,13 +43,34 @@ _documents: dict[str, tuple[float, float, OAuthClientInformationFull]] = {}  # i
 
 
 def is_document(client_id: str) -> bool:
-    return client_id == f"https://{DOCUMENT_HOST}{urlsplit(client_id).path}" and bool(
-        DOCUMENT_PATH.fullmatch(urlsplit(client_id).path))
+    u = urlsplit(client_id)
+    return (u.netloc in DOCUMENT_HOSTS and client_id == f"https://{u.netloc}{u.path}"
+            and bool(DOCUMENT_PATH.fullmatch(u.path)) and "/." not in u.path)
+
+
+def _loopback(uri: str) -> bool:
+    """An app on the person's own computer, as its page names it: no port, no query."""
+    u = urlsplit(uri)
+    return (u.scheme == "http" and u.netloc in LOOPBACK and u.path.startswith("/") and not u.query
+            and not u.fragment and uri == f"http://{u.netloc}{u.path}")
+
+
+class _Client(OAuthClientInformationFull):
+    def validate_redirect_uri(self, redirect_uri):
+        """Exact, as the SDK checks it, except that an app on the person's computer may use any port."""
+        if redirect_uri is not None:
+            r = urlsplit(str(redirect_uri))
+            for named in map(str, self.redirect_uris or []):
+                k = urlsplit(named)
+                if (_loopback(named) and str(redirect_uri) == f"http://{r.netloc}{r.path}"
+                        and r.netloc in (k.netloc, f"{k.netloc}:{r.port}") and r.path == k.path):
+                    return redirect_uri
+        return super().validate_redirect_uri(redirect_uri)
 
 
 def _public(client_id: str, name: str, redirects: list[str]) -> OAuthClientInformationFull:
     """Every client is a public one: no secret, PKCE instead."""
-    return OAuthClientInformationFull.model_validate({
+    return _Client.model_validate({
         "client_id": client_id, "client_name": name, "redirect_uris": redirects, "scope": " ".join(SCOPES),
         "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"],
         "token_endpoint_auth_method": "none"})
@@ -59,7 +85,7 @@ def _read_document(client_id: str, body: bytes) -> OAuthClientInformationFull:
         raise ValueError("client_name or redirect_uris is missing")
     if doc.get("token_endpoint_auth_method", "none") != "none" or "client_secret" in doc:
         raise ValueError("it isn't a public client")
-    allowed = [u for u in uris if isinstance(u, str) and u in get_mcp_settings().redirects]
+    allowed = [u for u in uris if isinstance(u, str) and (u in get_mcp_settings().redirects or _loopback(u))]
     if not allowed:
         raise ValueError("none of its redirect_uris is allowed here")
     return _public(client_id, name.strip()[:80], allowed)
@@ -128,4 +154,4 @@ async def register(client: OAuthClientInformationFull) -> None:
 
 def describe(client_id: str) -> str:
     """Short, for the log."""
-    return DOCUMENT_HOST if is_document(client_id) else client_id[:8]
+    return urlsplit(client_id).netloc if is_document(client_id) else client_id[:8]
