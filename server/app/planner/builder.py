@@ -277,25 +277,25 @@ def _finisher(opts: PlanOptions, budget_s: int, zones: PaceZones, person: Person
 # --------------------------------------------------------------------------- fitting
 
 
-def _shrink_edge(part: Part, lib: Library) -> bool:
+def _shrink_edge(part: Part, lib: Library, floor: int = MIN_EDGE_S) -> bool:
     est = estimate_part(part, lib)
-    if est <= MIN_EDGE_S:
+    if est <= floor:
         return False
     drop = edges.droppable(part, lib)
-    if drop and est - sum(estimate_step(s, lib) for s in drop) >= MIN_EDGE_S:
+    if drop and est - sum(estimate_step(s, lib) for s in drop) >= floor:
         part.steps = [s for s in part.steps if s not in drop]
         return True
     runs = sorted((s for s in part.steps if s.type == "run"), key=lambda s: -(s.seconds or 0))
     for run in runs:
-        cut = min(15, est - MIN_EDGE_S, (run.seconds or 0) - 30)
+        cut = min(15, est - floor, (run.seconds or 0) - 30)
         if cut > 0:
             pace.set_seconds(run, (run.seconds or 0) - cut)
             return True
     return False
 
 
-def cut_once(parts: list[Part], lib: Library) -> bool:
-    """Apply the next cut in order: finisher, circuit rounds, strength sets, then edges."""
+def cut_once(parts: list[Part], lib: Library, edge_floor: int = MIN_EDGE_S) -> bool:
+    """Apply the next cut in order: finisher, circuit rounds, strength sets, then edges, down to `edge_floor`."""
     fin = _get(parts, "finisher")
     if fin:
         if len(fin.steps) == 1 and (fin.steps[0].seconds or 0) > 60:
@@ -330,7 +330,7 @@ def cut_once(parts: list[Part], lib: Library) -> bool:
                 return True
     for kind in ("warmup", "cooldown"):
         p = _get(parts, kind)
-        if p and _shrink_edge(p, lib):
+        if p and _shrink_edge(p, lib, edge_floor):
             return True
     return False
 
@@ -378,9 +378,9 @@ def _grow_once(parts: list[Part], lib: Library, target_s: int, rest_cap: int,
 
 
 def fit(parts: list[Part], target_s: int, lib: Library, rest_cap: int = 120,
-        max_sets: int = 4, max_rounds: int = MAX_CIRCUIT_ROUNDS) -> None:
+        max_sets: int = 4, max_rounds: int = MAX_CIRCUIT_ROUNDS, edge_floor: int = MIN_EDGE_S) -> None:
     while sum(estimate_part(p, lib) for p in parts) > target_s + TOLERANCE_S:
-        if not cut_once(parts, lib):
+        if not cut_once(parts, lib, edge_floor):
             break
     while sum(estimate_part(p, lib) for p in parts) < target_s - TOLERANCE_S:
         if not _grow_once(parts, lib, target_s, rest_cap, max_sets, max_rounds):

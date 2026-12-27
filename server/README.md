@@ -222,7 +222,7 @@ The last two can save things, and nothing else can:
   focus and place if it's given none. It has the same warm-up and cool-down as the app's own. The app says which AI app
   saved it, "From Claude" say: the name that app registered with when it was connected, tidied and cut to 40 characters, or
   "From your AI assistant" if it gave none. The name is only a label; it proves nothing.
-- A structure goes in its own fields: `minutes` (20 to 90), `run_type`, `run_miles`, `strength`, `circuit`, `finisher`,
+- A structure goes in its own fields: `minutes` (5 to 120; under 20 the warm-up and cool-down are shorter, under 6 there are none), `run_type`, `run_miles`, `strength`, `circuit`, `finisher`,
   `incline_walk`, `strength_areas` and `lifts`. `notes` only reach the coach and don't change the structure; if they seem
   to ask for one, the tool says so. `description` is written from the plan that was built, and `couldnt_do` lists
   anything asked for that isn't in it, and why. To change a workout, pass its `workout_id` with the changes: it's built

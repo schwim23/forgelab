@@ -1,4 +1,5 @@
-"""Warm-ups and cool-downs of the 20 to 60 minute sessions (docs/DESIGN.md, "Warm-ups and cool-downs").
+"""Warm-ups and cool-downs of the 20 to 60 minute sessions (docs/DESIGN.md, "Warm-ups and cool-downs"), and the shorter
+ones of a session asked for under 20 minutes (structure.py): fewer moves, one stretch.
 
 Warm-up: the treadmill (an opener that changes every time), dynamic moves for the day's focus, then a light set of the
 first lift. Cool-down: an easy walk, then held stretches for the muscles the session trained, about a minute each.
@@ -24,6 +25,7 @@ from .progression import next_target, snap_powerblock
 from .types import Exercise, History, Library, Part, Plan, Step
 
 MIN_EDGE_S = 180            # warm-up and cool-down shrink to 3 minutes but never go
+SHORT_EDGE_S = 60           # in a session under 20 minutes, to 1
 SECONDS_PER_REP = 3
 # Warm-up moves done by the clock, and how long one good rep of each takes. The others are by reps, at your own pace.
 TIMED_REPS = {
@@ -152,7 +154,7 @@ def warmup(focus: str, budget_s: int, lib: Library, person: Person, history: His
            skip: frozenset[str], mode: str, runs: bool, doing: list[Exercise],
            incline: bool = True) -> Part:
     """`doing` is the session's moves in order; the first lift in it gets the ramp set."""
-    count = 4 if budget_s >= 360 else 3 if budget_s >= 300 else 2
+    count = 4 if budget_s >= 360 else 3 if budget_s >= 300 else 2 if budget_s >= 150 else 1
     cardio_day = runs and (focus == "core" or focus in person.style.steady)
     steps = [
         Step(type="stretch", exercise_id=ex.id, name=ex.name, cue=ex.cues[1] if len(ex.cues) > 1 else None,
@@ -199,13 +201,15 @@ def cooldown(focus: str, budget_s: int, lib: Library, person: Person, history: H
     avoid = frozenset(last.moves) if last else frozenset()
     pools = {r: [e for e in lib.pool("stretch") if f"cooldown/{r}" in e.tags and e.id not in skip]
              for r in COOLDOWN_REGIONS}
-    count = 4 if budget_s >= 360 else 2
+    count = 4 if budget_s >= 360 else 2 if budget_s >= 150 else 1
     chosen = [(region, found[0]) for region in _muscles(focus, worked, history, on, pools)
               if (found := slots.rotate(pools[region], 1, lib, history, on, rng, avoid))]
     spare = [_hold(ex) for region, ex in chosen[count:] if worked[region]]
     chosen = sorted(chosen[:count], key=lambda c: COOLDOWN_REGIONS.index(c[0]))
     steps = [_hold(ex) for _, ex in chosen]
-    walk = pace.cool_walk(person.zones, pace.edge_mode(mode, lib.away), max(60, budget_s - sum(stretch_seconds(s, lib) for s in steps)))
+    least = 60 if budget_s >= 150 else 30
+    walk = pace.cool_walk(person.zones, pace.edge_mode(mode, lib.away),
+                          max(least, budget_s - sum(stretch_seconds(s, lib) for s in steps)))
     return Part(kind="cooldown", minutes=0, steps=[walk, *steps]), spare
 
 

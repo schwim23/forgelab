@@ -19,7 +19,11 @@ from .progression import next_target
 from .recovery import LEG_HEAVY_FOCI, class_tomorrow, legs_ready
 from .types import Exercise, History, Library, Part, Plan, PlanOptions, Step, Structure
 
-MIN_MINUTES, MAX_MINUTES = 20, 90
+MIN_MINUTES, MAX_MINUTES = 5, 120
+# Under 20 minutes the warm-up and cool-down are shorter (seconds of each, by length), and under 6 there are none: the
+# time goes to the work. 20 and over, the person's budgets for the nearest usual length.
+SHORT_S, NO_EDGES_S = 1200, 360
+SHORT_EDGES = ((600, (90, 60)), (900, (120, 90)), (SHORT_S, (150, 120)))  # under this many seconds, (warm-up, cool-down)
 MIN_MILES, MAX_MILES = 0.25, 15
 # After the focus's own lifts (builder.STRENGTH_SLOTS), when there's time for more.
 MORE_SLOTS = {"upper": ["vertical_push", "horizontal_push"], "lower": ["glute", "hinge"],
@@ -110,8 +114,10 @@ def build_structured(opts: PlanOptions, lib: Library, history: History, person: 
 
     # which blocks
     slots_for_mains = list(s.areas) or b.STRENGTH_SLOTS[opts.focus]
+    # Under 20 minutes a run they asked for isn't crowded out by a strength block nobody asked for.
     strength = s.strength if s.strength is not None else bool(
-        mains or s.areas or ((s.circuit is False or s.minutes >= 45) and slots_for_mains))
+        mains or s.areas or ((s.circuit is False or s.minutes >= 45) and slots_for_mains
+                             and not (target < SHORT_S and kind in ("steady", "intervals"))))
     if strength and not (mains or slots_for_mains):
         why["strength"], strength = "a core day has no main lifts unless you name some", False
     circuit = s.circuit is not False
@@ -136,10 +142,14 @@ def build_structured(opts: PlanOptions, lib: Library, history: History, person: 
     else:
         run_s = 0
     warm, cool = base["warmup"], base["cooldown"]
+    if target < SHORT_S:
+        warm, cool = (0, 0) if target < NO_EDGES_S else next(e for under, e in SHORT_EDGES if target < under)
+    edged = bool(warm)
+    edge_floor = edges.MIN_EDGE_S if target >= SHORT_S else edges.SHORT_EDGE_S
     beside = (MIN_LIFT_S * max(1, len(mains)) if strength else 0) + (MIN_CIRCUIT_S if s.circuit else 0) + walk_s + (
         fin_s if s.finisher else 0)
     if run_s > target - warm - cool - beside:
-        warm, cool = edges.MIN_EDGE_S, edges.MIN_EDGE_S + 60
+        warm, cool = min(warm, edges.MIN_EDGE_S), min(cool, edges.MIN_EDGE_S + 60)
     room = target - warm - cool - beside
     if run_s > room:
         full = run_s
@@ -198,8 +208,10 @@ def build_structured(opts: PlanOptions, lib: Library, history: History, person: 
             in_plan.add(pairs[-1].id)
             patterns.add(pairs[-1].pattern)
     moves: list[Exercise] = []
+    named_in_circuit = 0
     if circuit:
         moves = [*others] if strength else [*mains, *others]
+        named_in_circuit = len(moves)  # theirs, never dropped to make it fit
         done = {e.slot for e in [*named_mains, *moves]}
         usual = (b.CIRCUIT_SLOTS if strength else b.SHORT_CIRCUIT_SLOTS)[opts.focus]
         must = [x for x in b.MUST_COVER.get(opts.focus, []) if x not in usual]
@@ -213,7 +225,8 @@ def build_structured(opts: PlanOptions, lib: Library, history: History, person: 
                 patterns.add(ex.pattern)
 
     # the parts, with the last lift left out until they fit
-    legs = running and kind in (None, "circuit")
+    # Runs between the circuit's moves take minutes each: under 20 minutes, only if they asked for that.
+    legs = running and (kind == "circuit" or (kind is None and target >= SHORT_S))
     if kind == "circuit" and not circuit:
         why["run"] = why["miles"] = "those runs go inside the circuit, and there isn't one"
     max_sets = 4 if opts.intensity == "easier" else 5
@@ -243,21 +256,27 @@ def build_structured(opts: PlanOptions, lib: Library, history: History, person: 
             parts.append(fin)
         if not parts:
             raise b.PlanError("That leaves out everything but the warm-up and cool-down. Keep the lifting, the circuit or a run.")
-        warmup = edges.warmup(opts.focus, warm, lib, person, history, on, rng, opts.skip, opts.cardio, running, doing,
-                              s.incline is not False)
-        cooldown, spare = edges.cooldown(opts.focus, cool, lib, person, history, on, rng, opts.skip, opts.cardio,
-                                         running, [*doing, *(p for p in pairs if p)])
-        parts = [warmup, *parts, cooldown]
+        if edged:
+            warmup = edges.warmup(opts.focus, warm, lib, person, history, on, rng, opts.skip, opts.cardio, running,
+                                  doing, s.incline is not False)
+            cooldown, spare = edges.cooldown(opts.focus, cool, lib, person, history, on, rng, opts.skip, opts.cardio,
+                                             running, [*doing, *(p for p in pairs if p)])
+            parts = [warmup, *parts, cooldown]
         b.fit(parts, target, lib, rest_cap=b._rest_cap(opts, person), max_sets=max_sets,
-              max_rounds=rounds or b.MAX_CIRCUIT_ROUNDS)
+              max_rounds=rounds or b.MAX_CIRCUIT_ROUNDS, edge_floor=edge_floor)
         over = sum(b.estimate_part(p, lib) for p in parts) > target + b.TOLERANCE_S
+        one_round = next((p.rounds == 1 for p in parts if p.kind == "circuit"), False)
+        if over and len(named_mains) < 2 and one_round and len(moves) > max(2, named_in_circuit):
+            moves.pop()  # a circuit too long for the time even once through: the last move picked goes
+            continue
         if not over or len(named_mains) < 2:
             break
         gone = named_mains.pop()
         why.update({f"lift:{asked}": no_room for asked, e in lifts if e.id == gone.id})
-    edges.fill(cooldown, spare, lib)
-    if (cooldown.steps[0].seconds or 0) > LONGEST_WALK_S:
-        pace.set_seconds(cooldown.steps[0], LONGEST_WALK_S)
+    if edged:
+        edges.fill(cooldown, spare, lib)
+        if (cooldown.steps[0].seconds or 0) > LONGEST_WALK_S:
+            pace.set_seconds(cooldown.steps[0], LONGEST_WALK_S)
 
     plan = b.dress(opts, parts, lib, history, on, rng, in_plan)
     return b.BuildResult(plan=plan, seed=seed, warnings=warnings, couldnt=unmet(s, plan, why, dict(lifts)))
@@ -401,5 +420,6 @@ def describe(plan: Plan) -> str:
     elif miles and not any(p.kind == "run" and p.rounds == 1 for p, _ in main_runs(plan)):
         out.append(f"{_miles(miles)} of running in all.")
     edge = {p.kind: p.minutes for p in plan.parts}
-    out.append(f"Warm-up {edge['warmup']} minutes, cool-down {edge['cooldown']}.")
+    out.append(f"Warm-up {edge['warmup']} minutes, cool-down {edge['cooldown']}." if "warmup" in edge and "cooldown" in edge
+               else "No warm-up or cool-down: it's too short for them.")
     return " ".join(out)

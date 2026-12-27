@@ -129,7 +129,8 @@ def test_any_mix_is_there_or_explained():
         shape = {"run": run, "run_mi": None if run == "none" else rng.choice([None, 0.5, 1, 2.5, 6]),
                  "strength": maybe(), "circuit": maybe(), "finisher": maybe(), "incline": maybe(),
                  "lifts": rng.choice([(), (), ("bench press",), ("goblet squat", "face pull")])}
-        focus, minutes = rng.choice(["upper", "lower", "full", "core"]), rng.choice([20, 25, 30, 40, 45, 60, 75, 90])
+        focus, minutes = rng.choice(["upper", "lower", "full", "core"]), rng.choice(
+            [5, 8, 10, 15, 20, 25, 30, 40, 45, 60, 75, 90, 105, 120])
         cardio = rng.choice(["treadmill", "treadmill", "bike", "bodyweight"])
         try:
             r = make(focus, minutes, cardio=cardio, intensity=rng.choice(["easier", "standard", "harder"]), **shape)
@@ -138,9 +139,15 @@ def test_any_mix_is_there_or_explained():
             continue
         at, said = (focus, minutes, cardio, shape, describe(r.plan), r.couldnt), " ".join(r.couldnt)
         got = kinds(r)
-        assert got == sorted(got, key=PART_ORDER.index) and got[0] == "warmup" and got[-1] == "cooldown", at
-        assert all(estimate_part(p, LIB) >= 180 for p in (r.plan.parts[0], r.plan.parts[-1])), at
-        assert estimate_plan(r.plan, LIB) <= minutes * 60 + 120, at
+        assert got == sorted(got, key=PART_ORDER.index), at
+        if minutes >= 6:
+            assert got[0] == "warmup" and got[-1] == "cooldown", at
+            floor = 180 if minutes >= 20 else 60
+            assert all(estimate_part(p, LIB) >= floor for p in (r.plan.parts[0], r.plan.parts[-1])), at
+        else:
+            assert "warmup" not in got and "cooldown" not in got, at
+        assert estimate_plan(r.plan, LIB) <= minutes * 60 + 120 or (
+            minutes < 20 and (r.plan.minutes - minutes <= 2 or f"{minutes} minutes: what you asked for" in said)), at
         assert abs(r.plan.minutes - minutes) <= 2 or f"{minutes} minutes: what you asked for" in said, at
         for part in ("strength", "circuit", "finisher"):
             assert shape[part] is not False or part not in got, at  # left out means left out
@@ -162,3 +169,61 @@ def test_any_mix_is_there_or_explained():
                     assert s.weight_lb == next_target(ex, (), LIB.powerblock).weight_lb, at
         worked = [s.exercise_id for p in r.plan.parts if p.kind in ("strength", "circuit") for s in p.steps if s.exercise_id]
         assert len(worked) == len(set(worked)), at
+
+
+# ------------------------------------------------------------------ any length from 5 to 120 minutes
+
+
+@pytest.mark.parametrize("focus", ["upper", "lower", "full", "core"])
+@pytest.mark.parametrize("minutes", [5, 6, 10, 15, 19])
+def test_a_short_session_is_built_and_fits(focus, minutes):
+    r = make(focus, minutes)
+    got = kinds(r)
+    assert abs(r.plan.minutes - minutes) <= 2 and r.couldnt == [], (got, r.plan.minutes, r.couldnt)
+    assert set(got) - {"warmup", "cooldown"}, got  # some work, not just the edges
+    edges = [estimate_part(p, LIB) for p in r.plan.parts if p.kind in ("warmup", "cooldown")]
+    if minutes < 6:
+        assert edges == [] and "No warm-up or cool-down" in describe(r.plan)
+    else:  # shorter than a 20-minute session's, never gone
+        assert got[0] == "warmup" and got[-1] == "cooldown" and all(60 <= e <= 300 for e in edges), edges
+    assert estimate_plan(r.plan, LIB) <= minutes * 60 + 120
+
+
+@pytest.mark.parametrize("minutes", [5, 10, 15])
+def test_a_short_session_keeps_what_was_asked(minutes):
+    r = make("upper", minutes, lifts=("bench press",))
+    assert "PowerBlock bench press" in names(r, "strength") and r.couldnt == []
+    r = make("upper", minutes, run="none", circuit=True, strength=False)
+    assert "circuit" in kinds(r) and "strength" not in kinds(r) and not main_runs(r.plan)
+    r = make("upper", minutes, run="steady", circuit=False, finisher=False)
+    [(part, run)] = main_runs(r.plan)
+    assert part.rounds == 1 and abs(r.plan.minutes - minutes) <= 2 and "circuit" not in kinds(r)
+
+
+def test_shorter_edges_leave_more_of_a_short_session_for_the_work():
+    for minutes in (8, 12, 17):
+        r = make("full", minutes, lifts=("goblet squat",))
+        warm, cool = (estimate_part(p, LIB) for p in r.plan.parts if p.kind in ("warmup", "cooldown"))
+        assert warm + cool < 6 * 60 and abs(r.plan.minutes - minutes) <= 2
+
+
+def test_what_cannot_fit_a_short_session_is_said():
+    r = make("core", 6, run="circuit")
+    assert r.couldnt and all(x.endswith(".") for x in r.couldnt)  # too long, and it says so; never an error
+
+
+@pytest.mark.parametrize("minutes", [100, 120])
+def test_a_long_session_is_built(minutes):
+    for focus in ("upper", "lower", "full", "core"):
+        r = make(focus, minutes)
+        assert kinds(r)[0] == "warmup" and kinds(r)[-1] == "cooldown" and "circuit" in kinds(r)
+        assert abs(r.plan.minutes - minutes) <= 2 or f"{minutes} minutes: what you asked for" in " ".join(r.couldnt)
+    r = make("upper", minutes, **STEADY)  # lifts top out at 5 sets: past about 105 minutes it says so
+    assert run_miles(r.plan) == 2.5 and (abs(r.plan.minutes - minutes) <= 2
+                                         or f"{minutes} minutes: what you asked for" in " ".join(r.couldnt))
+
+
+@pytest.mark.parametrize("minutes", [0, 4, 121, 600])
+def test_a_length_out_of_bounds_is_refused(minutes):
+    with pytest.raises(PlanError, match="a session is 5 to 120 minutes"):
+        make(minutes=minutes)

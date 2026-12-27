@@ -187,6 +187,33 @@ def test_build_and_save_in_one_go(mcp, key):  # noqa: F811
         (out["workout_id"], "core", 30, OWNER)]
 
 
+@pytest.mark.parametrize("minutes", [5, 10, 15, 120])
+def test_any_length_from_5_to_120_builds_and_saves(client, auth, mcp, key, minutes):  # noqa: F811
+    out = call(mcp, "build_workout", key, minutes=minutes, focus="upper")
+    assert abs(out["minutes"] - minutes) <= 2 and out["couldnt_do"] == []
+    kinds = [s["kind"] for s in out["sections"]]
+    assert ("warmup" in kinds) == (minutes >= 6) and set(kinds) - {"warmup", "cooldown"}
+    done = call(mcp, "build_workout", key, workout_id=out["workout_id"], save=True)
+    assert done["saved"] and [(str(p.id), p.minutes) for p in plans()] == [(out["workout_id"], minutes)]
+    saved = client.get(f"/plans/{out['workout_id']}", headers=auth).json()  # and the app can open it
+    assert [p["kind"] for p in saved["plan"]["parts"]] == kinds and abs(saved["plan"]["minutes"] - minutes) <= 2
+    assert out["workout_id"] in [p["id"] for p in client.get("/plans/saved", headers=auth).json()]
+
+
+@pytest.mark.parametrize("minutes", [0, 4, 121])
+def test_a_length_out_of_bounds_is_an_error_the_model_can_read(mcp, key, minutes):  # noqa: F811
+    said = error(mcp, "build_workout", key, minutes=minutes)
+    assert "5" in said and "120" in said or "minutes" in said, said
+    assert plans() == []
+
+
+def test_the_tool_says_its_bounds(mcp, key):  # noqa: F811
+    tools = rpc(mcp, "tools/list", key=key).json()["result"]["tools"]
+    field = next(t for t in tools if t["name"] == "build_workout")["inputSchema"]["properties"]["minutes"]
+    branch = next(b for b in field["anyOf"] if b.get("type") == "integer") if "anyOf" in field else field
+    assert (branch["minimum"], branch["maximum"]) == (5, 120)
+
+
 def test_one_persons_workout_is_not_anothers(mcp, key, hers):  # noqa: F811
     out = call(mcp, "build_workout", key, minutes=30)
     assert "isn't here" in error(mcp, "build_workout", hers, workout_id=out["workout_id"], save=True)

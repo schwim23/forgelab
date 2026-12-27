@@ -110,7 +110,8 @@ def build_server(auth: Auth | None = None) -> MCPServer:
     @server.tool(title="Build a workout", annotations=SAVES_PLANS)
     def build_workout(
         minutes: Annotated[int | None, Field(ge=MIN_MINUTES, le=MAX_MINUTES, description=(
-            "The whole session, warm-up and cool-down included. Default: their usual for today"))] = None,
+            "The whole session, warm-up and cool-down included. Under 20 minutes they're shorter, and under 6 there are "
+            "none. Default: their usual for today"))] = None,
         location: Annotated[str | None, Field(max_length=80, description=(
             "Which equipment profile, by name or id. Default: the one they start from"))] = None,
         focus: Annotated[Focus | Literal["any"] | None, Field(description="any, the default, lets the coach choose")] = None,
