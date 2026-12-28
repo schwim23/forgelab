@@ -247,8 +247,9 @@ final class VoiceCoach {
     }
 }
 
-/// The audio session as M0 proved it: play and record, the AirPods mic as input, mixed with your
-/// music, which dips only while the coach is talking.
+/// The audio session as M0 proved it: play and record, the AirPods mic as input, mixed with your music.
+/// It stays active for the whole workout, for the mic, so it must never duck: iOS lets other audio back up only when
+/// the session that ducked it is deactivated. The coach's voice has a session of its own for that (Speaker).
 enum AudioRoute {
     static func activate() throws {
         let session = AVAudioSession.sharedInstance()
@@ -258,11 +259,6 @@ enum AudioRoute {
 
     static func deactivate() {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-    }
-
-    /// Ducks other audio while the coach talks, then lets it back up.
-    static func duck(_ on: Bool) {
-        try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default, options: on ? base.union(.duckOthers) : base)
     }
 
     static var output: String {
@@ -276,24 +272,25 @@ enum AudioRoute {
     private static let base: AVAudioSession.CategoryOptions = [.allowBluetoothHFP, .mixWithOthers, .defaultToSpeaker]
 }
 
-/// Says lines with Apple's built-in voice, a short tone before each.
+/// Says lines with Apple's built-in voice, a short tone before each. The voice speaks in a session the system makes for
+/// it, which ducks your music or show while a line is said and lets it back up after, with the mic still listening.
 @MainActor
 final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     var onSpeaking: (Bool) -> Void = { _ in }
-    private let synth = AVSpeechSynthesizer()
+    let synth = AVSpeechSynthesizer()
     private var tone: AVAudioPlayer?
     private let voice = AVSpeechSynthesisVoice(language: "en-US")
 
     override init() {
         super.init()
         synth.delegate = self
+        synth.usesApplicationAudioSession = false
         tone = try? AVAudioPlayer(data: Self.toneData())
         tone?.volume = 0.5
     }
 
     func say(_ line: String) {
         if !synth.isSpeaking {
-            AudioRoute.duck(true)
             onSpeaking(true)
             tone?.currentTime = 0
             tone?.play()
@@ -313,6 +310,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
 
     func stop() {
         synth.stopSpeaking(at: .immediate)
+        tone?.stop()
         onSpeaking(false)
     }
 
@@ -330,7 +328,6 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     private func finished() {
         guard !synth.isSpeaking else { return }
         onSpeaking(false)
-        AudioRoute.duck(false)
     }
 
     /// A 0.12-second 880 Hz tone, as a WAV in memory: the "it's the coach" sound.

@@ -114,6 +114,18 @@ private final class FakeTarget: VoiceTarget {
         #expect(abs(player.duration - 0.12) < 0.01)
     }
 
+    /// The mic's session is active all workout, so if it ducked your music, the music would stay down.
+    @MainActor @Test func theCoachDucksInASessionOfItsOwn() throws {
+        let speaker = Speaker()
+        #expect(!speaker.synth.usesApplicationAudioSession)
+        try AudioRoute.activate()
+        defer { AudioRoute.deactivate() }
+        speaker.say("Ten seconds.")
+        let options = AVAudioSession.sharedInstance().categoryOptions
+        #expect(options.contains(.mixWithOthers) && !options.contains(.duckOthers))
+        speaker.stop()
+    }
+
     @Test func countdownMarks() throws {
         let cards = Card.cards(from: plan())
         let runCard = try #require(cards.first { $0.kind == .run })
