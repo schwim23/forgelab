@@ -316,7 +316,7 @@ A summary card: time, sets and total weight moved, run distance, time in each he
 
 ### Apple Watch
 
-A small companion: heart rate, zone, timer, a small countdown of the timed set or rest beside it, a tap to finish a set, and a wrist tap 5 seconds before each rest ends. It runs the heart-rate session (see Heart rate).
+A small companion: heart rate, zone, timer, a small countdown of the timed set or rest beside it, a tap to finish a set (sent until the iPhone confirms it, and counted once, only for the move the Watch was showing), and a wrist tap 5 seconds before each rest ends. It runs the heart-rate session (see Heart rate).
 
 ## Apple TV and watching shows
 
@@ -385,7 +385,7 @@ Siri can also start, pause, resume and end the workout from the Lock Screen thro
 - **Cues are templates, not model output:** "Bench press, set two, eight to ten at fifty-five", "Ten seconds", "Run: half a mile at seven point five". Fast, consistent and free.
 - **Encouragement and form tips** come from a short list per exercise, varied so they don't repeat.
 - **Voice:** Apple's built-in speech on the phone by default; Piper on Prometheus if you want one consistent custom voice.
-- **Ducking:** your music or podcast on the iPhone dips under the coach automatically.
+- **Ducking:** your music or podcast on the iPhone dips under the coach automatically. The voice has an audio session of its own for this: iOS lets other audio back up only when the session that ducked it ends, and the mic's stays active all workout.
 
 ### Chat with the coach
 

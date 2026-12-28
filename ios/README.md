@@ -75,10 +75,13 @@ The Watch app installs with the iPhone app. If it doesn't, register the Watch on
   this", "how am I doing?". Without them, say "Coach" first, or change that in Settings > Voice. "Next" logs the set
   you're on as shown and goes to the next one; "done" logs it and rests. While the coach is talking, "Coach, pause" (or
   next, resume, skip) cuts in; anything else has to wait until it's finished.
+  Music or a show playing on the phone gets quieter while the coach talks, then comes back up.
   `ForgeLab/Engine/VoiceGrammar.swift` has every command, and `ForgeLabTests/Fixtures/phrases.csv` tests
   them: add phrases it got wrong there.
 - **The Watch** runs the workout that records heart rate and calories, and saves it to Apple Health. It shows the move
-  you're on and, beside the workout's timer, a small countdown while a clock runs. With no
+  you're on and, beside the workout's timer, a small countdown while a clock runs. Its button does what it says: Done
+  set, Start, Next, or Resume when the workout is paused. A tap is sent until the iPhone confirms it, and counts once; if it
+  hasn't arrived after 20 seconds, the button says "Not sent, tap again". With no
   Watch workout, the phone saves it without heart rate. A Watch workout ends with the phone's, with **End**
   on the Watch, after 30 minutes without the iPhone if the phone started it, or after 3 hours.
 
