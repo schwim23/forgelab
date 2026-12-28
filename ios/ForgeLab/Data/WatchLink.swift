@@ -79,16 +79,24 @@ final class WatchLink: NSObject {
         send(.restEnds(end))
     }
 
-    private var lastNow: WatchMessage?
+    /// What the wrist shows. Each gets an id of its own, for the taps made on it.
+    private struct Screen: Equatable { var move: String, detail: String?, button: String }
+    private var lastNow: Screen?
+    private(set) var screen: UUID?
+    private var taps = TapInbox()
 
     /// The move you're on, for the wrist. Sent only when it changes.
-    func now(_ card: Card?, running: Bool) {
+    func now(_ card: Card?, running: Bool, paused: Bool) {
         guard let card else { return }
-        let message = WatchMessage.now(move: card.name, detail: [card.sideLine, card.setLine].compactMap { $0 }.joined(separator: " · ").nilIfEmpty,
-                                       button: card.watchButton(running: running))
-        guard message != lastNow else { return }
-        lastNow = message
-        send(message)
+        let now = Screen(move: card.name, detail: [card.sideLine, card.setLine].compactMap { $0 }.joined(separator: " · ").nilIfEmpty,
+                         button: card.watchButton(running: running, paused: paused))
+        guard now != lastNow else { return }
+        (lastNow, screen) = (now, UUID())
+        if let nowMessage { send(nowMessage) }
+    }
+
+    private var nowMessage: WatchMessage? {
+        lastNow.map { .now(move: $0.move, detail: $0.detail, button: $0.button, screen: screen) }
     }
 
     private var lastClock: WristClock?
@@ -182,8 +190,10 @@ final class WatchLink: NSObject {
         }
     }
 
-    private func attach(_ session: HKWorkoutSession) {
+    func attach(_ session: HKWorkoutSession) {
         self.session = session
+        catchUp?.cancel()
+        catchUp = nil
         session.delegate = self
         problem = nil
         // It dropped out and came back, or started late, after the workout ended here.
@@ -195,10 +205,7 @@ final class WatchLink: NSObject {
             return
         }
         watchSaved = false
-        if let max = log.zones?.maxHR { send(.zones(maxHR: max)) }
-        if let end = lastRestEnd { send(.restEnds(end)) }
-        if let lastNow { send(lastNow) }
-        if let lastClock { send(.clock(lastClock)) }
+        everything.forEach(send)
         waiting?.cancel()
         waiting = Task { [weak self] in
             try? await Task.sleep(for: .seconds(NoHeartRate.patience))
@@ -210,27 +217,71 @@ final class WatchLink: NSObject {
     private func send(_ message: WatchMessage) {
         guard let session else { return }
         let data = message.data
-        Task { try? await session.sendToRemoteWorkoutSession(data: data) }
+        Task {
+            do { try await session.sendToRemoteWorkoutSession(data: data) } catch { sendAgain() }
+        }
     }
 
-    private func received(_ message: WatchMessage) {
+    /// All the Watch needs to show where the workout is.
+    private var everything: [WatchMessage] {
+        [log.zones.map { .zones(maxHR: $0.maxHR) }, .restEnds(lastRestEnd), nowMessage, .clock(lastClock)].compactMap { $0 }
+    }
+
+    private var catchUp: Task<Void, Never>?
+
+    /// Something didn't get through. The Watch would go on showing the last move, so it gets where things stand by
+    /// then, until that arrives. After a disconnect, `attach` does it.
+    private func sendAgain() {
+        guard catchUp == nil, let session else { return }
+        catchUp = Task {
+            for _ in 0..<30 {
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
+                guard self.session === session, phoneRunning() else { break }
+                do {
+                    for message in everything { try await session.sendToRemoteWorkoutSession(data: message.data) }
+                    break
+                } catch { continue }
+            }
+            if !Task.isCancelled { catchUp = nil }
+        }
+    }
+
+    func received(_ message: WatchMessage) {
         switch message {
         case let .pulse(bpm, kcal, at):
             log.add(bpm: bpm, kcal: kcal, at: at)
             if log.current != nil, problem == NoHeartRate.note { problem = nil }
             onPulse()
-        case .doneSet:
-            onDoneSet()
-        case .restEnds, .end, .discard, .zones, .now, .clock:
+        case .doneSet(let tap):
+            guard phoneRunning() else { return }
+            let answer = taps.take(tap, showing: screen)
+            if answer == .act { onDoneSet() }
+            if let tap { send(.gotTap(tap.id)) }
+            // The Watch was behind: show it where the workout is.
+            if answer != .act { everything.forEach(send) }
+        case .restEnds, .end, .discard, .zones, .now, .clock, .gotTap:
             break
         }
     }
 
-    private func ended() {
+    private func isCurrent(_ id: ObjectIdentifier) -> Bool { session.map(ObjectIdentifier.init) == id }
+
+    /// Each reconnection is a session of its own, and news of the old one can come after the new one is here.
+    func ended(_ id: ObjectIdentifier) {
+        guard isCurrent(id) else { return }
         waiting?.cancel()
-        if session != nil { watchSaved = true }
+        watchSaved = true
         if problem == NoHeartRate.note { problem = nil }
         session = nil
+    }
+
+    func disconnected(_ id: ObjectIdentifier) {
+        guard isCurrent(id) else { return }  // it ended, or it's back already: nothing was lost
+        waiting?.cancel()
+        session = nil
+        guard phoneRunning() else { return }
+        problem = "The Watch disconnected. The workout carries on here."
     }
 }
 
@@ -241,21 +292,17 @@ extension WatchLink: HKWorkoutSessionDelegate {
     }
 
     nonisolated func workoutSession(_ s: HKWorkoutSession, didChangeTo to: HKWorkoutSessionState, from: HKWorkoutSessionState, date: Date) {
-        if to == .ended { Task { @MainActor in self.ended() } }
+        let id = ObjectIdentifier(s)
+        if to == .ended { Task { @MainActor in self.ended(id) } }
     }
 
     nonisolated func workoutSession(_ s: HKWorkoutSession, didFailWithError error: Error) {
-        let text = error.localizedDescription
-        Task { @MainActor in self.problem = "Watch: \(text)" }
+        let (id, text) = (ObjectIdentifier(s), error.localizedDescription)
+        Task { @MainActor in if self.isCurrent(id) { self.problem = "Watch: \(text)" } }
     }
 
     nonisolated func workoutSession(_ s: HKWorkoutSession, didDisconnectFromRemoteDeviceWithError error: Error?) {
-        Task { @MainActor in
-            guard self.session != nil else { return }  // it ended: nothing was lost
-            self.waiting?.cancel()
-            self.session = nil
-            guard self.phoneRunning() else { return }
-            self.problem = "The Watch disconnected. The workout carries on here."
-        }
+        let id = ObjectIdentifier(s)
+        Task { @MainActor in self.disconnected(id) }
     }
 }

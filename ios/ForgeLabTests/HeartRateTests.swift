@@ -1,4 +1,5 @@
 import Foundation
+import HealthKit
 import Testing
 @testable import ForgeLab
 
@@ -95,10 +96,17 @@ private func at(_ seconds: Double) -> Date { t0.addingTimeInterval(seconds) }
 
     @Test func messagesBetweenPhoneAndWatchRoundTrip() {
         let messages: [WatchMessage] = [.pulse(bpm: 141, kcal: 88.5, at: t0), .pulse(bpm: nil, kcal: 3, at: t0),
-                                        .restEnds(at(90)), .restEnds(nil), .doneSet, .end, .discard, .zones(maxHR: 188),
-                                        .now(move: "Side plank", detail: "Left side", button: "Start")]
+                                        .restEnds(at(90)), .restEnds(nil), .doneSet(nil), .doneSet(WristTap(screen: UUID())), .gotTap(UUID()),
+                                        .end, .discard, .zones(maxHR: 188),
+                                        .now(move: "Side plank", detail: "Left side", button: "Start", screen: UUID())]
         for m in messages { #expect(WatchMessage.from(m.data) == m) }
         #expect(WatchMessage.from(Data("stop".utf8)) == nil)  // the spike's old message is ignored
+    }
+
+    @Test func anOlderAppOnEitherSideIsStillUnderstood() {
+        #expect(WatchMessage.from(Data(#"{"doneSet":{}}"#.utf8)) == .doneSet(nil))
+        #expect(WatchMessage.from(Data(#"{"now":{"move":"Row","button":"Done set"}}"#.utf8))
+                == .now(move: "Row", detail: nil, button: "Done set", screen: nil))
     }
 
     @Test func theFinishSendsTheHeartRateSummary() throws {
@@ -108,6 +116,109 @@ private func at(_ seconds: Double) -> Date { t0.addingTimeInterval(seconds) }
         let hr = try #require(json["hr"] as? [String: Any])
         #expect(hr["avg_hr"] as? Int == 142)
         #expect(hr["zone_seconds"] as? [Int] == [60, 300, 900, 600, 120])
+    }
+}
+
+/// The button on the wrist: a tap gets to the phone, once, for what the Watch was showing.
+@MainActor @Suite struct WristTaps {
+    @Test func aTapWaitsForItsAnswer() {
+        var out = TapOutbox()
+        let (bench, rest) = (UUID(), UUID())
+        let tap = out.tap(on: bench)
+        #expect(out.waiting == tap && out.tap(on: bench) == tap)  // tapped again: still the same one
+        out.answered(UUID())
+        out.showing(bench)
+        #expect(out.waiting == tap)
+        out.answered(tap.id)
+        #expect(out.waiting == nil)
+        _ = out.tap(on: bench)
+        out.showing(rest)  // the phone moved on
+        #expect(out.waiting == nil)
+    }
+
+    @Test func aTapCountsOnceAndOnlyForItsScreen() {
+        var inbox = TapInbox()
+        let (bench, rest) = (UUID(), UUID())
+        let tap = WristTap(screen: bench)
+        #expect(inbox.take(tap, showing: bench) == .act)
+        #expect(inbox.take(tap, showing: rest) == .again)
+        #expect(inbox.take(WristTap(screen: bench), showing: rest) == .stale)
+        #expect(inbox.take(WristTap(screen: nil), showing: rest) == .act)  // the Watch hasn't heard of a move yet
+        #expect(inbox.take(nil, showing: rest) == .act)  // an older Watch app
+    }
+
+    private func link() -> WatchLink {
+        let link = WatchLink()
+        link.phoneRunning = { true }
+        return link
+    }
+    private func card(_ name: String) -> Card {
+        Card(part: 0, partKind: "strength", step: 0, round: 1, rounds: 1, setNo: 1, sets: 3, kind: .lift, name: name, repsLow: 8)
+    }
+
+    @Test func thePhoneFinishesTheSetOnceHoweverOftenTheTapComes() throws {
+        let link = link()
+        var done = 0
+        link.onDoneSet = { done += 1; link.now(card("Row"), running: false, paused: false) }
+        link.now(card("Bench"), running: false, paused: false)
+        let bench = try #require(link.screen)
+        let tap = WristTap(screen: bench)
+        link.received(.doneSet(tap))
+        #expect(done == 1 && link.screen != bench)
+        link.received(.doneSet(tap))
+        link.received(.doneSet(WristTap(screen: bench)))
+        #expect(done == 1)
+        link.received(.doneSet(WristTap(screen: link.screen)))
+        #expect(done == 2)
+        link.phoneRunning = { false }
+        link.received(.doneSet(nil))
+        #expect(done == 2)
+    }
+
+    @Test func theSameScreenKeepsItsName() {
+        let link = link()
+        link.now(card("Bench"), running: false, paused: false)
+        let first = link.screen
+        link.now(card("Bench"), running: false, paused: false)
+        #expect(link.screen == first)
+        link.now(card("Bench"), running: false, paused: true)
+        #expect(link.screen != first)
+    }
+
+    @Test func whenPausedTheButtonResumesThenStartsThenFinishes() throws {
+        let app = try TestPhone().launch()
+        defer { WorkoutController.clearSaved(app.person) }
+        let plan = PlanShape(focus: "upper", minutes: 10, parts: [.init(kind: "strength", minutes: 10, rounds: 1, steps: [
+            .init(type: .hold, exerciseId: "plank", name: "Plank", seconds: 30),
+            .init(type: .lift, exerciseId: "pushup", name: "Push-up", sets: 1, repsLow: 8, repsHigh: 10),
+        ])])
+        let c = WorkoutController(app: app, workout: Workout(sessionId: UUID(), planId: "p", plan: plan, startedAt: Date()))
+        func button() -> String? { c.workout.current?.watchButton(running: c.workout.isRunning, paused: c.workout.isPaused) }
+        c.pause()
+        #expect(button() == "Resume")
+        c.wristDone()
+        #expect(!c.workout.isPaused && !c.workout.isRunning && button() == "Start")
+        c.wristDone()
+        #expect(c.workout.isRunning && button() == "Done")
+        c.wristDone()
+        #expect(c.workout.current?.name == "Push-up" && button() == "Done set")
+        c.pause()
+        c.wristDone()
+        #expect(c.workout.sets.isEmpty && c.workout.current?.name == "Push-up")
+    }
+
+    @Test func aLateGoodbyeFromTheOldSessionLeavesTheNewOne() throws {
+        let store = HKHealthStore()
+        let old = try HKWorkoutSession(healthStore: store, configuration: WatchLink.configuration)
+        let new = try HKWorkoutSession(healthStore: store, configuration: WatchLink.configuration)
+        let link = link()
+        link.attach(old)
+        link.attach(new)
+        link.disconnected(ObjectIdentifier(old))
+        link.ended(ObjectIdentifier(old))
+        #expect(link.session === new && link.problem == nil)
+        link.disconnected(ObjectIdentifier(new))
+        #expect(!link.connected && link.problem != nil)
     }
 }
 

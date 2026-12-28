@@ -27,7 +27,8 @@ extension Card {
     var doneLabel: String { side.map { "\($0.label) done" } ?? "Done" }
 
     /// The same on the Watch, where one button does whatever comes next.
-    func watchButton(running: Bool) -> String {
+    func watchButton(running: Bool, paused: Bool = false) -> String {
+        if paused { return "Resume" }
         if kind == .rest || kind == .stretch { return isTimed ? "Next" : "Done" }
         if isTimed && !(isPaced && logsReps) { return running ? "Done" : "Start" }
         return side == nil ? "Done set" : doneLabel

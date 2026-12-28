@@ -22,6 +22,14 @@ final class WatchWorkout: NSObject {
     private(set) var move: String?
     private(set) var detail: String?
     private(set) var button = "Done set"
+    /// Which of the phone's screens that is, for the taps made on it.
+    private var screen: UUID?
+    private var taps = TapOutbox()
+    /// Sends a tap until the phone answers.
+    private var delivering: Task<Void, Never>?
+    /// About a tap that's taking its time or didn't arrive, in place of the button's words.
+    private(set) var tapNote: String?
+    private var mirroring = false
     /// The clock of the set or rest you're on.
     private(set) var clock: WristClock?
     private(set) var startedAt: Date?
@@ -95,7 +103,8 @@ final class WatchWorkout: NSObject {
 
     private func begin(at start: Date) {
         (heartRate, calories, zone) = (nil, nil, nil)
-        (move, detail, button, clock) = (nil, nil, "Done set", nil)
+        (move, detail, button, clock, screen) = (nil, nil, "Done set", nil, nil)
+        dropTap()
         (running, startedAt, state) = (true, start, "Running")
         collectingSince = Date()
         (mirrored, lostSince) = (false, Date())
@@ -111,7 +120,9 @@ final class WatchWorkout: NSObject {
 
     /// Without the phone in reach the workout still runs here.
     private func mirror() async {
-        guard let session else { return }
+        guard let session, !mirroring else { return }
+        mirroring = true
+        defer { mirroring = false }
         do {
             try await session.startMirroringToCompanionDevice()
             mirrored = true
@@ -166,6 +177,7 @@ final class WatchWorkout: NSObject {
         defer { ending = false }
         haptic?.cancel()
         keeper?.cancel()
+        dropTap()
         session.end()  // first, so the Watch can sleep even if saving fails
         do {
             try await builder.endCollection(at: Date())
@@ -189,16 +201,46 @@ final class WatchWorkout: NSObject {
 
     func doneSet() {
         WKInterfaceDevice.current().play(.click)
-        send(.doneSet)
+        let tap = taps.tap(on: screen)
+        tapNote = nil
+        delivering?.cancel()
+        delivering = Task {
+            let start = Date()
+            while !Task.isCancelled, taps.waiting == tap {
+                if Date().timeIntervalSince(start) >= TapOutbox.patience {
+                    taps.clear()
+                    tapNote = "Not sent, tap again"
+                    WKInterfaceDevice.current().play(.failure)
+                    return
+                }
+                if !mirrored { Task { await mirror() } }
+                // An iPhone app from before taps were confirmed names no screen and never answers: sent is all there is.
+                send(.doneSet(tap)) { if tap.screen == nil { self.answered(tap.id) } }
+                try? await Task.sleep(for: .seconds(TapOutbox.every))
+                if !Task.isCancelled, taps.waiting == tap { tapNote = "Sending…" }
+            }
+        }
     }
 
-    private func send(_ message: WatchMessage) {
+    private func answered(_ id: UUID) {
+        taps.answered(id)
+        if taps.waiting == nil { dropTap() }
+    }
+
+    private func dropTap() {
+        delivering?.cancel()
+        taps.clear()
+        tapNote = nil
+    }
+
+    private func send(_ message: WatchMessage, sent: @escaping @MainActor () -> Void = {}) {
         guard let session else { return }
         let (data, id) = (message.data, ObjectIdentifier(session))
         Task {
             do {
                 try await session.sendToRemoteWorkoutSession(data: data)
                 if self.session === session { lostSince = nil }
+                sent()
             } catch { disconnected(id) }
         }
     }
@@ -236,8 +278,14 @@ final class WatchWorkout: NSObject {
         case .zones(let max):
             zones = HeartZones(maxHR: max)
             if let heartRate { zone = zones?.zone(heartRate) }
-        case let .now(move, detail, button):
-            (self.move, self.detail, self.button) = (move, detail, button)
+        case let .now(move, detail, button, screen):
+            if screen != self.screen {
+                taps.showing(screen)
+                if taps.waiting == nil { dropTap() }
+            }
+            (self.move, self.detail, self.button, self.screen) = (move, detail, button, screen)
+        case .gotTap(let id):
+            answered(id)
         case .clock(let clock):
             self.clock = clock
         case .pulse, .doneSet:

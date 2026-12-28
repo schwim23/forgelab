@@ -7,14 +7,17 @@ enum WatchMessage: Codable, Equatable, Sendable {
     case pulse(bpm: Double?, kcal: Double?, at: Date)
     /// Phone → Watch: the current rest ends at this time (nil: no rest running). The Watch taps your wrist 5 s before.
     case restEnds(Date?)
-    /// Watch → phone: you tapped Done on the wrist; log the set as suggested.
-    case doneSet
+    /// Watch → phone: you tapped the button on the wrist; do what it says. Nil from a Watch app from before taps were confirmed.
+    case doneSet(WristTap?)
+    /// Phone → Watch: that tap arrived, so stop sending it.
+    case gotTap(UUID)
     /// Phone → Watch: the workout's over; end and save it to Health.
     case end
     /// Phone → Watch: the workout's over and the phone already saved it (the Watch was out of reach): end, save nothing.
     case discard
     /// Phone → Watch: the move on the phone's screen ("Side plank", "Left side · Set 1 of 3") and what its button does.
-    case now(move: String, detail: String?, button: String)
+    /// `screen` names this one, so a tap says what it was for; nil from an app from before that.
+    case now(move: String, detail: String?, button: String, screen: UUID?)
     /// Phone → Watch: the clock of the set or rest you're on; nil with none. A Watch app from before this ignores it.
     case clock(WristClock?)
     /// Phone → Watch, at the start: max heart rate from Settings, for the zone on the wrist.
@@ -22,6 +25,49 @@ enum WatchMessage: Codable, Equatable, Sendable {
 
     var data: Data { (try? JSONEncoder().encode(self)) ?? Data() }
     static func from(_ data: Data) -> WatchMessage? { try? JSONDecoder().decode(WatchMessage.self, from: data) }
+}
+
+/// One tap of the button on the wrist. It's sent until the phone confirms it, so it can arrive twice, or late.
+struct WristTap: Codable, Equatable, Sendable {
+    var id = UUID()
+    /// What the Watch was showing (WatchMessage.now).
+    var screen: UUID?
+}
+
+/// The Watch's side of a tap: the one still waiting for the phone's answer.
+struct TapOutbox: Equatable, Sendable {
+    /// How often it's sent again, and when to give up and say so.
+    static let every: TimeInterval = 2
+    static let patience: TimeInterval = 20
+
+    private(set) var waiting: WristTap?
+
+    /// Tapping again while one waits sends the same one again: it's still one tap to the phone.
+    mutating func tap(on screen: UUID?) -> WristTap {
+        if let waiting, waiting.screen == screen { return waiting }
+        let tap = WristTap(screen: screen)
+        waiting = tap
+        return tap
+    }
+
+    mutating func answered(_ id: UUID) { if waiting?.id == id { waiting = nil } }
+    /// The phone went on to something else, so the tap has nothing left to do.
+    mutating func showing(_ screen: UUID?) { if waiting?.screen != screen { waiting = nil } }
+    mutating func clear() { waiting = nil }
+}
+
+/// The phone's side: each tap counts once, and only for what the Watch was showing. Otherwise one that
+/// arrives late would finish the next set.
+struct TapInbox: Sendable {
+    enum Answer: Equatable { case act, again, stale }
+    private var seen: [UUID] = []
+
+    mutating func take(_ tap: WristTap?, showing screen: UUID?) -> Answer {
+        guard let tap else { return .act }
+        if seen.contains(tap.id) { return .again }
+        seen = seen.suffix(19) + [tap.id]
+        return tap.screen == nil || tap.screen == screen ? .act : .stale
+    }
 }
 
 /// The countdown beside the workout's timer on the wrist. The Watch counts down to a time by itself, so the phone sends

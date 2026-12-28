@@ -94,7 +94,7 @@ struct WatchView: View {
                 }
             }
             if workout.running {
-                Button(workout.button) { workout.doneSet() }
+                Button(workout.tapNote ?? workout.button) { workout.doneSet() }
                     .tint(Color(red: 1.0, green: 0.42, blue: 0.17))
                 Button("End") { ending = true }.font(.footnote).buttonStyle(.plain).foregroundStyle(.secondary).padding(.top, 2)
             } else {

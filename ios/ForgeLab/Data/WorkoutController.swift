@@ -31,7 +31,7 @@ final class WorkoutController: VoiceTarget {
     func attach() {
         UIApplication.shared.isIdleTimerDisabled = true
         app?.liveActivity.start(workout)
-        app?.watch.now(workout.current, running: workout.isRunning)
+        app?.watch.now(workout.current, running: workout.isRunning, paused: workout.isPaused)
         app?.watch.clock(workout.wristClock(at: Date()))
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
@@ -73,9 +73,10 @@ final class WorkoutController: VoiceTarget {
         return cut
     }
 
-    /// Done on the wrist: starts a waiting clock, or finishes what's on the screen.
+    /// The button on the wrist (`watchButton`): resumes, starts a waiting clock, or finishes what's on the screen.
     func wristDone() {
-        if let card = workout.current, card.isTimed, !workout.isRunning { startClock() }
+        if workout.isPaused { resume() }
+        else if let card = workout.current, card.isTimed, !workout.isRunning { startClock() }
         else if let card = workout.current, card.isPaced, !card.logsReps { next() }
         else { done(reps: nil, weight: nil) }
     }
@@ -152,7 +153,7 @@ final class WorkoutController: VoiceTarget {
         }
         app.liveActivity.update(workout, heartRate: heartRate, heartZone: heartZone.map(String.init))
         app.cast.update(workout.activityState(at: now, heartRate: heartRate, heartZone: heartZone.map(String.init)), focus: workout.focus)
-        app.watch.now(workout.current, running: workout.isRunning)
+        app.watch.now(workout.current, running: workout.isRunning, paused: workout.isPaused)
         app.watch.clock(workout.wristClock(at: now))
         // The Watch taps your wrist 5 seconds before a running rest ends.
         let resting = workout.current?.kind == .rest && !workout.isPaused
