@@ -83,7 +83,7 @@ The Watch app installs with the iPhone app. If it doesn't, register the Watch on
   set, Start, Next, or Resume when the workout is paused. A tap is sent until the iPhone confirms it, and counts once; if it
   hasn't arrived after 20 seconds, the button says "Not sent, tap again". With no
   Watch workout, the phone saves it without heart rate. A Watch workout ends with the phone's, with **End**
-  on the Watch, after 30 minutes without the iPhone if the phone started it, or after 3 hours.
+  on the Watch (the phone keeps telling it until it has, and again when it's back in reach), after 30 minutes without the iPhone if the phone started it, or after 3 hours.
 
 ## When something's wrong
 

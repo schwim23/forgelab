@@ -112,7 +112,9 @@ final class AppModel {
         watch.phoneRunning = { [weak self] in self?.workout.map { !$0.workout.isFinished } ?? false }
         watch.onPulse = { [weak self] in self?.workout?.pulse() }
         watch.onDoneSet = { [weak self] in self?.workout?.wristDone() }
+        watch.onOver = { [weak self] in self?.watchAccount.send(over: $0) }
         if token != nil || me != nil { restoreWorkout() }
+        if !watch.phoneRunning() { watchAccount.send(over: watch.over) }  // closed before the Watch was told
         getPhotos()
     }
 
@@ -739,6 +741,7 @@ final class AppModel {
             startVoice()
             if watchOn {
                 try? await loadSettings()
+                guard workout?.workout.sessionId == id, watch.phoneRunning() else { return }  // ended already
                 await watch.start(maxHR: settings?.maxHr.map(Double.init))
             }
         }
@@ -764,11 +767,11 @@ final class AppModel {
     /// Throws away a session ended almost as soon as it began. It may be on the server already, so it's deleted there.
     func discardWorkout() {
         guard let id = workout?.sessionId, workout?.summarySaved == false else { return }
-        watch.discardPhoneSave()
         queue.delete(session: id)
         travelSessions[id] = nil
         save("travelSessions", travelSessions)
         closeWorkout()
+        watch.discard()
     }
 
     func closeWorkout() {

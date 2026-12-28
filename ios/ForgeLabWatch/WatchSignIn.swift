@@ -33,11 +33,18 @@ final class WatchSignIn: NSObject {
 extension WatchSignIn: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
         let news = WatchAccount.read(session.receivedApplicationContext)  // what came while the app was closed
-        Task { @MainActor in self.heard(news) }
+        let over = WorkoutOver.read(session.receivedApplicationContext)
+        Task { @MainActor in
+            self.heard(news)
+            if let over { WatchWorkout.shared.phoneFinished(over) }
+        }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
-        let news = WatchAccount.read(context)
-        Task { @MainActor in self.heard(news) }
+        let (news, over) = (WatchAccount.read(context), WorkoutOver.read(context))
+        Task { @MainActor in
+            self.heard(news)
+            if let over { WatchWorkout.shared.phoneFinished(over) }
+        }
     }
 }

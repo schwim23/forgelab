@@ -93,6 +93,30 @@ struct WristClock: Codable, Equatable, Sendable {
     }
 }
 
+/// The phone's last workout is over. Sent beside the account, with WatchConnectivity, as the mirrored session may be down
+/// just when the workout ends: this one arrives whenever the Watch can be reached.
+struct WorkoutOver: Codable, Equatable, Sendable {
+    var finishedAt: Date
+    /// The phone saved it, or it was discarded: the Watch saves nothing.
+    var dropped: Bool
+
+    private static let key = "over"
+
+    /// Adds this to what the Watch is told; a new context replaces the whole of the last one.
+    static func add(_ over: WorkoutOver?, to context: [String: Any]) -> [String: Any] {
+        var context = context
+        context[key] = over.flatMap { try? JSONEncoder().encode($0) }
+        return context
+    }
+
+    static func read(_ context: [String: Any]) -> WorkoutOver? {
+        (context[key] as? Data).flatMap { try? JSONDecoder().decode(WorkoutOver.self, from: $0) }
+    }
+
+    /// Does it end the workout the Watch started then? Never one started later, as this can be old news.
+    func ends(startedAt: Date, fromPhone: Bool) -> Bool { fromPhone && startedAt < finishedAt }
+}
+
 /// When the Watch's workout should stop by itself. A running workout session keeps the Watch awake and its
 /// heart-rate sensor on, so one that outlives the phone's workout drains the battery.
 enum WatchLife {

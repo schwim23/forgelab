@@ -29,7 +29,8 @@ final class WatchWorkout: NSObject {
     private var delivering: Task<Void, Never>?
     /// About a tap that's taking its time or didn't arrive, in place of the button's words.
     private(set) var tapNote: String?
-    private var mirroring = false
+    /// When mirroring was last asked for: it takes a moment, and asking again meanwhile doesn't help.
+    private var askedToMirror: Date?
     /// The clock of the set or rest you're on.
     private(set) var clock: WristClock?
     private(set) var startedAt: Date?
@@ -39,12 +40,12 @@ final class WatchWorkout: NSObject {
     /// A start or a recovery is under way (the Health sheet can keep one waiting), so a second start,
     /// from the phone or the Start button, doesn't replace its session.
     private var starting = false
-    private var ending = false
     /// Max heart rate for zones, from the phone's Settings via the start message; Apple's zones otherwise.
     var zones: HeartZones?
     private var haptic: Task<Void, Never>?
     /// While a workout runs: gets the phone back if it dropped out, and stops a forgotten workout.
     private var keeper: Task<Void, Never>?
+    /// The phone has been heard from since the link was last lost. Only that proves there is one.
     private var mirrored = false
     /// Since when nothing gets through to the phone. watchOS doesn't report a phone app that died, so
     /// failed sends count too, and so does a phone that never answered.
@@ -107,7 +108,7 @@ final class WatchWorkout: NSObject {
         dropTap()
         (running, startedAt, state) = (true, start, "Running")
         collectingSince = Date()
-        (mirrored, lostSince) = (false, Date())
+        (mirrored, lostSince, askedToMirror) = (false, Date(), nil)
         keeper?.cancel()
         keeper = Task { [weak self] in
             while !Task.isCancelled {
@@ -120,13 +121,11 @@ final class WatchWorkout: NSObject {
 
     /// Without the phone in reach the workout still runs here.
     private func mirror() async {
-        guard let session, !mirroring else { return }
-        mirroring = true
-        defer { mirroring = false }
+        guard let session, askedToMirror.map({ Date().timeIntervalSince($0) > 10 }) ?? true else { return }
+        askedToMirror = Date()
         do {
             try await session.startMirroringToCompanionDevice()
-            mirrored = true
-            collected()  // this can succeed with no phone there: only a message getting through proves it
+            collected()  // this can succeed with no phone there; the phone answers with where it is (WatchLink.attach)
         } catch {
             log.error("Mirroring: \(error.localizedDescription, privacy: .public)")
         }
@@ -146,7 +145,7 @@ final class WatchWorkout: NSObject {
     }
 
     fileprivate func disconnected(_ id: ObjectIdentifier) {
-        guard let session, ObjectIdentifier(session) == id, running, !ending else { return }
+        guard let session, ObjectIdentifier(session) == id, running else { return }
         if mirrored { log.info("iPhone out of reach") }
         (mirrored, lostSince) = (false, lostSince ?? Date())
     }
@@ -172,9 +171,11 @@ final class WatchWorkout: NSObject {
     /// `stopped`: why, when watchOS ended it rather than you.
     /// `save` is off when the phone already saved this workout.
     func end(stopped: String? = nil, save: Bool = true) async {
-        guard let session, let builder, running, !ending else { return }
-        ending = true
-        defer { ending = false }
+        guard let session, let builder, running else { return }
+        // Over at once on the screen: saving can take a while, and a new workout may start meanwhile.
+        (running, self.session, self.builder, startedAt, needsPhone) = (false, nil, nil, nil, false)
+        state = save ? "Saving…" : "Ended"
+        defer { withExtendedLifetime(session) {} }  // kept until it's saved
         haptic?.cancel()
         keeper?.cancel()
         dropTap()
@@ -182,19 +183,24 @@ final class WatchWorkout: NSObject {
         do {
             try await builder.endCollection(at: Date())
             if save { _ = try await builder.finishWorkout() } else { builder.discardWorkout() }
-            state = stopped.map { "Stopped: \($0). Saved to Health." } ?? "Saved to Health"
+            guard !running else { return }
+            state = !save ? "Ended on iPhone" : stopped.map { "Stopped: \($0). Saved to Health." } ?? "Saved to Health"
         } catch {
             log.error("Save: \(error.localizedDescription, privacy: .public)")
-            state = "Couldn't save: \(error.localizedDescription)"
+            if !running { state = "Couldn't save: \(error.localizedDescription)" }
         }
-        (running, self.session, self.builder, startedAt) = (false, nil, nil, nil)
-        needsPhone = false
+    }
+
+    /// The phone's workout is over, heard by the other way (WatchSignIn) in case its session didn't say so.
+    func phoneFinished(_ over: WorkoutOver) {
+        guard running, let startedAt, over.ends(startedAt: startedAt, fromPhone: needsPhone) else { return }
+        Task { await end(save: !over.dropped) }
     }
 
     /// The session failed or watchOS ended it (another app started a workout): stop, so the timer
     /// doesn't count on over a workout that no longer collects anything.
     fileprivate func stopped(_ id: ObjectIdentifier, _ reason: String) {
-        guard let session, ObjectIdentifier(session) == id, !ending else { return }
+        guard let session, ObjectIdentifier(session) == id else { return }
         log.error("Session stopped: \(reason, privacy: .public)")
         if running { Task { await end(stopped: reason) } } else { state = "Failed: \(reason)" }
     }

@@ -1,5 +1,6 @@
 import HealthKit
 import Observation
+import UIKit
 
 /// The phone's side of the Watch workout: starting the Watch app with the session, the mirrored
 /// HKWorkoutSession it sends heart rate and calories over, and what the phone sends back (rest end
@@ -18,6 +19,8 @@ final class WatchLink: NSObject {
     /// Called on the main actor with each update, and when Done is tapped on the wrist.
     var onPulse: () -> Void = {}
     var onDoneSet: () -> Void = {}
+    /// The workout's over (nil: a new one started), for the Watch by the other way there (WatchAccountLink).
+    var onOver: (WorkoutOver?) -> Void = { _ in }
     /// Is a workout running on this phone? A Watch workout that turns up without one may be left over.
     var phoneRunning: () -> Bool = { false }
     /// The Watch ended this workout itself and saved it, so the phone doesn't save it again.
@@ -46,9 +49,11 @@ final class WatchLink: NSObject {
         healthLine = nil
         watchSaved = false
         (phoneSave, keptByWatch) = (nil, false)
+        onOver(nil)
         guard HKHealthStore.isHealthDataAvailable() else { return }
         do {
             await authorize()
+            guard phoneRunning() else { return }  // ended already: the Watch would start one nobody ends
             try await store.startWatchApp(toHandle: Self.configuration)
             problem = nil
         } catch {
@@ -119,10 +124,14 @@ final class WatchLink: NSObject {
         (Self.lastFinish, Self.savedHere) = (end, false)
         if session != nil || watchSaved {
             stopWatch()
+            tellOver()
             keptByWatch = true
             healthLine = "Saved to Apple Health by your Watch"
         } else if UserDefaults.standard.flag("watchEnabled") {  // off only in the UI test: no Health sheet
-            saving = Task { await saveOnPhone(start: start, end: end) }
+            saving = Task {
+                await saveOnPhone(start: start, end: end)
+                tellOver()  // now it's known who saves
+            }
         }
         guard let s = log.summary else { return nil }
         return Schemas.HrIn(avgHr: s.avg, maxHr: s.max, kcalActive: s.kcal, zoneSeconds: s.zoneSeconds)
@@ -148,8 +157,20 @@ final class WatchLink: NSObject {
         }
     }
 
-    /// Takes the phone's own save back out of Apple Health.
-    func discardPhoneSave() {
+    private func tellOver() { onOver(over) }
+
+    /// The last workout here, if it's over.
+    var over: WorkoutOver? { Self.lastFinish.map { WorkoutOver(finishedAt: $0, dropped: Self.savedHere) } }
+
+    /// Takes the phone's own save back out of Apple Health, and has a Watch still going save nothing.
+    func discard() {
+        Task {
+            await saving?.value
+            guard !phoneRunning() else { return }  // a new one has started since
+            Self.savedHere = true
+            if session != nil { stopWatch(.discard) }
+            tellOver()
+        }
         Task {
             await saving?.value
             guard let phoneSave else { return }
@@ -165,7 +186,7 @@ final class WatchLink: NSObject {
         return config
     }
 
-    /// When the last workout here ended, and whether the phone saved it: kept on disk, as the Watch can
+    /// When the last workout here ended, and whether the phone saved it (or it was discarded): kept on disk, as the Watch can
     /// come back after the app was closed.
     private static var lastFinish: Date? {
         get { UserDefaults.standard.object(forKey: "watchLastFinish") as? Date }
@@ -176,17 +197,45 @@ final class WatchLink: NSObject {
         set { UserDefaults.standard.set(newValue, forKey: "watchSavedHere") }
     }
 
-    /// Tells the Watch to end, a few times if it doesn't get through: a missed one leaves its workout running.
+    private var stopping: Task<Void, Never>?
+    var isStopping: Bool { stopping != nil }
+
+    /// Tells the Watch to end until its session has ended: a message can be sent and still not arrive.
     private func stopWatch(_ message: WatchMessage = .end) {
         guard let session else { return }
         let data = message.data
-        Task {
-            for _ in 0..<5 {
-                if (try? await session.sendToRemoteWorkoutSession(data: data)) != nil { return }
+        stopping?.cancel()
+        // The phone is often put away right after End.
+        var background = UIBackgroundTaskIdentifier.invalid
+        let done = {
+            UIApplication.shared.endBackgroundTask(background)
+            background = .invalid
+        }
+        background = UIApplication.shared.beginBackgroundTask { MainActor.assumeIsolated { done() } }
+        stopping = Task {
+            defer { done() }
+            for _ in 0..<5 where !Task.isCancelled && isCurrent(ObjectIdentifier(session)) && session.state != .ended {
+                try? await session.sendToRemoteWorkoutSession(data: data)
                 try? await Task.sleep(for: .seconds(2))
-                if session.state == .ended { return }
             }
-            session.stopActivity(with: Date())  // the Watch ends and saves when it sees this
+            guard !Task.isCancelled else { return }
+            // The Watch ends and saves when it sees this.
+            if isCurrent(ObjectIdentifier(session)), session.state != .ended { session.stopActivity(with: Date()) }
+            stopping = nil
+        }
+    }
+
+    /// The Watch is still in a workout that's over here.
+    private var watchIsLeftOver: Bool {
+        guard let session else { return false }
+        return WatchLife.isLeftOver(sessionStart: session.startDate ?? Date(), lastFinish: Self.lastFinish, phoneRunning: phoneRunning())
+    }
+
+    private func stopLeftOver() {
+        guard !isStopping else { return }
+        Task {
+            await saving?.value  // whether the Watch should save depends on how that went
+            if watchIsLeftOver, !isStopping { stopWatch(Self.savedHere ? .discard : .end) }
         }
     }
 
@@ -197,12 +246,10 @@ final class WatchLink: NSObject {
         session.delegate = self
         problem = nil
         // It dropped out and came back, or started late, after the workout ended here.
-        if WatchLife.isLeftOver(sessionStart: session.startDate ?? Date(), lastFinish: Self.lastFinish, phoneRunning: phoneRunning()) {
-            Task {
-                await saving?.value  // whether the Watch should save depends on how that went
-                stopWatch(Self.savedHere ? .discard : .end)
-            }
-            return
+        if watchIsLeftOver {
+            stopping?.cancel()  // that was for its last session
+            stopping = nil
+            return stopLeftOver()
         }
         watchSaved = false
         everything.forEach(send)
@@ -250,6 +297,7 @@ final class WatchLink: NSObject {
     func received(_ message: WatchMessage) {
         switch message {
         case let .pulse(bpm, kcal, at):
+            if watchIsLeftOver { return stopLeftOver() }  // it missed the end
             log.add(bpm: bpm, kcal: kcal, at: at)
             if log.current != nil, problem == NoHeartRate.note { problem = nil }
             onPulse()

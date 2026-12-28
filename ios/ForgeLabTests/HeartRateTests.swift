@@ -222,6 +222,62 @@ private func at(_ seconds: Double) -> Date { t0.addingTimeInterval(seconds) }
     }
 }
 
+/// End, or End and Discard, on the phone also ends the Watch's workout, whatever the link is doing.
+@MainActor @Suite(.serialized) struct EndingOnTheWatch {
+    @Test func theOtherWayThereCarriesTheEndBesideTheAccount() {
+        let account = WatchAccount(token: "t", userId: 2, name: "Bo")
+        let over = WorkoutOver(finishedAt: at(600), dropped: true)
+        let context = WorkoutOver.add(over, to: WatchAccount.context(account))
+        #expect(WatchAccount.read(context) == .signedIn(account) && WorkoutOver.read(context) == over)
+        #expect(PropertyListSerialization.propertyList(context, isValidFor: .binary))
+        #expect(WorkoutOver.read(WorkoutOver.add(nil, to: context)) == nil)
+
+        let link = WatchAccountLink()
+        link.send(token: nil, me: nil)
+        link.send(over: over)
+        link.send(token: nil, me: nil)  // the account again: the end isn't lost
+        #expect(link.latest.flatMap(WorkoutOver.read) == over)
+    }
+
+    @Test func onlyTheWorkoutThatEndedIsEnded() {
+        let over = WorkoutOver(finishedAt: at(600), dropped: false)
+        #expect(over.ends(startedAt: at(0), fromPhone: true))
+        #expect(!over.ends(startedAt: at(601), fromPhone: true))  // the next one
+        #expect(!over.ends(startedAt: at(0), fromPhone: false))  // started on the wrist
+    }
+
+    @Test func thePhoneKeepsAtItUntilTheWatchHasEnded() async throws {
+        var running = true
+        var told: [WorkoutOver?] = []
+        let link = WatchLink()
+        link.phoneRunning = { running }
+        link.onOver = { told.append($0) }
+        let session = try HKWorkoutSession(healthStore: HKHealthStore(), configuration: WatchLink.configuration)
+        link.attach(session)
+        let end = Date()
+        running = false
+        _ = link.finish(start: end.addingTimeInterval(-120), end: end)
+        #expect(link.isStopping && told.last == WorkoutOver(finishedAt: end, dropped: false))
+
+        link.discard()
+        while told.count < 2 { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(link.isStopping && told.last == WorkoutOver(finishedAt: end, dropped: true))
+
+        link.ended(ObjectIdentifier(session))
+        while link.isStopping { try await Task.sleep(for: .milliseconds(50)) }
+
+        // It comes back, still going.
+        let again = try HKWorkoutSession(healthStore: HKHealthStore(), configuration: WatchLink.configuration)
+        running = true
+        link.attach(again)
+        running = false
+        #expect(!link.isStopping)
+        link.received(.pulse(bpm: 90, kcal: 1, at: Date()))
+        while !link.isStopping { try await Task.sleep(for: .milliseconds(5)) }
+        link.ended(ObjectIdentifier(again))
+    }
+}
+
 @Suite struct Switches {
     @Test func aSwitchIsOnUnlessSetOffEvenFromALaunchArgument() throws {
         let d = try #require(UserDefaults(suiteName: "SwitchTests"))
