@@ -126,6 +126,24 @@ private final class FakeTarget: VoiceTarget {
         speaker.stop()
     }
 
+    @MainActor @Test func theAudioTraceSaysWhenTheMusicStopped() throws {
+        let file = URL.temporaryDirectory.appending(path: "trace-\(UUID().uuidString).txt")
+        defer { try? FileManager.default.removeItem(at: file) }
+        var music = true
+        let trace = AudioTrace(file: file, otherPlaying: { music })
+        func lines() throws -> [Substring] { try String(contentsOf: file, encoding: .utf8).split(separator: "\n") }
+        trace.note("session active")
+        trace.check()
+        #expect(try lines().count == 1)  // nothing changed
+        music = false
+        trace.check()
+        trace.check()
+        let now = try lines()
+        #expect(now.count == 2 && now[0].contains("PLAYING | session active") && now[1].contains("silent | other audio stopped"))
+        for _ in 0..<(AudioTrace.longest + 10) { trace.note("coach speaks") }
+        #expect(try lines().count == AudioTrace.longest)
+    }
+
     @Test func countdownMarks() throws {
         let cards = Card.cards(from: plan())
         let runCard = try #require(cards.first { $0.kind == .run })

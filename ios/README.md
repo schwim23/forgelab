@@ -96,6 +96,9 @@ The Watch app installs with the iPhone app. If it doesn't, register the Watch on
 - **Voice does nothing:** the line under the top bar of the Workout screen shows the mic, how loud it hears
   you, the words, and in orange what's stopping it. For more, open Console on the Mac, pick the iPhone and
   filter on the subsystem `com.schwim23.forgelab`.
+- **Music stops during a workout:** the app keeps a short trace of the last one, with when other audio stopped and what the
+  coach's audio was doing (nothing said or heard is in it). With the iPhone paired to this Mac:
+  `xcrun devicectl device copy from --device <id> --domain-type appDataContainer --domain-identifier com.schwim23.forgelab.app --source Library/Caches/audio-trace.txt --destination audio-trace.txt`
 
 ## Tests
 

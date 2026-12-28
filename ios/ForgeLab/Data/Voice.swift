@@ -71,6 +71,7 @@ final class VoiceCoach {
         speaker.onSpeaking = { [weak self] speaking in
             guard let self else { return }
             self.speaking = speaking
+            AudioTrace.shared.note(speaking ? "coach speaks" : "coach done")
             if !speaking { self.gate.finishedSpeaking(route: self.route, at: Date()) }
             self.updateMute()
         }
@@ -133,6 +134,7 @@ final class VoiceCoach {
         guard !on else { return }
         self.controller = controller
         tracker = CueTracker()
+        AudioTrace.shared.begin()
         do {
             try AudioRoute.activate()
         } catch {
@@ -172,6 +174,7 @@ final class VoiceCoach {
             }
         }
         await listener.start()
+        AudioTrace.shared.note("listener started: \(listener.running ? "mic open" : "no mic")")
         guard on else { return }  // turned off while it was starting
         gate = VoiceGate()
         readRoute()
@@ -193,6 +196,7 @@ final class VoiceCoach {
         await listener.stop()
         speaker.stop()
         AudioRoute.deactivate()
+        AudioTrace.shared.end()
         (on, status, heard, said, partial, level, passedOver) = (false, "Voice off", nil, nil, nil, 0, nil)
         lines = Utterances()
     }
@@ -201,6 +205,7 @@ final class VoiceCoach {
         guard let controller else { return }
         controller.tick()  // the clocks move on with the screen hidden or the phone locked
         level = listener.level
+        AudioTrace.shared.check()
         // A line the transcriber hasn't finalized yet, but that has stopped changing: act on it now.
         if !overItself, let line = lines.due(at: Date()) {
             partial = nil
@@ -251,10 +256,12 @@ final class VoiceCoach {
 /// It stays active for the whole workout, for the mic, so it must never duck: iOS lets other audio back up only when
 /// the session that ducked it is deactivated. The coach's voice has a session of its own for that (Speaker).
 enum AudioRoute {
-    static func activate() throws {
+    @MainActor static func activate() throws {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playAndRecord, mode: .default, options: base)
+        AudioTrace.shared.note("category set")
         try session.setActive(true)
+        AudioTrace.shared.note("session active")
     }
 
     static func deactivate() {
@@ -270,6 +277,66 @@ enum AudioRoute {
     }
 
     private static let base: AVAudioSession.CategoryOptions = [.allowBluetoothHFP, .mixWithOthers, .defaultToSpeaker]
+}
+
+/// When other apps' audio stops during a workout, and what the coach's audio was doing just then: iOS doesn't tell an app
+/// it interrupted another. The last workout's only, in Caches/audio-trace.txt on the phone; nothing said or heard is in it.
+@MainActor
+final class AudioTrace {
+    static let shared = AudioTrace(file: URL.cachesDirectory.appending(path: "audio-trace.txt"))
+    static let longest = 400
+
+    private let file: URL
+    private let otherPlaying: () -> Bool
+    private var lines: [String] = []
+    private var was: Bool?
+    private var observers: [NSObjectProtocol] = []
+
+    init(file: URL, otherPlaying: @escaping () -> Bool = { AVAudioSession.sharedInstance().isOtherAudioPlaying }) {
+        (self.file, self.otherPlaying) = (file, otherPlaying)
+    }
+
+    func begin() {
+        end()
+        (lines, was) = ([], nil)
+        let center = NotificationCenter.default
+        observers = [
+            center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { n in
+                let reason = n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt ?? 0
+                MainActor.assumeIsolated { AudioTrace.shared.note("route changed, reason \(reason)") }
+            },
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { n in
+                let type = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt ?? 0
+                MainActor.assumeIsolated { AudioTrace.shared.note(type == 1 ? "we were interrupted" : "our interruption ended") }
+            },
+        ]
+        note("voice starts")
+    }
+
+    func end() {
+        guard !observers.isEmpty else { return }
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+        note("voice off")
+        was = nil
+    }
+
+    func note(_ step: String) {
+        guard lines.count < Self.longest else { return }
+        let other = otherPlaying()
+        was = other
+        let session = AVAudioSession.sharedInstance()
+        let route = (session.currentRoute.inputs + session.currentRoute.outputs).map(\.portType.rawValue).joined(separator: "+")
+        lines.append("\(Date().formatted(.iso8601.time(includingFractionalSeconds: true))) other audio \(other ? "PLAYING" : "silent") | \(step) | "
+                     + "\(session.category.rawValue) options \(session.categoryOptions.rawValue) | \(route)")
+        try? Data(lines.joined(separator: "\n").utf8).write(to: file, options: .atomic)
+    }
+
+    /// Between steps: a line only when other audio stopped or came back.
+    func check() {
+        guard let was, otherPlaying() != was else { return }
+        note(was ? "other audio stopped" : "other audio came back")
+    }
 }
 
 /// Says lines with Apple's built-in voice, a short tone before each. The voice speaks in a session the system makes for
@@ -433,7 +500,9 @@ final class VoiceListener {
         engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: nil, block: Self.tap(box, format, feed))
         do {
             engine.prepare()
+            AudioTrace.shared.note("engine ready")
             try engine.start()
+            AudioTrace.shared.note("engine started")
         } catch {
             await stop()
             return onStatus("Mic: \(error.localizedDescription)")
