@@ -1,3 +1,5 @@
-// The Forge Lab server this build talks to: Prometheus over Tailscale (`tailscale serve` on 8443).
-// (The $() stops // starting a comment.)
-FORGE_SERVER = https:/$()/prometheus.tail76c495.ts.net:8443
+// The Forge Lab server this build talks to, over Tailscale (`tailscale serve` on 8443). Empty: the app says it has none.
+// Yours goes in Server.local.xcconfig next to this file (git-ignored), with one line; the $() stops // starting a comment:
+// FORGE_SERVER = https:/$()/<machine>.<tailnet>.ts.net:8443
+FORGE_SERVER =
+#include? "Server.local.xcconfig"

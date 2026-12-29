@@ -61,4 +61,4 @@ them back to it. For a lost phone, Settings > Phones signed in signs it out.
 | Change the API | `make openapi` in `server/`, then `ios/generate-api.sh` |
 | Know why the planner did that | [docs/DESIGN.md](docs/DESIGN.md), and `server/app/planner/` |
 
-`.env`, backups, the off-site keys and your signing team are git-ignored. Keep it that way.
+`.env`, backups, the off-site keys, your server's address and your signing team are git-ignored. Keep it that way.

@@ -5,7 +5,7 @@ import OpenAPIURLSession
 
 typealias Schemas = Components.Schemas
 
-/// Where the server is (from Config/Server.xcconfig, through Info.plist) and how to talk to it.
+/// Where the server is (from Config/Server.local.xcconfig, through Info.plist) and how to talk to it.
 enum Server {
     static var url: URL? {
         #if DEBUG
@@ -80,7 +80,7 @@ enum APIError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .noServer: "This build has no server address. Set FORGE_SERVER in ios/Config/Server.xcconfig."
+        case .noServer: "This build has no server address. Set FORGE_SERVER in ios/Config/Server.local.xcconfig."
         case .noToken: "You're signed out. Sign in again."
         case .status(401): "You're signed out. Sign in again."
         case .status(422): "Prometheus couldn't use that. Check what you typed."

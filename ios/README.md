@@ -15,7 +15,8 @@ Spikes/           an old test app, not part of Forge Lab
 
 1. Make `ios/Team.xcconfig` (git-ignored) with one line: `DEVELOPMENT_TEAM = <your team ID>`. Sign in with
    Apple needs a paid team.
-2. Check the server's address in `Config/Server.xcconfig`.
+2. Make `ios/Config/Server.local.xcconfig` (git-ignored) with your server's address, on one line:
+   `FORGE_SERVER = https:/$()/<machine>.<tailnet>.ts.net:8443`. The `$()` has to stay: `//` would start a comment.
 3. Open `ForgeLab.xcodeproj`, pick the **ForgeLab** scheme and your iPhone, and Run. Xcode registers the app
    and its capabilities the first time.
 4. On the phone, turn Tailscale on, then sign in with Apple. The first time you also need an invite code

@@ -50,6 +50,7 @@ final class TestPhone {
     private static var kept: [ModelContainer] = []
 
     init() throws {
+        setenv("FORGE_SERVER", "http://prometheus.test", 1)  // the fake answers; a build without Server.local.xcconfig has no address
         container = try ModelContainer(for: Outbox.self, Cached.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         Self.kept.append(container)  // a flush may outlive the test that started it
         defaults = UserDefaults(suiteName: "test-\(UUID().uuidString)")!

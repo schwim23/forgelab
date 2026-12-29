@@ -36,7 +36,7 @@ tailscale serve --bg --https=8443 http://127.0.0.1:8081
 ```
 
 The address is `https://<machine>.<tailnet>.ts.net:8443`; the app takes it from
-`ios/Config/Server.xcconfig`.
+`ios/Config/Server.local.xcconfig`, which git ignores (ios/README.md, "Install it").
 
 ## Deploy
 

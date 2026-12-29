@@ -48,6 +48,8 @@ Mike's own words and the question they answer.
 **In the code**
 - **Sign in with Apple is the only sign-in.** `AUTH_DEV_LOGIN` is for throwaway test servers only.
 - **Nothing personal is hard-coded.** Goals, speeds, class names and equipment are per person or household, in the database.
+  The repo is public: nobody's weight, goals or full name in docs either, and the server's address only in the
+  git-ignored `ios/Config/Server.local.xcconfig`. A new clone or worktree needs its own copy to build for a phone.
 - **One person never sees another's data.** A new route goes in `server/tests/api/test_isolation.py`.
 - **Exercise photos** are for signed-in people only, never through the MCP server.
 

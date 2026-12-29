@@ -1,16 +1,16 @@
 # Home gym coach app: design and training plan
 
-Dec 16, 2026 · @Mike Schwimmer
+Dec 16, 2026
 
 This is the original design, written for one person. The goals, pace zones, class names and 12-week
-program below are now that person's settings, not part of the app; everyone in the house has their own
+program below are examples: everyone in the house has their own, in their settings
 (server/README.md, "Working on the code").
 
 ## Summary
 
 Build a personal coach for the basement gym: pick a focus and a time (30, 45 or 60 minutes) and get a hybrid session where lifting, short treadmill runs and stretching are one guided flow, run by voice through AirPods, with heart rate from the Apple Watch while Netflix or another app plays on the Apple TV.
 
-What it serves: getting stronger and dropping 10 to 15 lb by March 2027, around one Alpha Fit class a week and 3 to 5 sessions total.
+What it serves: getting stronger and fitter, around one group class a week and 3 to 5 sessions total.
 
 Design principles:
 
@@ -18,7 +18,7 @@ Design principles:
 - **Deterministic core, LLM at the edges.** Session building, progression and timing are plain Python rules on Prometheus. Language models only turn loose speech into commands, write coaching lines and answer chat.
 - **Home server first.** Everything runs in a container on Prometheus, reached over Tailscale. The only cloud call is an optional LLM for chat and weekly reviews.
 - **Works when the server doesn't.** The iPhone keeps today's session and logs locally, then syncs.
-- **Your existing rules carry over.** Warm-ups, finishers and intervals go on the treadmill; the Peloton only appears as a full 20, 30 or 45 minute class; the scheduling rules from [Mike's Weekly Workout Plan](https://claude.ai/artifact/A6YvCELJ31DVMmkoTNmnYy) become planner rules.
+- **Your existing rules carry over.** Warm-ups, finishers and intervals go on the treadmill; the Peloton only appears as a full 20, 30 or 45 minute class; the scheduling rules from your weekly workout plan become planner rules.
 
 ## What the research says about hybrid sessions
 
@@ -26,17 +26,17 @@ Lifting and cardio in the same 30 to 60 minutes works for strength and fat loss,
 
 | Question | What the evidence says | What the app does with it |
 | --- | --- | --- |
-| How often and how much to lift | Train each major muscle group at least twice a week; 2 to 3 sets per exercise builds strength; about 10 sets per muscle group per week for size. Machines and free weights work equally well, and going to failure isn't needed ([ACSM 2026 update](https://acsm.org/resistance-training-guidelines-update-2026/?)). | Rotation hits every muscle group twice a week counting Alpha Fit. Main lifts get 3 to 4 sets, stopping 1 to 3 reps short of failure. |
+| How often and how much to lift | Train each major muscle group at least twice a week; 2 to 3 sets per exercise builds strength; about 10 sets per muscle group per week for size. Machines and free weights work equally well, and going to failure isn't needed ([ACSM 2026 update](https://acsm.org/resistance-training-guidelines-update-2026/?)). | Rotation hits every muscle group twice a week counting a group class. Main lifts get 3 to 4 sets, stopping 1 to 3 reps short of failure. |
 | Does cardio hurt strength | Maximal strength and muscle size are mostly not compromised, and the order within a session made no difference ([Lundberg et al. 2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC9474354)). In men, lower-body strength gains were blunted (SMD -0.43) and explosive strength was blunted across groups ([Huiberts et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10933151)). Running hurt type I fiber growth where cycling didn't, in a small sample. | Runs inside circuits stay short (0.25 to 0.5 mi). On leg days the heavy squat or hinge comes first and runs are shorter. The Peloton class is the leg-friendly cardio option. |
 | Intervals or steady cardio for fat loss | Fat loss was the same for interval and steady training, but intervals took about 9 minutes of work per session against 38 for steady. Exercise alone cut only about 0.2 kg of fat versus controls, so diet drives the scale ([Steele et al. 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8619923)). | Intervals fill short sessions; steady cardio fills easy days. The app shows protein and calorie trends from the food log next to training. |
-| Protein | Gains in lean mass plateau around 1.6 g of protein per kg of body weight per day (95% CI 1.03 to 2.20) ([Morton et al. 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC5867436/)). | At 203 to 205 lb (about 92 kg) that's roughly 150 g of protein a day, and it matters even more in a calorie deficit. |
+| Protein | Gains in lean mass plateau around 1.6 g of protein per kg of body weight per day (95% CI 1.03 to 2.20) ([Morton et al. 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC5867436/)). | At 165 lb (75 kg), say, that's 120 g of protein a day, and it matters even more in a calorie deficit. |
 | Stretching | Static stretching right before effort cut performance by 3.7% on average, more when held 60 seconds or longer per muscle; with dynamic movement afterwards the effect was negligible ([Behm et al. 2016](https://pubmed.ncbi.nlm.nih.gov/26642915/)). | Dynamic warm-up on the treadmill and floor; held stretches of 30 seconds go at the end of every session. |
 
-Your own pace zones set every run speed. Alpha Fit is total body, so the planner counts it as a full-body day that also works your legs.
+Your own pace zones set every run speed. A group class is total body, so the planner counts it as a full-body day that also works your legs.
 
 ## Focus rotation and progression
 
-Four focus areas rotate so that, with Alpha Fit counted as a full-body session, every muscle group is trained twice a week; core and a treadmill run are part of every session.
+Four focus areas rotate so that, with a group class counted as a full-body session, every muscle group is trained twice a week; core and a treadmill run are part of every session.
 
 | Focus | Strength slots | Circuit slots | Cardio baked in |
 | --- | --- | --- | --- |
@@ -71,17 +71,17 @@ Each focus is a set of movement slots, and the app fills every slot from a pool 
 
 ### Your run pace zones
 
-Every treadmill segment uses one of your zones, and the run formats rotate through the week the same way the lifts do.
+Every treadmill segment uses one of your zones, and the run formats rotate through the week the same way the lifts do. These are the ones a new person starts with.
 
 | Zone | Speed | Where the app uses it |
 | --- | --- | --- |
-| Walk | about 3.5 mph | Recovery between intervals, incline walks. The cool-down walk is 3.0 |
-| Easy | 6.0 to 7.0 mph | Warm-up jog, longer steady runs |
-| Moderate | 7.2 to 7.6 mph | Runs inside circuits (0.25 to 0.5 mi), tempo blocks |
-| Hard | 8.3 to 8.8 mph | Intervals of 30 seconds to 2 minutes, 0.25 mi repeats |
-| Very hard or sprint | 10 to 11 mph | 15 to 30 second sprints with a full walk recovery |
+| Walk | 3.0 to 3.4 mph | Recovery between intervals, incline walks, the cool-down |
+| Easy | 4.2 to 5.0 mph | Warm-up jog, longer steady runs |
+| Moderate | 5.2 to 5.8 mph | Runs inside circuits (0.25 to 0.5 mi), tempo blocks |
+| Hard | 6.4 to 7.0 mph | Intervals of 30 seconds to 2 minutes, 0.25 mi repeats |
+| Very hard or sprint | 7.5 to 8.5 mph | 15 to 30 second sprints with a full walk recovery |
 
-Sprints come at most once a week and never the day before Alpha Fit. Hard and sprint work starts in phase 2 and phase 3, as the roadmap below shows.
+Sprints come at most once a week and never the day before a group class. Hard and sprint work starts in phase 2 and phase 3, as the roadmap below shows.
 
 ### How a session is built
 
@@ -132,8 +132,8 @@ go to more stretches.
 
 ### Planner rules
 
-1. **Pick the focus.** Recommend the focus whose muscles were trained longest ago, counting Alpha Fit as full body. You can override with one tap or by saying it.
-2. **Respect recovery.** Keep the plan page rules: 48 hours between Lower and another leg-heavy session (Alpha Fit counts as one), no intervals the day before Alpha Fit, no more than two hard days in a row, one full rest day a week.
+1. **Pick the focus.** Recommend the focus whose muscles were trained longest ago, counting a group class as full body. You can override with one tap or by saying it.
+2. **Respect recovery.** Keep the plan page rules: 48 hours between Lower and another leg-heavy session (a group class counts as one), no intervals the day before a group class, no more than two hard days in a row, one full rest day a week.
 3. **Fill the slots.** For each slot in the focus, pick a move from its pool by the variety rules above, skipping anything you did in the last 7 days.
 4. **Pick the weights.** Double progression per move: each exercise has a rep range; when every set hits the top with about 2 reps in reserve, the next session adds 5 lb on lower-body lifts and 2.5 to 5 lb on upper-body lifts.
 5. **Pick the run pace.** Each run segment gets one of your zones. The app starts at the low end of the zone and moves 0.1 to 0.2 mph inside it: if heart rate stays in heart-rate zone 5 for two segments in a row it offers slower, and if it stays in heart-rate zone 3 on a hard segment it offers faster. It never leaves your pace zone without asking.
@@ -156,7 +156,7 @@ change the length; nothing else does.
 | Main: pairs | 7:00 | Two pairs of compound lifts, two sets each, 8 to 12 reps, stopping with 2 left |
 | Main: bursts | 7:00 | Three 20-second bursts, very hard, 1:40 easy between. Treadmill or bike at the person's own sprint and easy paces, the speed called 10 seconds early; or squat jumps, thrusters, burpees and skaters |
 | Main: circuit | 7:00 | Four moves, 40 seconds on and 20 off, then the first three again |
-| Cool-down | 1:00 | A walk at 3.0 mph, then one stretch |
+| Cool-down | 1:00 | A walk, then one stretch |
 
 - **Which main part:** from the goals. Strength: pairs. Endurance: bursts. Burning calories, all three or none: the
   circuit. Bursts give way to the circuit the day before a class or within 7 days of a sprint. Any can be picked.
@@ -201,15 +201,15 @@ Away from home the same planner builds the session from what the hotel has.
 - **Equipment profiles.** Home is a saved profile, `home`, shared by the household: what the gym has, by name and as a checklist, with the exact weights its dumbbells make. Only the household's owner can change it. Travel profiles are the same kind of checklist of generic kit: dumbbells with their range and step (say 5 to 50 lb by 5), a cable machine, a Smith machine, a treadmill, a bike, a flat or adjustable bench, bands. Bodyweight is always there. Each catalog move maps to the kit it needs (PowerBlock moves need any dumbbells, FT2 cable and lat-bar moves a cable machine, Smith moves a Smith machine), and bodyweight and band moves tagged for travel fill every slot, so even a room-only profile has a move for every muscle group. Home plans never use the travel-only moves.
 - **Session request.** Pick a profile and a length (20, 30, 45 or 60 minutes). The builder uses only that profile's moves and keeps everything else: the five-part structure, the slot rules, variety and the 7-day rule, the two-station limit, recovery rules, and a warm-up and cool-down with stretches. Cardio stays in the same zones and times: on the treadmill if there is one, otherwise as bike intervals ("Bike, steady, for 4 minutes") or bodyweight intervals ("High knees and jumping jacks"). PowerBlock moves show as plain dumbbell moves.
 - **Quick setup.** Describe the gym in a sentence ("dumbbells 5 to 50, two treadmills, a spin bike, a cable crossover") and the coach maps it to the checklist; the server checks it like any checklist (dumbbell range sanity, known items only) and lists anything it couldn't place, such as kettlebells or an elliptical. Without the coach, or when its answer fails the checks, a keyword reader does the same job. Either way you confirm the checklist before it's saved, and you can always fill the checklist by hand.
-- **Progress.** Travel sessions count toward the week: recovery (a hotel leg day still blocks legs for 48 hours), variety, Alpha Fit spacing, history and reviews all see them. Weights stay apart: a home plan's weights read only home sets, so hotel dumbbells never move home progression, and personal bests compare home with home and each hotel with itself. A travel plan reads that profile's own sets; for a dumbbell move it hasn't done there yet it starts from the home weight, snapped to the hotel's rack and capped at its heaviest pair. Cable weights start blank on a new profile, since stacks differ.
+- **Progress.** Travel sessions count toward the week: recovery (a hotel leg day still blocks legs for 48 hours), variety, group class spacing, history and reviews all see them. Weights stay apart: a home plan's weights read only home sets, so hotel dumbbells never move home progression, and personal bests compare home with home and each hotel with itself. A travel plan reads that profile's own sets; for a dumbbell move it hasn't done there yet it starts from the home weight, snapped to the hotel's rack and capped at its heaviest pair. Cable weights start blank on a new profile, since stacks differ.
 
-### 12 weeks to March
+### A 12-week program
 
-Three four-week phases, each ending in a lighter week, starting Monday, December 21, 2026 and ending Sunday, March 14, 2027.
+Three four-week phases, each ending in a lighter week.
 
-*Diagram: Twelve weeks to March: three 4-week phases, each ending with a light week (roadmap · 12 weeks, Dec 21 2026 to Mar 14 2027)*
+*Diagram: three 4-week phases, each ending with a light week (roadmap · 12 weeks)*
 
-Each phase lowers the reps, raises the load and moves the hardest runs up a pace zone, and every fourth week drops volume by about a third so you arrive at March fresh enough to retest.
+Each phase lowers the reps, raises the load and moves the hardest runs up a pace zone, and every fourth week drops volume by about a third so you end it fresh enough to retest.
 
 ## Sample sessions
 
@@ -217,54 +217,54 @@ Three sessions the app might generate in phase 1, built only from your gym; "2 i
 
 ### Upper, 30 minutes (your example, built out)
 
-1. **Warm-up, 4 min:** treadmill walk 1 min at 3.5 mph and easy jog at 6.0 mph, then 5 inchworms, 10 light face pulls on the FT2, and a light ramp set of 8 on the bench press.
+1. **Warm-up, 4 min:** treadmill walk 1 min and easy jog, then 5 inchworms, 10 light face pulls on the FT2, and a light ramp set of 8 on the bench press.
 2. **Hybrid circuit, 3 rounds, about 20 min:**
    - PowerBlock bench press, 8 to 10 reps, 2 in reserve
    - FT2 lat pulldown, 10 to 12 reps
    - Crunch, 15 reps
-   - Treadmill 0.5 mi at 7.5 mph, moderate (4 minutes), then straight back to the bench
-3. **Cool-down, 6 min:** walk at 3.0 mph, then a minute each: chest stretch, lat stretch holding the FT2 frame, cross-body shoulder stretch, quad stretch.
+   - Treadmill 0.5 mi, moderate, then straight back to the bench
+3. **Cool-down, 6 min:** walk, then a minute each: chest stretch, lat stretch holding the FT2 frame, cross-body shoulder stretch, quad stretch.
 
 Total running: 1.5 mi.
 
-The next Upper day hits the same muscles with new moves: Smith incline press, close-grip pulldown, cable crunch, and 0.5 mi at 7.3 mph.
+The next Upper day hits the same muscles with new moves: Smith incline press, close-grip pulldown, cable crunch, and another 0.5 mi.
 
 ### Lower, 45 minutes
 
-1. **Warm-up, 5 min:** treadmill walk 1 min and incline walk at 3.5 mph and 8 percent, then the world's greatest stretch, 10 leg swings each side, 10 glute bridges, and a light ramp set of 8 on the Smith squat.
+1. **Warm-up, 5 min:** treadmill walk 1 min and incline walk, then the world's greatest stretch, 10 leg swings each side, 10 glute bridges, and a light ramp set of 8 on the Smith squat.
 2. **Strength block, 18 min:**
    - Smith squat, 4 sets of 6 to 8, 2 in reserve, 2 min rest; dead bug 8 each side during each rest
    - PowerBlock Romanian deadlift, 3 sets of 8 to 10; Pallof press 10 each side during each rest
-3. **Hybrid circuit, 2 rounds, 14 min:** reverse lunge 8 each leg, cable pull-through 12, plank 40 seconds, treadmill 0.25 mi at 7.4 mph, moderate (about 2 minutes).
-4. **Finisher, 2 min:** treadmill walk at 3.5 mph and 8 percent incline.
-5. **Cool-down, 6 min:** walk at 3.0 mph, then 30 seconds each side: hip flexor stretch, hamstring stretch on the bench, figure-4 glute stretch, quad stretch.
+3. **Hybrid circuit, 2 rounds, 14 min:** reverse lunge 8 each leg, cable pull-through 12, plank 40 seconds, treadmill 0.25 mi, moderate.
+4. **Finisher, 2 min:** treadmill incline walk.
+5. **Cool-down, 6 min:** walk, then 30 seconds each side: hip flexor stretch, hamstring stretch on the bench, figure-4 glute stretch, quad stretch.
 
-The next Lower day keeps the Smith squat and Romanian deadlift for their second week, and the circuit becomes Bulgarian split squat, PowerBlock hip thrust, side plank and 0.25 mi at 7.4 mph.
+The next Lower day keeps the Smith squat and Romanian deadlift for their second week, and the circuit becomes Bulgarian split squat, PowerBlock hip thrust, side plank and 0.25 mi.
 
 ### Full body, 60 minutes (weekend)
 
-1. **Warm-up, 6 min:** treadmill walk at 3.5 mph, jog at 6.0 mph and 30 seconds at 7.2 mph, then 4 moves such as inchworms, T-spine turns and hip hinges, and a light ramp set of 8 on the bench press.
+1. **Warm-up, 6 min:** treadmill walk, easy jog and 30 seconds at a moderate pace, then 4 moves such as inchworms, T-spine turns and hip hinges, and a light ramp set of 8 on the bench press.
 2. **Strength block, 30 min:**
    - Smith bench press 4 sets of 6 to 8, paired with seated cable row 4 sets of 8 to 10
    - PowerBlock goblet squat 3 sets of 10, paired with PowerBlock overhead press 3 sets of 8 to 10
    - PowerBlock farmer carry, 3 trips of about 40 steps
-3. **Hybrid circuit, 2 rounds, 12 min:** cable woodchop 10 each side, side plank 30 seconds each side, treadmill 0.25 mi at 7.5 mph, moderate.
-4. **Finisher, 6 min:** 3 rounds of 1 min hard at 8.3 to 8.5 mph and 1 min walking at 3.5 mph. In phase 3 this becomes 4 rounds of 20 seconds at 10 mph and 70 seconds walking.
-5. **Cool-down, 6 min:** walk 1 min at 3.0 mph, then held stretches for chest, lats, hips and hamstrings.
+3. **Hybrid circuit, 2 rounds, 12 min:** cable woodchop 10 each side, side plank 30 seconds each side, treadmill 0.25 mi, moderate.
+4. **Finisher, 6 min:** 3 rounds of 1 min hard and 1 min walking. In phase 3 this becomes 4 rounds of a 20 second sprint and 70 seconds walking.
+5. **Cool-down, 6 min:** walk 1 min, then held stretches for chest, lats, hips and hamstrings.
 
 ### A sample week
 
 | Day | Session | Hard day? |
 | --- | --- | --- |
-| Monday | Upper, 30 min | Yes |
-| Tuesday | Rest or a 30 minute walk | No |
-| Wednesday | Lower, 45 min | Yes |
-| Thursday | Easy 30 minute Peloton class or incline walk | No |
-| Friday | Alpha Fit class | Yes |
-| Saturday | Full body, 60 min | Yes |
-| Sunday | Rest | No |
+| 1 | Upper, 30 min | Yes |
+| 2 | Rest or a 30 minute walk | No |
+| 3 | Lower, 45 min | Yes |
+| 4 | Easy 30 minute Peloton class or incline walk | No |
+| 5 | Group class | Yes |
+| 6 | Full body, 60 min | Yes |
+| 7 | Rest | No |
 
-When Alpha Fit lands on another day, the planner reshuffles around it using the plan page's class-day table.
+When a group class lands on another day, the planner reshuffles around it using the plan page's class-day table.
 
 ## iPhone experience
 
@@ -274,7 +274,7 @@ The iPhone is the remote and the brain in your pocket: you build the session the
 
 | Tab | What's on it |
 | --- | --- |
-| Today | Recommended session (focus, time, why), readiness note from the morning, this week's dots (done, planned, Alpha Fit) |
+| Today | Recommended session (focus, time, why), readiness note from the morning, this week's dots (done, planned, group class) |
 | Build | The Peloton-strength-style picker |
 | Coach | Chat with the coach, plus voice notes it took during workouts |
 | Health | The latest daily numbers from Apple Health, activities from every app, and a chart for each number |
@@ -305,7 +305,7 @@ One screen, readable from the floor:
 
 - **Top:** current part and time left in the session.
 - **Center:** the move in large type, set 2 of 3, target reps and weight, and what comes next.
-- **Ring:** rest countdown or run countdown ("0.5 mi at 7.5 mph, 2:41 left").
+- **Ring:** rest countdown or run countdown ("0.5 mi at 5.5 mph, 2:41 left").
 - **Bottom strip:** heart rate, zone color, active calories.
 - **Buttons, for when voice isn't handy:** Done set, weight and reps steppers, Swap, Skip, Pause.
 
@@ -405,8 +405,8 @@ The coach is a layer on top of the planner, never a replacement for it. It is th
 
 | Job | What the coach does | What the rules still decide |
 | --- | --- | --- |
-| Shaping the day | You give time, soreness, energy, focus (or "any") and a short note; the coach picks a focus, an intensity and moves from the catalog, by id, with a one-line reason | Every id must be in the catalog, active, not banned or resting, on a slot that focus trains, and compound if it's a main lift. Your named focus wins; no leg-heavy day inside 48 hours; no "harder" on low energy or before Alpha Fit. Picks go to the planner as preferences, so the 14-day hold, the 7-day rule, the two-station limit, pattern variety and the time budget still apply, and sets, reps, weights and progression are the rules' |
-| Progress review | After each workout and every Sunday evening, it reads the logged numbers (weights, reps, reserve, effort, energy, heart rate, soreness, your notes, body weight, Alpha Fit and Peloton) and writes a headline, what's improving, what's stalled and what to change. Reviews are stored for the app to show | Nothing; it only writes text, and its suggestions are checked separately |
+| Shaping the day | You give time, soreness, energy, focus (or "any") and a short note; the coach picks a focus, an intensity and moves from the catalog, by id, with a one-line reason | Every id must be in the catalog, active, not banned or resting, on a slot that focus trains, and compound if it's a main lift. Your named focus wins; no leg-heavy day inside 48 hours; no "harder" on low energy or before a group class. Picks go to the planner as preferences, so the 14-day hold, the 7-day rule, the two-station limit, pattern variety and the time budget still apply, and sets, reps, weights and progression are the rules' |
+| Progress review | After each workout and every Sunday evening, it reads the logged numbers (weights, reps, reserve, effort, energy, heart rate, soreness, your notes, body weight, group class and Peloton) and writes a headline, what's improving, what's stalled and what to change. Reviews are stored for the app to show | Nothing; it only writes text, and its suggestions are checked separately |
 | Plan suggestions | Up to three per review: add weight, swap a stuck move, or an easier week | Add weight is valid only if double progression already says so, and shows the rules' weight (snapped and capped for the PowerBlocks); accepting it changes nothing. A swap needs the rules to see the move stalled (3 sessions at one weight without topping out) and a replacement from the same slot; accepting rests the move 14 days and prefers the replacement. An easier week is refused within 21 days of the last one; accepting makes standard plans easier for 7 days. Each is checked again when you accept it |
 
 **Fallbacks.** With no key, the coach off, a timeout (`COACH_TIMEOUT_S`, default 25 s), a network or API error, a refusal, or an answer that fails the schema or names mostly unknown moves, the same request gets the plain rules plan or a rules review. Every plan records which path built it (`built_by`: `ai` or `rules`) and why it fell back, and the server log says the same. A failed review never blocks finishing a workout.
@@ -438,7 +438,7 @@ iPhones have no heart-rate sensor. An iPhone-only workout gets heart rate only f
 ### How it's used
 
 - **During the session:** zone color on every screen; "How am I doing?" answers from it; run speed suggestions follow it (Planner rule 5).
-- **Across sessions:** weekly training load, so a heavy Alpha Fit week leads to a lighter Saturday.
+- **Across sessions:** weekly training load, so a heavy class week leads to a lighter day after it.
 - **Calories:** shown, but treated as rough. Apple's estimate for strength work is less certain than for running, so the fat-loss view leans on the weight trend and the food log, not burned calories.
 - **Stress:** mid-workout heart rate shows effort, not stress. Readiness is the stress signal. It makes a standard day easier when it's low; you can overrule it.
 
@@ -524,7 +524,7 @@ Prometheus is your GMKtec M7 Ultra mini PC (you confirmed it on Dec 16): an AMD 
 
 - **Light services:** api, planner, Postgres, session hub, feed and pyatv barely load it.
 - **Speech:** faster-whisper's small model on the CPU is quick enough for the odd clip the phone can't parse, and Piper's voice needs no GPU.
-- **Coach:** a small model like the Gemma 4 E4B in your MikeGPT stack can write recaps on the CPU, but chat answers would take several seconds, so chat and weekly reviews call the Claude API, with the local model as a setting you can try.
+- **Coach:** a small model like the Gemma 4 E4B on the server can write recaps on the CPU, but chat answers would take several seconds, so chat and weekly reviews call the Claude API, with the local model as a setting you can try.
 - **Video:** if you add Jellyfin later, keep files in formats the Apple TV plays directly, since converting video on the fly is heavy on this CPU.
 
 ### Network
@@ -553,7 +553,7 @@ Prometheus is your GMKtec M7 Ultra mini PC (you confirmed it on Dec 16): an AMD 
 
 ### How it connects to what you have
 
-- **[Mike's Weekly Workout Plan](https://claude.ai/artifact/A6YvCELJ31DVMmkoTNmnYy):** its rules become planner rules; Strength A and B become seed templates.
+- **Your weekly workout plan:** its rules become planner rules; Strength A and B become seed templates.
 - **Open Wearables on Prometheus:** not used for readiness after all. The app reads Apple Health itself, so it works for each person in the household with nothing else to run.
 - **The workout, food and mood log page:** the app's feed keeps workouts flowing into this channel; food and protein stay on that page, and the app's History tab can show the protein trend once the page exports it.
 
@@ -563,14 +563,14 @@ Start with three quick tests of the riskiest assumptions, then build in five pha
 
 | Phase | What you build | Done when |
 | --- | --- | --- |
-| 0. Three tests | (1) Watch workout mirrored to iPhone with live heart rate. (2) SpeechAnalyzer through AirPods with the treadmill running at 7.5 mph. (3) pyatv on Prometheus pausing and resuming Netflix on the Apple TV, with the soundbar on and the coach heard through AirPods Pro in transparency mode | You know which of the three hold up; the audio setup is chosen |
+| 0. Three tests | (1) Watch workout mirrored to iPhone with live heart rate. (2) SpeechAnalyzer through AirPods with the treadmill running. (3) pyatv on Prometheus pausing and resuming Netflix on the Apple TV, with the soundbar on and the coach heard through AirPods Pro in transparency mode | You know which of the three hold up; the audio setup is chosen |
 | 1. iPhone and planner | Docker stack (api, planner, db), exercise library for your equipment, Build screen, in-workout screen, button logging, template voice cues | You finish a 30-minute Upper session guided only by the phone |
 | 2. Voice and Watch | Voice grammar, on-device model for loose commands, Watch app with heart rate, zones and calories, Live Activity, summary card | You finish a session without touching the phone |
 | 3. Apple TV | tvOS Coach mode on the session hub for sessions without a show, plus pyatv pause and resume of Netflix on cue | You watch a Netflix episode through a 45-minute session |
-| 4. Coach | Server side built early (see "The AI coach on the server"): day shaping, session and weekly reviews with checked suggestions, body weight log. Still to do: Chat tab, readiness check from Open Wearables data, feed to this channel | The Sunday review plans your next week around Alpha Fit |
+| 4. Coach | Server side built early (see "The AI coach on the server"): day shaping, session and weekly reviews with checked suggestions, body weight log. Still to do: Chat tab, readiness check from Open Wearables data, feed to this channel | The Sunday review plans your next week around your class |
 | 5. Extras | Jellyfin for your own library, push notifications, the floating panel experiment | As wanted |
 
-Install on your own devices from Xcode with your developer account, or through TestFlight as you did for the Shadowlawn Cup app. No App Store review is needed for personal use.
+Install on your own devices from Xcode with your developer account, or through TestFlight. No App Store review is needed for personal use.
 
 ## Sources
 
