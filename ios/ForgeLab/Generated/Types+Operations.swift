@@ -3943,7 +3943,7 @@ internal enum Operations {
             }
         }
     }
-    /// Save days of heart data (sending a day again replaces it)
+    /// Save days of numbers from Apple Health (sending a day again replaces it)
     ///
     /// - Remark: HTTP `POST /heart/days`.
     /// - Remark: Generated from `#/paths//heart/days/post(add_heart_days_heart_days_post)`.
@@ -4279,6 +4279,421 @@ internal enum Operations {
             /// - Throws: An error if `self` is not `.ok`.
             /// - SeeAlso: `.ok`.
             internal var ok: Operations.GetHeartTrendsHeartTrendsGet.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Every daily number from Apple Health over time
+    ///
+    /// - Remark: HTTP `GET /heart/daily`.
+    /// - Remark: Generated from `#/paths//heart/daily/get(get_daily_stats_heart_daily_get)`.
+    internal enum GetDailyStatsHeartDailyGet {
+        internal static let id: Swift.String = "get_daily_stats_heart_daily_get"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/heart/daily/GET/query`.
+            internal struct Query: Sendable, Hashable {
+                /// How far back; all of it by default. Up to 92 days a point is a day, beyond that a week
+                ///
+                /// - Remark: Generated from `#/paths/heart/daily/GET/query/days`.
+                internal var days: Swift.Int?
+                /// - Remark: Generated from `#/paths/heart/daily/GET/query/MetricPayload`.
+                internal enum MetricPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case restingHr = "resting_hr"
+                    case hrv = "hrv"
+                    case vo2Max = "vo2_max"
+                    case avgHr = "avg_hr"
+                    case maxHr = "max_hr"
+                    case steps = "steps"
+                    case activeKcal = "active_kcal"
+                    case exerciseMin = "exercise_min"
+                    case walkRunMi = "walk_run_mi"
+                    case respiratoryRate = "respiratory_rate"
+                    case weightLb = "weight_lb"
+                }
+                /// Only these; all of them by default
+                ///
+                /// - Remark: Generated from `#/paths/heart/daily/GET/query/metric`.
+                internal typealias MetricPayload = [Operations.GetDailyStatsHeartDailyGet.Input.Query.MetricPayloadPayload]
+                /// Only these; all of them by default
+                ///
+                /// - Remark: Generated from `#/paths/heart/daily/GET/query/metric`.
+                internal var metric: Operations.GetDailyStatsHeartDailyGet.Input.Query.MetricPayload?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - days: How far back; all of it by default. Up to 92 days a point is a day, beyond that a week
+                ///   - metric: Only these; all of them by default
+                internal init(
+                    days: Swift.Int? = nil,
+                    metric: Operations.GetDailyStatsHeartDailyGet.Input.Query.MetricPayload? = nil
+                ) {
+                    self.days = days
+                    self.metric = metric
+                }
+            }
+            internal var query: Operations.GetDailyStatsHeartDailyGet.Input.Query
+            /// - Remark: Generated from `#/paths/heart/daily/GET/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetDailyStatsHeartDailyGet.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetDailyStatsHeartDailyGet.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.GetDailyStatsHeartDailyGet.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            internal init(
+                query: Operations.GetDailyStatsHeartDailyGet.Input.Query = .init(),
+                headers: Operations.GetDailyStatsHeartDailyGet.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/heart/daily/GET/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/heart/daily/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.DailyStats)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Components.Schemas.DailyStats {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.GetDailyStatsHeartDailyGet.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.GetDailyStatsHeartDailyGet.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Successful Response
+            ///
+            /// - Remark: Generated from `#/paths//heart/daily/get(get_daily_stats_heart_daily_get)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetDailyStatsHeartDailyGet.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.GetDailyStatsHeartDailyGet.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Workouts from every app, and Forge Lab's own, newest first
+    ///
+    /// - Remark: HTTP `GET /activities`.
+    /// - Remark: Generated from `#/paths//activities/get(list_activities_activities_get)`.
+    internal enum ListActivitiesActivitiesGet {
+        internal static let id: Swift.String = "list_activities_activities_get"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/activities/GET/query`.
+            internal struct Query: Sendable, Hashable {
+                /// Only those that started before this
+                ///
+                /// - Remark: Generated from `#/paths/activities/GET/query/before`.
+                internal var before: Foundation.Date?
+                /// - Remark: Generated from `#/paths/activities/GET/query/limit`.
+                internal var limit: Swift.Int?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - before: Only those that started before this
+                ///   - limit:
+                internal init(
+                    before: Foundation.Date? = nil,
+                    limit: Swift.Int? = nil
+                ) {
+                    self.before = before
+                    self.limit = limit
+                }
+            }
+            internal var query: Operations.ListActivitiesActivitiesGet.Input.Query
+            /// - Remark: Generated from `#/paths/activities/GET/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListActivitiesActivitiesGet.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListActivitiesActivitiesGet.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.ListActivitiesActivitiesGet.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            internal init(
+                query: Operations.ListActivitiesActivitiesGet.Input.Query = .init(),
+                headers: Operations.ListActivitiesActivitiesGet.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/activities/GET/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/activities/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.ActivitiesOut)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Components.Schemas.ActivitiesOut {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ListActivitiesActivitiesGet.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ListActivitiesActivitiesGet.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Successful Response
+            ///
+            /// - Remark: Generated from `#/paths//activities/get(list_activities_activities_get)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.ListActivitiesActivitiesGet.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.ListActivitiesActivitiesGet.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Save workouts from Apple Health (sending one again replaces it), and take out deleted ones
+    ///
+    /// - Remark: HTTP `POST /activities`.
+    /// - Remark: Generated from `#/paths//activities/post(add_activities_activities_post)`.
+    internal enum AddActivitiesActivitiesPost {
+        internal static let id: Swift.String = "add_activities_activities_post"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/activities/POST/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.AddActivitiesActivitiesPost.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.AddActivitiesActivitiesPost.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.AddActivitiesActivitiesPost.Input.Headers
+            /// - Remark: Generated from `#/paths/activities/POST/requestBody`.
+            internal enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/activities/POST/requestBody/content/application\/json`.
+                case json(Components.Schemas.ActivitiesIn)
+            }
+            internal var body: Operations.AddActivitiesActivitiesPost.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            internal init(
+                headers: Operations.AddActivitiesActivitiesPost.Input.Headers = .init(),
+                body: Operations.AddActivitiesActivitiesPost.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/activities/POST/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/activities/POST/responses/200/content/application\/json`.
+                    case json(Components.Schemas.ActivitiesSaved)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Components.Schemas.ActivitiesSaved {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.AddActivitiesActivitiesPost.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.AddActivitiesActivitiesPost.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Successful Response
+            ///
+            /// - Remark: Generated from `#/paths//activities/post(add_activities_activities_post)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.AddActivitiesActivitiesPost.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.AddActivitiesActivitiesPost.Output.Ok {
                 get throws {
                     switch self {
                     case let .ok(response):

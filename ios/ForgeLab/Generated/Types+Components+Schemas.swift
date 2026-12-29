@@ -4,6 +4,279 @@ import Foundation
 extension Components {
     /// Types generated from the `#/components/schemas` section of the OpenAPI document.
     internal enum Schemas {
+        /// - Remark: Generated from `#/components/schemas/ActivitiesIn`.
+        internal struct ActivitiesIn: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ActivitiesIn/added`.
+            internal var added: [Components.Schemas.ActivityIn]?
+            /// No longer in Apple Health
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivitiesIn/deleted`.
+            internal var deleted: [Swift.String]?
+            /// Creates a new `ActivitiesIn`.
+            ///
+            /// - Parameters:
+            ///   - added:
+            ///   - deleted: No longer in Apple Health
+            internal init(
+                added: [Components.Schemas.ActivityIn]? = nil,
+                deleted: [Swift.String]? = nil
+            ) {
+                self.added = added
+                self.deleted = deleted
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case added
+                case deleted
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivitiesOut`.
+        internal struct ActivitiesOut: Codable, Hashable, Sendable {
+            /// Newest first
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivitiesOut/activities`.
+            internal var activities: [Components.Schemas.ActivityOut]
+            /// There are older ones: ask again with `before` as the last one's started_at
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivitiesOut/more`.
+            internal var more: Swift.Bool
+            /// Creates a new `ActivitiesOut`.
+            ///
+            /// - Parameters:
+            ///   - activities: Newest first
+            ///   - more: There are older ones: ask again with `before` as the last one's started_at
+            internal init(
+                activities: [Components.Schemas.ActivityOut],
+                more: Swift.Bool
+            ) {
+                self.activities = activities
+                self.more = more
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case activities
+                case more
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivitiesSaved`.
+        internal struct ActivitiesSaved: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ActivitiesSaved/saved`.
+            internal var saved: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/ActivitiesSaved/removed`.
+            internal var removed: Swift.Int
+            /// With impossible times: left out
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivitiesSaved/skipped`.
+            internal var skipped: Swift.Int
+            /// Creates a new `ActivitiesSaved`.
+            ///
+            /// - Parameters:
+            ///   - saved:
+            ///   - removed:
+            ///   - skipped: With impossible times: left out
+            internal init(
+                saved: Swift.Int,
+                removed: Swift.Int,
+                skipped: Swift.Int
+            ) {
+                self.saved = saved
+                self.removed = removed
+                self.skipped = skipped
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case saved
+                case removed
+                case skipped
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityIn`.
+        internal struct ActivityIn: Codable, Hashable, Sendable {
+            /// Apple Health's id for the workout
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityIn/id`.
+            internal var id: Swift.String
+            /// running, functional_strength_training...
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityIn/type`.
+            internal var _type: Swift.String
+            /// The app or watch that saved it
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityIn/source`.
+            internal var source: Swift.String
+            /// Forge Lab saved it
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityIn/own`.
+            internal var own: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/ActivityIn/started_at`.
+            internal var startedAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/ActivityIn/ended_at`.
+            internal var endedAt: Foundation.Date
+            /// How long, pauses left out
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityIn/seconds`.
+            internal var seconds: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/ActivityIn/distance_mi`.
+            internal var distanceMi: Swift.Double?
+            /// Active calories
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityIn/kcal`.
+            internal var kcal: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/ActivityIn/avg_hr`.
+            internal var avgHr: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/ActivityIn/max_hr`.
+            internal var maxHr: Swift.Double?
+            /// Creates a new `ActivityIn`.
+            ///
+            /// - Parameters:
+            ///   - id: Apple Health's id for the workout
+            ///   - _type: running, functional_strength_training...
+            ///   - source: The app or watch that saved it
+            ///   - own: Forge Lab saved it
+            ///   - startedAt:
+            ///   - endedAt:
+            ///   - seconds: How long, pauses left out
+            ///   - distanceMi:
+            ///   - kcal: Active calories
+            ///   - avgHr:
+            ///   - maxHr:
+            internal init(
+                id: Swift.String,
+                _type: Swift.String,
+                source: Swift.String,
+                own: Swift.Bool? = nil,
+                startedAt: Foundation.Date,
+                endedAt: Foundation.Date,
+                seconds: Swift.Double,
+                distanceMi: Swift.Double? = nil,
+                kcal: Swift.Double? = nil,
+                avgHr: Swift.Double? = nil,
+                maxHr: Swift.Double? = nil
+            ) {
+                self.id = id
+                self._type = _type
+                self.source = source
+                self.own = own
+                self.startedAt = startedAt
+                self.endedAt = endedAt
+                self.seconds = seconds
+                self.distanceMi = distanceMi
+                self.kcal = kcal
+                self.avgHr = avgHr
+                self.maxHr = maxHr
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case _type = "type"
+                case source
+                case own
+                case startedAt = "started_at"
+                case endedAt = "ended_at"
+                case seconds
+                case distanceMi = "distance_mi"
+                case kcal
+                case avgHr = "avg_hr"
+                case maxHr = "max_hr"
+            }
+        }
+        /// A workout from Apple Health or Forge Lab. One that's in both is here once.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ActivityOut`.
+        internal struct ActivityOut: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ActivityOut/id`.
+            internal var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ActivityOut/type`.
+            internal var _type: Swift.String
+            /// The app or watch that recorded it
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityOut/source`.
+            internal var source: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ActivityOut/date`.
+            internal var date: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ActivityOut/started_at`.
+            internal var startedAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/ActivityOut/ended_at`.
+            internal var endedAt: Foundation.Date
+            /// Pauses left out, if whatever recorded it keeps them
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityOut/minutes`.
+            internal var minutes: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/ActivityOut/distance_mi`.
+            internal var distanceMi: Swift.Double?
+            /// Active calories
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityOut/kcal`.
+            internal var kcal: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/ActivityOut/avg_hr`.
+            internal var avgHr: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/ActivityOut/max_hr`.
+            internal var maxHr: Swift.Int?
+            /// The Forge Lab session, if it's one
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityOut/session_id`.
+            internal var sessionId: Swift.String?
+            /// That session's focus
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityOut/focus`.
+            internal var focus: Swift.String?
+            /// Creates a new `ActivityOut`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - _type:
+            ///   - source: The app or watch that recorded it
+            ///   - date:
+            ///   - startedAt:
+            ///   - endedAt:
+            ///   - minutes: Pauses left out, if whatever recorded it keeps them
+            ///   - distanceMi:
+            ///   - kcal: Active calories
+            ///   - avgHr:
+            ///   - maxHr:
+            ///   - sessionId: The Forge Lab session, if it's one
+            ///   - focus: That session's focus
+            internal init(
+                id: Swift.String,
+                _type: Swift.String,
+                source: Swift.String,
+                date: Swift.String,
+                startedAt: Foundation.Date,
+                endedAt: Foundation.Date,
+                minutes: Swift.Int,
+                distanceMi: Swift.Double? = nil,
+                kcal: Swift.Double? = nil,
+                avgHr: Swift.Int? = nil,
+                maxHr: Swift.Int? = nil,
+                sessionId: Swift.String? = nil,
+                focus: Swift.String? = nil
+            ) {
+                self.id = id
+                self._type = _type
+                self.source = source
+                self.date = date
+                self.startedAt = startedAt
+                self.endedAt = endedAt
+                self.minutes = minutes
+                self.distanceMi = distanceMi
+                self.kcal = kcal
+                self.avgHr = avgHr
+                self.maxHr = maxHr
+                self.sessionId = sessionId
+                self.focus = focus
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case _type = "type"
+                case source
+                case date
+                case startedAt = "started_at"
+                case endedAt = "ended_at"
+                case minutes
+                case distanceMi = "distance_mi"
+                case kcal
+                case avgHr = "avg_hr"
+                case maxHr = "max_hr"
+                case sessionId = "session_id"
+                case focus
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/AppleIn`.
         internal struct AppleIn: Codable, Hashable, Sendable {
             /// Needed the first time only
@@ -177,6 +450,113 @@ extension Components {
                 case enabled
                 case model
                 case reason
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DailyStats`.
+        internal struct DailyStats: Codable, Hashable, Sendable {
+            /// null: everything there is
+            ///
+            /// - Remark: Generated from `#/components/schemas/DailyStats/since`.
+            internal var since: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/DailyStats/until`.
+            internal var until: Swift.String
+            /// week: each point is dated its Monday
+            ///
+            /// - Remark: Generated from `#/components/schemas/DailyStats/step`.
+            internal enum StepPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case day = "day"
+                case week = "week"
+            }
+            /// week: each point is dated its Monday
+            ///
+            /// - Remark: Generated from `#/components/schemas/DailyStats/step`.
+            internal var step: Components.Schemas.DailyStats.StepPayload
+            /// - Remark: Generated from `#/components/schemas/DailyStats/metrics`.
+            internal var metrics: [Components.Schemas.DailyTrend]
+            /// Creates a new `DailyStats`.
+            ///
+            /// - Parameters:
+            ///   - since: null: everything there is
+            ///   - until:
+            ///   - step: week: each point is dated its Monday
+            ///   - metrics:
+            internal init(
+                since: Swift.String? = nil,
+                until: Swift.String,
+                step: Components.Schemas.DailyStats.StepPayload,
+                metrics: [Components.Schemas.DailyTrend]
+            ) {
+                self.since = since
+                self.until = until
+                self.step = step
+                self.metrics = metrics
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case since
+                case until
+                case step
+                case metrics
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DailyTrend`.
+        internal struct DailyTrend: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DailyTrend/metric`.
+            internal enum MetricPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case restingHr = "resting_hr"
+                case hrv = "hrv"
+                case vo2Max = "vo2_max"
+                case avgHr = "avg_hr"
+                case maxHr = "max_hr"
+                case steps = "steps"
+                case activeKcal = "active_kcal"
+                case exerciseMin = "exercise_min"
+                case walkRunMi = "walk_run_mi"
+                case respiratoryRate = "respiratory_rate"
+                case weightLb = "weight_lb"
+            }
+            /// - Remark: Generated from `#/components/schemas/DailyTrend/metric`.
+            internal var metric: Components.Schemas.DailyTrend.MetricPayload
+            /// - Remark: Generated from `#/components/schemas/DailyTrend/unit`.
+            internal var unit: Swift.String
+            /// What a day's number is. By week: the average of its days, or for highest the highest
+            ///
+            /// - Remark: Generated from `#/components/schemas/DailyTrend/how`.
+            internal enum HowPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case average = "average"
+                case total = "total"
+                case highest = "highest"
+            }
+            /// What a day's number is. By week: the average of its days, or for highest the highest
+            ///
+            /// - Remark: Generated from `#/components/schemas/DailyTrend/how`.
+            internal var how: Components.Schemas.DailyTrend.HowPayload
+            /// Oldest first; a day or week without readings is left out
+            ///
+            /// - Remark: Generated from `#/components/schemas/DailyTrend/points`.
+            internal var points: [Components.Schemas.HeartPoint]
+            /// Creates a new `DailyTrend`.
+            ///
+            /// - Parameters:
+            ///   - metric:
+            ///   - unit:
+            ///   - how: What a day's number is. By week: the average of its days, or for highest the highest
+            ///   - points: Oldest first; a day or week without readings is left out
+            internal init(
+                metric: Components.Schemas.DailyTrend.MetricPayload,
+                unit: Swift.String,
+                how: Components.Schemas.DailyTrend.HowPayload,
+                points: [Components.Schemas.HeartPoint]
+            ) {
+                self.metric = metric
+                self.unit = unit
+                self.how = how
+                self.points = points
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case metric
+                case unit
+                case how
+                case points
             }
         }
         /// How the day looks. The coach picks focus and moves from the catalog; the rules check
@@ -735,6 +1115,14 @@ extension Components {
                 case restingHr = "resting_hr"
                 case hrv = "hrv"
                 case vo2Max = "vo2_max"
+                case avgHr = "avg_hr"
+                case maxHr = "max_hr"
+                case steps = "steps"
+                case activeKcal = "active_kcal"
+                case exerciseMin = "exercise_min"
+                case walkRunMi = "walk_run_mi"
+                case respiratoryRate = "respiratory_rate"
+                case weightLb = "weight_lb"
             }
             /// - Remark: Generated from `#/components/schemas/HeartDayIn/metric`.
             internal var metric: Components.Schemas.HeartDayIn.MetricPayload
@@ -742,7 +1130,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/HeartDayIn/date`.
             internal var date: Swift.String
-            /// The day's average: bpm, ms (SDNN) or ml/kg/min. Without one, the day has no readings any more and is removed
+            /// The day's average, total or highest, in the unit GET /heart/daily gives. Without one, the day has no readings any more and is removed
             ///
             /// - Remark: Generated from `#/components/schemas/HeartDayIn/value`.
             internal var value: Swift.Double?
@@ -751,7 +1139,7 @@ extension Components {
             /// - Parameters:
             ///   - metric:
             ///   - date: The day in the phone's time zone
-            ///   - value: The day's average: bpm, ms (SDNN) or ml/kg/min. Without one, the day has no readings any more and is removed
+            ///   - value: The day's average, total or highest, in the unit GET /heart/daily gives. Without one, the day has no readings any more and is removed
             internal init(
                 metric: Components.Schemas.HeartDayIn.MetricPayload,
                 date: Swift.String,

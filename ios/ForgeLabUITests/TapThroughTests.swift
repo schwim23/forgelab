@@ -55,14 +55,21 @@ final class TapThroughTests: XCTestCase {
         XCTAssertTrue(readiness.label.contains("Readiness is low"), readiness.label)
         XCTAssertFalse(connect.exists)
         shot("2b-readiness")
-        app.buttons["History"].tap()
-        app.staticTexts["Heart and fitness"].tap()
-        XCTAssertTrue(app.staticTexts["VO2 max"].waitForExistence(timeout: 10))
-        shot("2c-trends")
-        app.buttons["All"].tap()
-        sleep(2)
-        shot("2d-trends-all")
+        app.buttons["Health"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["latest-steps"].firstMatch.waitForExistence(timeout: 15))
+        let activity = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Strava'")).firstMatch  // another app's, with a heart rate
+        XCTAssertTrue(app.descendants(matching: .any)["activity"].firstMatch.waitForExistence(timeout: 10))
+        shot("2c-health")
+        for _ in 0..<4 where !(activity.exists && activity.isHittable) { app.swipeUp() }
+        activity.tap()
+        XCTAssertTrue(app.staticTexts["Average heart rate"].waitForExistence(timeout: 5))
+        shot("2d-activity")
         app.navigationBars.buttons.firstMatch.tap()
+        let all = app.buttons["All"]
+        for _ in 0..<5 where !(all.exists && all.isHittable) { app.swipeUp() }
+        all.tap()
+        sleep(2)
+        shot("2e-health-all")
         app.buttons["Today"].tap()
         app.buttons["Start"].tap()
         XCTAssertTrue(app.switches["useReadiness"].waitForExistence(timeout: 5))

@@ -24,10 +24,34 @@ actor FakeHealth: HeartSource {
         if neverAsked { throw HKError(.errorAuthorizationNotDetermined) }
         return days[metric]?.keys.min().flatMap { Date(day: $0) }
     }
-    func averages(_ metric: HeartMetric, from: Date, to: Date) async throws -> [String: Double] {
+    func daily(_ metric: HeartMetric, from: Date, to: Date) async throws -> [String: Double] {
         reads += 1
         if reads == breakAt { throw Broken() }
         return (days[metric] ?? [:]).filter { $0.key >= from.day && $0.key <= to.day }
+    }
+
+    // Workouts: the anchor is how many changes have been read.
+    private var changes: [(added: Schemas.ActivityIn?, deleted: String?)] = []
+    private(set) var askedAfter: [Data?] = []
+    var rate: (average: Double, highest: Double)?
+
+    func save(_ activities: [Schemas.ActivityIn]) { changes += activities.map { ($0, nil) } }
+    func delete(_ id: String) { changes.append((nil, id)) }
+    func set(rate: (average: Double, highest: Double)?) { self.rate = rate }
+
+    func activities(after anchor: Data?) async throws -> ActivityChanges {
+        askedAfter.append(anchor)
+        let new = changes.dropFirst(anchor.map { Int(String(decoding: $0, as: UTF8.self))! } ?? 0)
+        let gone = new.compactMap(\.deleted)
+        return .init(added: new.compactMap(\.added).filter { !gone.contains($0.id) }, deleted: gone, anchor: Data("\(changes.count)".utf8))
+    }
+    func heartRate(from: Date, to: Date) async throws -> (average: Double, highest: Double)? { rate }
+    func heartLine(from: Date, to: Date) async throws -> [ChartPoint] { [.init(date: from, value: 120), .init(date: to, value: 140)] }
+
+    static func activity(_ back: Int, _ id: String = UUID().uuidString, hr: Double? = 140) -> Schemas.ActivityIn {
+        let start = Date(timeIntervalSince1970: 1_790_000_000 - 86400 * Double(back))
+        return .init(id: id, _type: "running", source: "Strava", own: false, startedAt: start, endedAt: start.addingTimeInterval(1800),
+                     seconds: 1800, distanceMi: 3, kcal: 300, avgHr: hr, maxHr: hr)
     }
 
     static func day(_ back: Int) -> String { Calendar.current.date(byAdding: .day, value: -back, to: Date())!.day }
@@ -44,6 +68,7 @@ actor FakeHealth: HeartSource {
             defer { Keychain.save(before ?? "") }
             let phone = try TestPhone()
             await phone.server.answer("/heart/days", .json(200, #"{"saved":1,"removed":0,"skipped":0}"#))
+            await phone.server.answer("/activities", .json(200, #"{"saved":1,"removed":0,"skipped":0}"#))
             let app = phone.launch(health: health)
             app.enter(token: "t", me: TestPhone.me(9201, "Ana"))
             try await body(phone, app)
@@ -224,18 +249,148 @@ actor FakeHealth: HeartSource {
         }
     }
 
-    @Test func theChartsSpeakAndReadTheirOwnNumber() {
-        let trends = Schemas.HeartTrends(since: nil, step: .week, metrics: [
-            .init(metric: .vo2Max, unit: "ml/kg/min", points: [.init(date: "2026-11-02", value: 41.2), .init(date: "2026-11-09", value: 42)]),
-            .init(metric: .hrv, unit: "ms", points: [])])
-        let points = HeartChart.Kind.vo2Max.points(in: trends)
-        #expect(points.map(\.value) == [41.2, 42])
-        #expect(HeartChart.spoken(.vo2Max, points) == "VO2 max, from 41.2 to 42.0 ml/kg/min")
-        #expect(HeartChart.Kind.hrv.points(in: trends).isEmpty && HeartChart.Kind.restingHr.points(in: trends).isEmpty)
+    private func sentActivities(_ phone: TestPhone) async -> [Schemas.ActivitiesIn] {
+        await phone.server.asked("/activities").map { try! JSONDecoder.api.decode(Schemas.ActivitiesIn.self, from: $0.body) }
+    }
+
+    @Test func everyWorkoutIsSentNewestFirstThenOnlyWhatChanged() async throws {
+        let health = FakeHealth()
+        let all = (0..<250).map { FakeHealth.activity($0) }
+        await health.save(all.shuffled())
+        try await signedIn(health) { phone, app in
+            await app.heart.connect()
+            let sent = await sentActivities(phone)
+            #expect(sent.map { $0.added?.count } == [100, 100, 50])
+            #expect(sent.flatMap { $0.added ?? [] }.map(\.id) == all.map(\.id))
+            #expect(app.heart.state == .idle)
+
+            await app.heart.sync()  // nothing new: nothing sent
+            #expect(await sentActivities(phone).count == 3)
+
+            let new = FakeHealth.activity(-1)
+            await health.save([new])
+            await health.delete(all[7].id)
+            await app.heart.sync()
+            let later = Array(await sentActivities(phone).dropFirst(3))
+            #expect(later.flatMap { $0.deleted ?? [] } == [all[7].id] && later.flatMap { $0.added ?? [] }.map(\.id) == [new.id])
+        }
+    }
+
+    @Test func workoutsCarryOnWhereTheyStopped() async throws {
+        let health = FakeHealth()
+        await health.save((0..<150).map { FakeHealth.activity($0) })
+        try await signedIn(health) { phone, app in
+            await phone.server.hold("/activities")
+            let connecting = Task { await app.heart.connect() }
+            await phone.server.waitFor("/activities")
+            await phone.server.answer("/activities", .offline)
+            await phone.server.release("/activities")  // the first answer was already on its way
+            await connecting.value
+            #expect(app.heart.state == .failed("Can't reach Prometheus. Is Tailscale on?"))
+            await phone.server.answer("/activities", .json(200, #"{"saved":1,"removed":0,"skipped":0}"#))
+            let before = await sentActivities(phone)
+            let again = phone.launch(health: health)  // the app was closed
+            await again.heart.sync()
+            let after = Array(await sentActivities(phone).dropFirst(before.count)).flatMap { $0.added ?? [] }
+            let first = Set((before.first?.added ?? []).map(\.id))
+            #expect(before.count == 2 && first.count == 100)
+            #expect(after.count == 50 && first.isDisjoint(with: after.map(\.id)))  // not the hundred it had
+        }
+    }
+
+    @Test func aWorkoutWithoutHeartRateGetsWhatTheWatchMeasuredThen() async throws {
+        let health = FakeHealth()
+        await health.save([FakeHealth.activity(0, hr: nil), FakeHealth.activity(1, hr: 150)])
+        await health.set(rate: (131, 162))
+        try await signedIn(health) { phone, app in
+            await app.heart.connect()
+            let sent = await sentActivities(phone).flatMap { $0.added ?? [] }
+            #expect(sent.map(\.avgHr) == [131, 150] && sent.map(\.maxHr) == [162, 150])
+        }
+    }
+
+    /// Someone who connected before the app read activities: iOS hasn't asked about those, and reading one then would fail.
+    @Test func anEarlierConnectionKeepsWorkingAndIsAskedForMore() async throws {
+        let health = FakeHealth([.hrv: FakeHealth.series(0...10, 50), .steps: FakeHealth.series(0...10, 8000)])
+        await health.save([FakeHealth.activity(0)])
+        try await signedIn(health) { phone, _ in
+            phone.defaults.set(9201, forKey: "heartPerson")
+            let app = phone.launch(health: health)
+            app.enter(token: "t", me: TestPhone.me(9201, "Ana"))
+            #expect(app.heart.connected && app.heart.canReadMore)
+            await app.heart.sync()
+            #expect(Set(await batches(phone).flatMap { $0 }.map(\.metric)) == [.hrv])
+            #expect(await health.askedAfter.isEmpty)
+            #expect(app.heart.connected && app.heart.state == .idle)
+
+            await app.heart.connect()
+            #expect(await health.askedFor == 1)
+            #expect(!app.heart.canReadMore)
+            #expect(Set(await batches(phone).flatMap { $0 }.map(\.metric)) == [.hrv, .steps])
+            #expect(await sentActivities(phone).count == 1)
+            let again = phone.launch(health: health)
+            #expect(!again.heart.canReadMore)  // kept
+        }
+    }
+
+    @Test func workoutsNeverGoToSomeoneElse() async throws {
+        let health = FakeHealth()
+        await health.save([FakeHealth.activity(0)])
+        try await signedIn(health) { phone, app in
+            await app.heart.connect()
+            app.enter(token: "t2", me: TestPhone.me(9202, "Ben"))
+            await health.save([FakeHealth.activity(1)])
+            await app.heart.sync()
+            #expect(await phone.server.asked("/activities").map(\.token) == ["t"])
+            let his = Schemas.ActivityOut(id: "x", _type: "running", source: "Strava", date: "2026-12-01", startedAt: Date(), endedAt: Date(), minutes: 30)
+            #expect(await app.heart.heartLine(his).isEmpty)  // the chart is read from this phone
+        }
+    }
+
+    /// With reading turned off there seems to be nothing: look at all of it again, and take nothing off the server.
+    @Test func noWorkoutsIsNotTheEndOfIt() async throws {
+        let health = FakeHealth()
+        try await signedIn(health) { phone, app in
+            await app.heart.connect()
+            #expect(app.heart.state == .nothing)
+            await health.save([FakeHealth.activity(0)])
+            await app.heart.sync()
+            #expect(await health.askedAfter == [nil, nil])
+            #expect(await sentActivities(phone).count == 1 && app.heart.state == .idle)
+        }
+    }
+
+    @Test func activitiesSayWhatTheyAre() {
+        var run = Schemas.ActivityOut(id: "a", _type: "running", source: "Strava", date: "2026-12-01", startedAt: Date(), endedAt: Date(),
+                                      minutes: 31, distanceMi: 3.2, avgHr: 148)
+        #expect(run.title == "Running" && run.details == "31 min, 3.2 mi, 148 bpm, Strava")
+        run._type = "high_intensity_interval_training"
+        #expect(run.title == "High intensity interval training")
+        run._type = "other"
+        #expect(run.title == "Workout")
+        #expect(HKWorkoutActivityType.running.word == "running" && HKWorkoutActivityType.curling.word == "other")
+    }
+
+    @Test func theChartsSpeakAndSayWhatAPointIs() throws {
+        func trend(_ metric: DailyMetric, _ how: Schemas.DailyTrend.HowPayload, _ values: [Double]) -> Schemas.DailyTrend {
+            .init(metric: metric, unit: "", how: how, points: values.enumerated().map { .init(date: "2026-11-0\($0 + 2)", value: $1) })
+        }
+        let vo2 = trend(.vo2Max, .average, [41.2, 42])
+        #expect(HealthChart.points(vo2).map(\.value) == [41.2, 42])
+        #expect(HealthChart.spoken(vo2) == "VO2 max, from 41.2 to 42.0 ml/kg/min")
+        #expect(HealthChart.spoken(trend(.hrv, .average, [])) == "Heart rate variability: no readings")
+        let day = try #require(Date(day: "2026-11-02"))
+        #expect(HealthChart.caption(vo2, day, weekly: true).hasPrefix("Average, week of ") && HealthChart.caption(vo2, day, weekly: false).hasSuffix("Higher is better."))
+        #expect(HealthChart.caption(trend(.steps, .total, []), day, weekly: true).hasPrefix("Average day, week of "))
+        #expect(Set(DailyMetric.shown) == Set(DailyMetric.allCases) && DailyMetric.shown.count == DailyMetric.allCases.count)
     }
 
     /// Real HealthKit units: a wrong one throws an exception when it's read.
     @Test func eachTypeIsReadInAUnitItHas() {
-        for metric in HeartMetric.allCases { #expect(metric.type.is(compatibleWith: metric.unit)) }
+        for metric in HeartMetric.allCases {
+            #expect(metric.type.is(compatibleWith: metric.unit))
+            #expect((metric.type.aggregationStyle == .cumulative) == (metric.how == .cumulativeSum))  // the wrong one crashes too
+            #expect(AppleHealth.types.contains(metric.type))
+        }
     }
 }

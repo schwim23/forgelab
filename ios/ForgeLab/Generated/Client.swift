@@ -2179,7 +2179,7 @@ internal struct Client: APIProtocol {
             }
         )
     }
-    /// Save days of heart data (sending a day again replaces it)
+    /// Save days of numbers from Apple Health (sending a day again replaces it)
     ///
     /// - Remark: HTTP `POST /heart/days`.
     /// - Remark: Generated from `#/paths//heart/days/post(add_heart_days_heart_days_post)`.
@@ -2361,6 +2361,223 @@ internal struct Client: APIProtocol {
                     case "application/json":
                         body = try await converter.getResponseBodyAsJSON(
                             Components.Schemas.HeartTrends.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Every daily number from Apple Health over time
+    ///
+    /// - Remark: HTTP `GET /heart/daily`.
+    /// - Remark: Generated from `#/paths//heart/daily/get(get_daily_stats_heart_daily_get)`.
+    internal func getDailyStatsHeartDailyGet(_ input: Operations.GetDailyStatsHeartDailyGet.Input) async throws -> Operations.GetDailyStatsHeartDailyGet.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.GetDailyStatsHeartDailyGet.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/heart/daily",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "days",
+                    value: input.query.days
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "metric",
+                    value: input.query.metric
+                )
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.GetDailyStatsHeartDailyGet.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.DailyStats.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Workouts from every app, and Forge Lab's own, newest first
+    ///
+    /// - Remark: HTTP `GET /activities`.
+    /// - Remark: Generated from `#/paths//activities/get(list_activities_activities_get)`.
+    internal func listActivitiesActivitiesGet(_ input: Operations.ListActivitiesActivitiesGet.Input) async throws -> Operations.ListActivitiesActivitiesGet.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.ListActivitiesActivitiesGet.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/activities",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "before",
+                    value: input.query.before
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "limit",
+                    value: input.query.limit
+                )
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.ListActivitiesActivitiesGet.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.ActivitiesOut.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Save workouts from Apple Health (sending one again replaces it), and take out deleted ones
+    ///
+    /// - Remark: HTTP `POST /activities`.
+    /// - Remark: Generated from `#/paths//activities/post(add_activities_activities_post)`.
+    internal func addActivitiesActivitiesPost(_ input: Operations.AddActivitiesActivitiesPost.Input) async throws -> Operations.AddActivitiesActivitiesPost.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.AddActivitiesActivitiesPost.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/activities",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.AddActivitiesActivitiesPost.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.ActivitiesSaved.self,
                             from: responseBody,
                             transforming: { value in
                                 .json(value)

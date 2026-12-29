@@ -80,6 +80,7 @@ struct Root: View {
             Tab("Today", systemImage: "sun.max", value: AppModel.Tab.today) { TodayView().safeAreaInset(edge: .bottom) { WorkoutBar() } }
             Tab("Build", systemImage: "square.stack.3d.up", value: AppModel.Tab.build) { BuildView().safeAreaInset(edge: .bottom) { WorkoutBar() } }
             Tab("Coach", systemImage: "sparkles", value: AppModel.Tab.coach) { CoachView().safeAreaInset(edge: .bottom) { WorkoutBar() } }
+            Tab("Health", systemImage: "heart", value: AppModel.Tab.health) { HealthView().safeAreaInset(edge: .bottom) { WorkoutBar() } }
             Tab("History", systemImage: "clock.arrow.circlepath", value: AppModel.Tab.history) { HistoryView().safeAreaInset(edge: .bottom) { WorkoutBar() } }
         }
         .id(app.person)  // nothing typed or scrolled to by the last person

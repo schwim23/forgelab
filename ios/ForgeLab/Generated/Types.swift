@@ -200,7 +200,7 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /export/workouts.csv`.
     /// - Remark: Generated from `#/paths//export/workouts.csv/get(export_csv_export_workouts_csv_get)`.
     func exportCsvExportWorkoutsCsvGet(_ input: Operations.ExportCsvExportWorkoutsCsvGet.Input) async throws -> Operations.ExportCsvExportWorkoutsCsvGet.Output
-    /// Save days of heart data (sending a day again replaces it)
+    /// Save days of numbers from Apple Health (sending a day again replaces it)
     ///
     /// - Remark: HTTP `POST /heart/days`.
     /// - Remark: Generated from `#/paths//heart/days/post(add_heart_days_heart_days_post)`.
@@ -215,6 +215,21 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /heart/trends`.
     /// - Remark: Generated from `#/paths//heart/trends/get(get_heart_trends_heart_trends_get)`.
     func getHeartTrendsHeartTrendsGet(_ input: Operations.GetHeartTrendsHeartTrendsGet.Input) async throws -> Operations.GetHeartTrendsHeartTrendsGet.Output
+    /// Every daily number from Apple Health over time
+    ///
+    /// - Remark: HTTP `GET /heart/daily`.
+    /// - Remark: Generated from `#/paths//heart/daily/get(get_daily_stats_heart_daily_get)`.
+    func getDailyStatsHeartDailyGet(_ input: Operations.GetDailyStatsHeartDailyGet.Input) async throws -> Operations.GetDailyStatsHeartDailyGet.Output
+    /// Workouts from every app, and Forge Lab's own, newest first
+    ///
+    /// - Remark: HTTP `GET /activities`.
+    /// - Remark: Generated from `#/paths//activities/get(list_activities_activities_get)`.
+    func listActivitiesActivitiesGet(_ input: Operations.ListActivitiesActivitiesGet.Input) async throws -> Operations.ListActivitiesActivitiesGet.Output
+    /// Save workouts from Apple Health (sending one again replaces it), and take out deleted ones
+    ///
+    /// - Remark: HTTP `POST /activities`.
+    /// - Remark: Generated from `#/paths//activities/post(add_activities_activities_post)`.
+    func addActivitiesActivitiesPost(_ input: Operations.AddActivitiesActivitiesPost.Input) async throws -> Operations.AddActivitiesActivitiesPost.Output
     /// Is the AI coach on?
     ///
     /// - Remark: HTTP `GET /coach/status`.
@@ -664,7 +679,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Save days of heart data (sending a day again replaces it)
+    /// Save days of numbers from Apple Health (sending a day again replaces it)
     ///
     /// - Remark: HTTP `POST /heart/days`.
     /// - Remark: Generated from `#/paths//heart/days/post(add_heart_days_heart_days_post)`.
@@ -701,6 +716,45 @@ extension APIProtocol {
         try await getHeartTrendsHeartTrendsGet(Operations.GetHeartTrendsHeartTrendsGet.Input(
             query: query,
             headers: headers
+        ))
+    }
+    /// Every daily number from Apple Health over time
+    ///
+    /// - Remark: HTTP `GET /heart/daily`.
+    /// - Remark: Generated from `#/paths//heart/daily/get(get_daily_stats_heart_daily_get)`.
+    internal func getDailyStatsHeartDailyGet(
+        query: Operations.GetDailyStatsHeartDailyGet.Input.Query = .init(),
+        headers: Operations.GetDailyStatsHeartDailyGet.Input.Headers = .init()
+    ) async throws -> Operations.GetDailyStatsHeartDailyGet.Output {
+        try await getDailyStatsHeartDailyGet(Operations.GetDailyStatsHeartDailyGet.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Workouts from every app, and Forge Lab's own, newest first
+    ///
+    /// - Remark: HTTP `GET /activities`.
+    /// - Remark: Generated from `#/paths//activities/get(list_activities_activities_get)`.
+    internal func listActivitiesActivitiesGet(
+        query: Operations.ListActivitiesActivitiesGet.Input.Query = .init(),
+        headers: Operations.ListActivitiesActivitiesGet.Input.Headers = .init()
+    ) async throws -> Operations.ListActivitiesActivitiesGet.Output {
+        try await listActivitiesActivitiesGet(Operations.ListActivitiesActivitiesGet.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Save workouts from Apple Health (sending one again replaces it), and take out deleted ones
+    ///
+    /// - Remark: HTTP `POST /activities`.
+    /// - Remark: Generated from `#/paths//activities/post(add_activities_activities_post)`.
+    internal func addActivitiesActivitiesPost(
+        headers: Operations.AddActivitiesActivitiesPost.Input.Headers = .init(),
+        body: Operations.AddActivitiesActivitiesPost.Input.Body
+    ) async throws -> Operations.AddActivitiesActivitiesPost.Output {
+        try await addActivitiesActivitiesPost(Operations.AddActivitiesActivitiesPost.Input(
+            headers: headers,
+            body: body
         ))
     }
     /// Is the AI coach on?

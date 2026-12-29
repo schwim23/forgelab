@@ -18,7 +18,7 @@ final class Cached {
 final class AppModel {
     let context: ModelContext
     private(set) var queue: SyncQueue!
-    /// Heart data from Apple Health, for readiness and trends.
+    /// Apple Health, for readiness and the Health tab.
     private(set) var heart: HeartSync!
     /// The day low readiness was told not to count.
     var plannedAsNormal: String?
@@ -87,7 +87,7 @@ final class AppModel {
         .init(focus: .upper, minutes: ._30, profile: ProfilePick.home, run: true, runDistanceMi: 0.5, intensity: .standard, skip: [])
     }
 
-    enum Tab: Hashable { case today, build, coach, history }
+    enum Tab: Hashable { case today, build, coach, health, history }
 
     init(context: ModelContext, defaults: UserDefaults = .standard, transport: (any ClientTransport)? = nil,
          photos: ExercisePhotos = ExercisePhotos(), health: (any HeartSource)? = HeartSync.phoneSource) {

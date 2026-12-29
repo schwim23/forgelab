@@ -14,9 +14,6 @@ struct HistoryView: View {
             List {
                 if let problem { Problem(text: problem) }
                 if app.queue.waiting > 0 || app.queue.lastError != nil { SyncLine() }
-                Section {
-                    NavigationLink { HeartTrendsView() } label: { Label("Heart and fitness", systemImage: "heart.text.square") }
-                }
                 if let history = app.history {
                     Section("Sessions") {
                         if history.sessions.isEmpty && history.outside.isEmpty { Text("Nothing yet.").foregroundStyle(Color.ash).accessibilityIdentifier("historyEmpty") }

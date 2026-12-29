@@ -14,8 +14,14 @@ struct HeartProgress: Codable, Equatable {
     var metrics: [String: Sent] = [:]
 }
 
-/// Sends the day averages of three numbers in Apple Health to Prometheus: the whole history the first time, a year at
-/// a time and newest first, then what's new or changed. Apple Health belongs to the phone, not to whoever is
+/// Which workouts have been sent: all up to `anchor`, and `since` of those after it.
+struct ActivityProgress: Codable, Equatable {
+    var anchor: Data?
+    var since: Set<String> = []
+}
+
+/// Sends the daily numbers and the workouts in Apple Health to Prometheus: the whole history the first time, the numbers
+/// a year at a time, newest first, then what's new or changed. Apple Health belongs to the phone, not to whoever is
 /// signed in, so it's connected to one person, who said so.
 @MainActor @Observable
 final class HeartSync {
@@ -23,13 +29,20 @@ final class HeartSync {
 
     static let batch = 365    // days in a request
     static let overlap = 30   // days read again each time: late readings, and deleted ones
-    private static let ownerKey = "heartPerson", hiddenKey = "heartCardHidden"
+    static let activityBatch = 100
+    private static let ownerKey = "heartPerson", hiddenKey = "heartCardHidden", askedKey = "heartAsked"
+    /// Goes up when more types are read, so iOS asks again. 1: the three for readiness. 2: every daily number, and workouts.
+    private static let asks = 2
 
     private(set) var state = State.idle
     /// Who this phone's Apple Health belongs to: a user id, or nil if nobody has connected it.
     private(set) var owner: Int?
     /// Who doesn't want to see the card on Today.
     private(set) var hidden: Set<Int>
+    /// Which types iOS has asked about.
+    private var askedFor: Int
+    /// Goes up when the server has something new to show.
+    private(set) var sent = 0
     @ObservationIgnored private unowned let app: AppModel
     @ObservationIgnored private let source: (any HeartSource)?
     @ObservationIgnored private let defaults: UserDefaults
@@ -39,6 +52,7 @@ final class HeartSync {
     init(app: AppModel, defaults: UserDefaults, source: (any HeartSource)?) {
         (self.app, self.defaults, self.source) = (app, defaults, source)
         owner = defaults.object(forKey: Self.ownerKey) as? Int
+        askedFor = defaults.integer(forKey: Self.askedKey)
         hidden = Set(defaults.array(forKey: Self.hiddenKey) as? [Int] ?? [])
     }
 
@@ -51,6 +65,8 @@ final class HeartSync {
 
     var available: Bool { source != nil && app.person != 0 }
     var connected: Bool { available && owner == app.person }
+    /// Connected before the app read activities: iOS has to ask about those first.
+    var canReadMore: Bool { connected && askedFor < Self.asks }
     /// Someone else's heart data is on this phone.
     var someoneElses: Bool { available && owner != nil && owner != app.person }
     var offered: Bool { available && owner == nil && !hidden.contains(app.person) }
@@ -69,6 +85,8 @@ final class HeartSync {
             try app.still(visit)
             owner = app.person
             defaults.set(owner, forKey: Self.ownerKey)
+            askedFor = Self.asks
+            defaults.set(askedFor, forKey: Self.askedKey)
             await sync()
         } catch is CancellationError {
         } catch {
@@ -81,12 +99,15 @@ final class HeartSync {
         guard connected else { return }
         owner = nil
         defaults.removeObject(forKey: Self.ownerKey)
+        askedFor = 0
+        defaults.removeObject(forKey: Self.askedKey)
         app.save("heartProgress", Optional<HeartProgress>.none)
+        app.save("activityProgress", Optional<ActivityProgress>.none)
         state = .idle
     }
 
     #if DEBUG
-    static func wipe(_ defaults: UserDefaults) { [ownerKey, hiddenKey].forEach(defaults.removeObject(forKey:)) }
+    static func wipe(_ defaults: UserDefaults) { [ownerKey, hiddenKey, askedKey].forEach(defaults.removeObject(forKey:)) }
     #endif
 
     /// Safe to call any time: it does nothing unless the signed-in person connected it, and one runs at a time.
@@ -99,25 +120,36 @@ final class HeartSync {
             let today = Calendar.current.startOfDay(for: now)
             var firsts: [(metric: HeartMetric, day: Date)] = []
             var changed = false
-            // The latest days of all three first: that's what readiness needs.
-            for metric in HeartMetric.allCases {
-                guard let first = try await source.first(metric) else { continue }  // none yet, or not allowed: look again next time
-                let day = Calendar.current.startOfDay(for: first)
-                firsts.append((metric, day))
-                if try await sendLatest(metric, first: day, today: today, source, visit) { changed = true }
+            func latest(_ metrics: [HeartMetric]) async throws {
+                for metric in metrics {
+                    guard let first = try await source.first(metric) else { continue }  // none yet, or not allowed: look again next time
+                    let day = Calendar.current.startOfDay(for: first)
+                    firsts.append((metric, day))
+                    if try await sendLatest(metric, first: day, today: today, source, visit) { changed = true }
+                }
+                try check(visit)
             }
-            try check(visit)
+            // The latest days first, and of those what readiness needs.
+            try await latest(HeartMetric.core)
             if changed { try? await app.loadRecommendation() }
+            var anyActivities = false
+            if !canReadMore {
+                try await latest(HeartMetric.allCases.filter { !HeartMetric.core.contains($0) })
+                sent += 1
+                anyActivities = try await sendActivities(source, visit)
+            }
+            sent += 1
             // Then back through the years.
             while let next = firsts.first(where: { older($0.metric, than: $0.day) != nil }), let end = older(next.metric, than: next.day) {
                 let start = max(next.day, back(end, Self.batch - 1))
                 state = .reading(end.formatted(.dateTime.year()))
                 try await send(next.metric, start, end, source, visit) { $0.backTo = start.day }
-                // Take turns, so all three reach back evenly.
+                // Take turns, so they all reach back evenly.
                 firsts.append(firsts.remove(at: firsts.firstIndex { $0.metric == next.metric }!))
             }
             try check(visit)
-            state = firsts.isEmpty ? .nothing : .idle
+            state = firsts.isEmpty && !anyActivities ? .nothing : .idle
+            sent += 1
         } catch {
             guard visit == app.visit, connected else { state = .idle; return }
             // A new phone, filled from a backup: iOS hasn't asked here yet, so start again from the card.
@@ -145,7 +177,7 @@ final class HeartSync {
     @discardableResult
     private func send(_ metric: HeartMetric, _ start: Date, _ end: Date, _ source: any HeartSource, _ visit: Int,
                       _ note: (inout HeartProgress.Sent) -> Void) async throws -> Bool {
-        let found = try await source.averages(metric, from: start, to: end)
+        let found = try await source.daily(metric, from: start, to: end)
         try check(visit)
         let known = progress.metrics[metric.rawValue]?.latest ?? [:]
         var days = found.filter { known[$0.key] != $0.value }.map { Schemas.HeartDayIn(metric: metric, date: $0.key, value: $0.value) }
@@ -173,6 +205,49 @@ final class HeartSync {
         return !days.isEmpty
     }
 
+    /// Sends workouts saved since the last time, newest first, and says which are gone. True if there have ever been any.
+    private func sendActivities(_ source: any HeartSource, _ visit: Int) async throws -> Bool {
+        var done: ActivityProgress = app.load("activityProgress") ?? ActivityProgress()
+        let changes = try await source.activities(after: done.anchor)
+        try check(visit)
+        // The first time, only one that was sent before it stopped halfway can be gone.
+        let gone = done.anchor == nil ? changes.deleted.filter(done.since.contains) : changes.deleted
+        for i in stride(from: 0, to: gone.count, by: 1000) {
+            try await send(.init(deleted: Array(gone[i..<min(i + 1000, gone.count)])), visit)
+        }
+        let new = changes.added.filter { !done.since.contains($0.id) }.sorted { $0.startedAt > $1.startedAt }
+        for i in stride(from: 0, to: new.count, by: Self.activityBatch) {
+            var batch = Array(new[i..<min(i + Self.activityBatch, new.count)])
+            if new.count > Self.activityBatch, let last = batch.last { state = .reading(last.startedAt.formatted(.dateTime.year())) }
+            for j in batch.indices where batch[j].avgHr == nil {  // the app that saved it left it out
+                guard let heart = try await source.heartRate(from: batch[j].startedAt, to: batch[j].endedAt) else { continue }
+                (batch[j].avgHr, batch[j].maxHr) = (heart.average, heart.highest)
+            }
+            try await send(.init(added: batch), visit)
+            done.since.formUnion(batch.map(\.id))
+            app.save("activityProgress", done)
+        }
+        let any = done.anchor != nil || !changes.added.isEmpty
+        // With nothing yet, or not allowed, look at all of it again next time.
+        if any { app.save("activityProgress", ActivityProgress(anchor: changes.anchor)) }
+        return any
+    }
+
+    private func send(_ activities: Schemas.ActivitiesIn, _ visit: Int) async throws {
+        try check(visit)
+        switch try await app.authed().addActivitiesActivitiesPost(body: .json(activities)) {
+        case .ok: break
+        case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+        }
+        try check(visit)
+    }
+
+    /// A workout's heart rate by the minute, from this phone; empty for anyone else's, or without any.
+    func heartLine(_ activity: Schemas.ActivityOut) async -> [ChartPoint] {
+        guard let source, connected, !canReadMore else { return [] }
+        return (try? await source.heartLine(from: activity.startedAt, to: activity.endedAt)) ?? []
+    }
+
     private var progress: HeartProgress { app.load("heartProgress") ?? HeartProgress() }
 
     /// The last day not sent yet, if there are readings from before what was.
@@ -198,9 +273,21 @@ extension AppModel {
     }
 
     /// Nil: all of it.
-    func loadHeartTrends(days: Int?) async throws -> Schemas.HeartTrends {
+    func loadDailyStats(days: Int?) async throws -> Schemas.DailyStats {
         let visit = visit
-        switch try await authed().getHeartTrendsHeartTrendsGet(query: .init(days: days)) {
+        switch try await authed().getDailyStatsHeartDailyGet(query: .init(days: days)) {
+        case .ok(let ok):
+            let new = try ok.body.json
+            try still(visit)
+            return new
+        case .undocumented(let code, let payload): throw await APIError.from(code, payload)
+        }
+    }
+
+    /// A page of workouts from every app and Forge Lab's own, newest first.
+    func loadActivities(before: Date? = nil) async throws -> Schemas.ActivitiesOut {
+        let visit = visit
+        switch try await authed().listActivitiesActivitiesGet(query: .init(before: before, limit: 50)) {
         case .ok(let ok):
             let new = try ok.body.json
             try still(visit)

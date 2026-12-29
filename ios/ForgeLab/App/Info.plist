@@ -39,7 +39,7 @@
 		<string>_$(CAST_APP_ID)._googlecast._tcp</string>
 	</array>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Forge Lab shows your heart rate and calories during a workout. It also reads your resting heart rate, heart rate variability and VO2 max, to suit the day's session to how recovered you are and show your fitness over time.</string>
+	<string>Forge Lab shows your heart rate and calories during a workout. It also reads your workouts from every app and daily numbers such as resting heart rate, heart rate variability, VO2 max, steps and weight, to suit the day's session to how recovered you are and show your health and activities over time.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Forge Lab saves each session to Apple Health as one Functional Strength Training workout.</string>
 	<key>NSLocalNetworkUsageDescription</key>
