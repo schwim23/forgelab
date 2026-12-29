@@ -6,20 +6,21 @@ from collections import defaultdict
 from datetime import date as Date
 from datetime import timedelta
 
+from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..coach.review import LOOKBACK_DAYS, gather
-from .. import heart
+from .. import activities, heart
 from ..config import local_date, today
 from ..db import current_user_id
 from ..models import BodyWeight, CoachReview, EquipmentProfile, Exercise, OutsideSession, SessionRow, SetLog, User
 from ..planner.person import GOAL_NAMES, GOALS, Person
 from ..profiles import HOME
 from ..routes.heart import readiness_out
-from ..schemas import BodyWeightOut, HeartMetric, HeartTrends, HistorySession, ProfileItems, ReadinessOut
-from ..services import counted_sessions, get_settings_row, load_library, load_person, session_summaries
+from ..schemas import ActivityOut, BodyWeightOut, DailyStats, HeartMetric, HeartTrends, HistorySession, ProfileItems, ReadinessOut
+from ..services import counted_sessions, get_settings_row, load_library, load_person, session_summaries, start_of
 
 STREAK_DAYS = 371  # a year of whole weeks
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -221,7 +222,7 @@ def _heart(db: Session, start: Date, read_to: Date) -> list[HeartWeek]:
     now = heart.averages(db, start, read_to)
     then = heart.averages(db, start - timedelta(days=7), start - timedelta(days=1))
     return [HeartWeek(metric=m, unit=heart.UNITS[m], this_week=now[m], previous_week=then[m])
-            for m in heart.METRICS if now[m] is not None or then[m] is not None]
+            for m in heart.HEART if now[m] is not None or then[m] is not None]
 
 
 def _load(sessions: list[HistorySession], classes: list[OutsideClass]) -> Load:
@@ -264,6 +265,48 @@ class HeartReport(BaseModel):
 def readiness(db: Session, days: int) -> HeartReport:
     return HeartReport(today=today(), readiness=readiness_out(heart.load_readiness(db)),
                        trends=HeartTrends(**heart.trends(db, days)))
+
+
+# ------------------------------------------------------------------ list_activities, get_health_stats
+
+
+class KindTotal(BaseModel):
+    type: str
+    count: int
+    minutes: int
+    distance_mi: float
+
+
+class Activities(BaseModel):
+    start: Date
+    end: Date
+    totals: list[KindTotal] = Field(description="Everything in these dates by type, also what isn't listed below")
+    activities: list[ActivityOut] = Field(description="Newest first")
+    more: int = Field(description="How many older ones in these dates aren't listed")
+
+
+def _dates(start: Date | None, end: Date | None, days: int) -> tuple[Date, Date]:
+    end = min(end or today(), today())
+    start = start or end - timedelta(days=days - 1)
+    if start > end:
+        raise ToolError("start is after end, or in the future.")
+    return start, end
+
+
+def list_activities(db: Session, start: Date | None, end: Date | None, type: str | None, limit: int) -> Activities:
+    start, end = _dates(start, end, 30)
+    found = activities.listing(db, since=start_of(start), before=start_of(end + timedelta(days=1)), type=type)
+    kinds: dict[str, KindTotal] = {}
+    for a in found:
+        t = kinds.setdefault(a.type, KindTotal(type=a.type, count=0, minutes=0, distance_mi=0))
+        t.count, t.minutes, t.distance_mi = t.count + 1, t.minutes + a.minutes, round(t.distance_mi + (a.distance_mi or 0), 2)
+    return Activities(start=start, end=end, totals=sorted(kinds.values(), key=lambda t: -t.count),
+                      activities=found[:limit], more=max(0, len(found) - limit))
+
+
+def health_stats(db: Session, metrics: list[str] | None, start: Date | None, end: Date | None, step: str | None) -> DailyStats:
+    start, end = _dates(start, end, 30)
+    return DailyStats(**heart.daily(db, start, end, metrics or heart.METRICS, step))
 
 
 # ------------------------------------------------------------------ get_coach_notes

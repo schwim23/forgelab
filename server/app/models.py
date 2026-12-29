@@ -269,16 +269,38 @@ class BodyWeight(UserOwned, Base):
 
 
 class HeartDay(UserOwned, Base):
-    """One day's average of a number from Apple Health."""
+    """One day's number from Apple Health: an average, a total or the highest (heart.HOW)."""
 
     __tablename__ = "heart_days"
     __table_args__ = (UniqueConstraint("user_id", "metric", "date", name="heart_days_user_metric_date"),
-                      CheckConstraint("metric in ('resting_hr', 'hrv', 'vo2_max')", name="heart_days_metric"))
+                      CheckConstraint("metric in ('resting_hr', 'hrv', 'vo2_max', 'avg_hr', 'max_hr', 'steps', 'active_kcal', "
+                                      "'exercise_min', 'walk_run_mi', 'respiratory_rate', 'weight_lb')", name="heart_days_metric"))
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     metric: Mapped[str] = mapped_column(String(16))
     date: Mapped[date] = mapped_column(Date)
-    value: Mapped[float] = mapped_column(Float)  # bpm, ms (SDNN) or ml/kg/min
+    value: Mapped[float] = mapped_column(Float)  # in heart.UNITS
+
+
+class Activity(UserOwned, Base):
+    """A workout in Apple Health, from any app or watch. Ours are there too: `own`."""
+
+    __tablename__ = "activities"
+    __table_args__ = (UniqueConstraint("user_id", "health_id", name="activities_user_health"),
+                      Index("ix_activities_user_started", "user_id", "started_at"))
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    health_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))  # Apple Health's own id for it
+    type: Mapped[str] = mapped_column(String(40))  # running, functional_strength_training...
+    source: Mapped[str] = mapped_column(String(80))  # the app or watch that saved it
+    own: Mapped[bool] = mapped_column(Boolean, default=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    seconds: Mapped[int] = mapped_column(Integer)  # pauses left out
+    distance_mi: Mapped[float | None] = mapped_column(Float, nullable=True)
+    kcal: Mapped[float | None] = mapped_column(Float, nullable=True)
+    avg_hr: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_hr: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class CoachReview(UserOwned, Base):

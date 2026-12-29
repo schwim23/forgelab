@@ -1,4 +1,4 @@
-"""Migrations 0005 to 0012 on a database like the one on Prometheus: everything goes to the owner, nothing is lost."""
+"""Migrations 0005 to 0014 on a database like the one on Prometheus: everything goes to the owner, nothing is lost."""
 
 import os
 
@@ -182,6 +182,25 @@ def test_it_goes_back_while_there_is_one_user_and_refuses_after(old):
     with pytest.raises(RuntimeError, match="more than one user"):
         command.downgrade(config, "0004")
     assert counts(engine) == {**before, "equipment_profiles": before["equipment_profiles"] + 1}  # the home gym
+
+
+def test_activities_leave_the_heart_days_as_they_were_and_go_back(old):
+    """0014: the same rows before, after and back again; only the new numbers go."""
+    engine, config = old
+    command.upgrade(config, "0013")
+    add = "insert into heart_days (user_id, metric, date, value) values (1, '{}', '2026-12-01', 50)"
+    with engine.begin() as c:
+        c.execute(text(add.format("hrv")))
+    with engine.begin() as c, pytest.raises(IntegrityError):
+        c.execute(text(add.format("steps")))
+    before = content(engine)
+    command.upgrade(config, "0014")
+    with engine.begin() as c:
+        c.execute(text(add.format("steps")))
+    command.downgrade(config, "0013")
+    assert content(engine) == before
+    with engine.connect() as c:
+        assert c.execute(text("select metric, value from heart_days")).all() == [("hrv", 50)]
 
 
 def test_models_match_the_migrations():

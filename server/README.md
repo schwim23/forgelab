@@ -182,16 +182,21 @@ make build
 docker compose run --rm --no-deps -T api python -m app.photos lock > ../shared/exercise-photos.sha256
 ```
 
-## Heart data
+## Health data
 
-Anyone who connects Apple Health in the app has a number a day here, for resting heart rate, heart rate variability and
-VO2 max, in the table `heart_days`. [docs/DESIGN.md](../docs/DESIGN.md), "Readiness and trends from Apple Health", has
-the rules. Where it goes besides this server:
+Anyone who connects Apple Health in the app has two things here. [docs/DESIGN.md](../docs/DESIGN.md), "Readiness and
+trends from Apple Health" and "Activities and daily numbers", has the rules.
+
+- `heart_days`: a number a day for resting, average and highest heart rate, heart rate variability, VO2 max, breathing
+  rate, steps, active calories, exercise minutes, walking and running distance, and weight.
+- `activities`: their workouts from every app that saves to Apple Health. No routes or locations.
+
+Where it goes besides this server:
 
 - **Backups:** it's in every dump, and in the encrypted off-site copies.
-- **The Claude API,** with the coach on: weekly averages in the weekly review, and the word good, fair or low when the
-  coach shapes a day. Nothing with `COACH_ENABLED=false`.
-- **The MCP server:** an AI client someone connected can read that person's readiness and trends.
+- **The Claude API,** with the coach on: weekly averages of resting heart rate, HRV and VO2 max in the weekly review, and
+  the word good, fair or low when the coach shapes a day. None of the other numbers, and no activities. Nothing with `COACH_ENABLED=false`.
+- **The MCP server:** an AI client someone connected can read all of that person's.
 
 Logs never have any of it. "Stop reading Apple Health" in the app keeps what's here; nothing in the app deletes it yet.
 
@@ -206,6 +211,8 @@ add places to train. It speaks MCP over Streamable HTTP at `/mcp`. `make up` doe
 | `list_workouts` | Recent workouts: exercises, sets, weights, and how they felt |
 | `get_week_summary` | A week's training load next to the one before, the streak, lifts going up or stalled, average resting heart rate, HRV and VO2 max |
 | `get_readiness` | How recovered they are today and why, and those three numbers over time |
+| `list_activities` | Workouts from every app in Apple Health with Forge Lab's own, by date and type, with totals |
+| `get_health_stats` | The daily numbers from Apple Health between two dates, by day or week |
 | `get_coach_notes` | The latest weekly review |
 | `build_workout` | The coach builds today's workout as it does for the app, or to a structure they ask for. Saves it only with `save` |
 | `create_equipment_profile` | Adds a place to train, such as a hotel gym, with notes. Shows it first, then saves |

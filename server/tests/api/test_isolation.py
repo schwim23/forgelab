@@ -53,6 +53,9 @@ ROUTES = {
     ("POST", "/heart/days"): OWN_WRITE,
     ("GET", "/heart/readiness"): OWN_LIST,
     ("GET", "/heart/trends"): OWN_LIST,
+    ("GET", "/heart/daily"): OWN_LIST,
+    ("POST", "/activities"): OWN_WRITE,
+    ("GET", "/activities"): OWN_LIST,
     ("GET", "/profiles"): SHARED,
     ("GET", "/profiles/{profile_id}"): SHARED,
     ("PUT", "/profiles/{profile_id}"): SHARED,
@@ -106,6 +109,16 @@ def workout(client, auth, weight, mark, back=1, reps=10, prefix="c"):
     return {"plan": plan, "session": sess["id"], "events": events, "finish": r.json()}
 
 
+HEALTH_ID = "00000000-0000-0000-0000-0000000000c1"
+
+
+def run_from(source):
+    """A run in Apple Health, always with the same id."""
+    day = (today() - timedelta(days=2)).isoformat()
+    return {"added": [{"id": HEALTH_ID, "type": "running", "source": source, "started_at": f"{day}T12:00:00Z",
+                       "ended_at": f"{day}T12:30:00Z", "seconds": 1800, "distance_mi": 3.1}]}
+
+
 @pytest.fixture
 def owner_data(client, auth):
     """The owner's rows in every personal table."""
@@ -115,6 +128,7 @@ def owner_data(client, auth):
     client.post("/body-weight", headers=auth, json={"client_id": "bw", "date": today().isoformat(), "lb": 205.5})
     client.post("/heart/days", headers=auth, json={"days": [
         {"metric": "vo2_max", "date": today().isoformat(), "value": 47.3}]})
+    client.post("/activities", headers=auth, json=run_from("OWNERS-WATCH"))
     weekly = client.post("/coach/reviews/weekly", headers=auth).json()
     assert weekly["suggestions"][0]["status"] == "valid"
     before = rows_of(1)
@@ -172,7 +186,7 @@ def test_someone_elses_ids_are_404_and_change_nothing(client, auth, member, owne
 def test_lists_show_only_your_own(client, auth, member, owner_data):
     ana = member()
     urls = [path for (_, path), how in ROUTES.items() if how == OWN_LIST]
-    assert len(urls) == 9
+    assert len(urls) == 11
     for url in urls:
         assert client.get(url, headers=ana).status_code == 200
     h = client.get("/history", headers=ana).json()
@@ -182,6 +196,8 @@ def test_lists_show_only_your_own(client, auth, member, owner_data):
     assert client.get("/body-weight", headers=ana).json() == []
     assert all(m["points"] == [] for m in client.get("/heart/trends", headers=ana).json()["metrics"])
     assert client.get("/heart/readiness", headers=ana).json()["reason"] == "No heart data from Apple Health yet."
+    assert all(m["points"] == [] for m in client.get("/heart/daily", headers=ana).json()["metrics"])
+    assert client.get("/activities", headers=ana).json() == {"activities": [], "more": False}
     s = client.get("/settings", headers=ana).json()
     assert s["max_hr"] is None and s["favorites"] == [] and s["banned"] == []
     # the owner booked a class today; that says nothing about her day
@@ -210,10 +226,13 @@ def test_everything_she_writes_is_hers(client, auth, member, owner_data):
         ("POST", "/coach/reviews/weekly"): None,
         ("POST", "/body-weight"): {"client_id": "bw", "date": today().isoformat(), "lb": 140},  # the owner's client id
         ("POST", "/heart/days"): {"days": [{"metric": "vo2_max", "date": today().isoformat(), "value": 38}]},  # his day
+        ("POST", "/activities"): run_from("ANAS-WATCH") | {"deleted": [HEALTH_ID, str(uuid.uuid4())]},  # his run's id
     }
     assert set(writes) == {r for r, how in ROUTES.items() if how == OWN_WRITE}
     for (method, url), body in writes.items():
         assert client.request(method, url, headers=ana, json=body).status_code in (200, 201), url
+    assert rows_of(1) == owner_data["rows"]
+    assert client.post("/activities", headers=ana, json={"deleted": [HEALTH_ID]}).json()["removed"] == 1  # hers
     assert rows_of(1) == owner_data["rows"]
     assert client.get("/body-weight", headers=ana).json()[0]["lb"] == 140
     assert client.get("/body-weight", headers=auth).json()[0]["lb"] == 205.5

@@ -66,7 +66,7 @@ def test_impossible_values_are_left_out_without_holding_up_the_rest(client, auth
     assert out == {"saved": 1, "removed": 0, "skipped": 3}
 
 
-@pytest.mark.parametrize("day", [{"metric": "steps", "date": "2026-12-01", "value": 1}, {"metric": "hrv", "value": 1},
+@pytest.mark.parametrize("day", [{"metric": "sleep", "date": "2026-12-01", "value": 1}, {"metric": "hrv", "value": 1},
                                  {"metric": "hrv", "date": "1950-01-01", "value": 50}])
 def test_what_isnt_a_day_of_heart_data_is_refused(client, auth, day):
     assert client.post("/heart/days", headers=auth, json={"days": [day]}).status_code == 422

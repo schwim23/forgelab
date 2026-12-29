@@ -1437,7 +1437,7 @@
         "tags": [
           "heart"
         ],
-        "summary": "Save days of heart data (sending a day again replaces it)",
+        "summary": "Save days of numbers from Apple Health (sending a day again replaces it)",
         "operationId": "add_heart_days_heart_days_post",
         "requestBody": {
           "content": {
@@ -1574,6 +1574,211 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HeartTrends"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/heart/daily": {
+      "get": {
+        "tags": [
+          "heart"
+        ],
+        "summary": "Every daily number from Apple Health over time",
+        "operationId": "get_daily_stats_heart_daily_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 20000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How far back; all of it by default. Up to 92 days a point is a day, beyond that a week",
+              "title": "Days"
+            },
+            "description": "How far back; all of it by default. Up to 92 days a point is a day, beyond that a week"
+          },
+          {
+            "name": "metric",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "resting_hr",
+                      "hrv",
+                      "vo2_max",
+                      "avg_hr",
+                      "max_hr",
+                      "steps",
+                      "active_kcal",
+                      "exercise_min",
+                      "walk_run_mi",
+                      "respiratory_rate",
+                      "weight_lb"
+                    ],
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only these; all of them by default",
+              "title": "Metric"
+            },
+            "description": "Only these; all of them by default"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyStats"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/activities": {
+      "post": {
+        "tags": [
+          "activities"
+        ],
+        "summary": "Save workouts from Apple Health (sending one again replaces it), and take out deleted ones",
+        "operationId": "add_activities_activities_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivitiesIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivitiesSaved"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "activities"
+        ],
+        "summary": "Workouts from every app, and Forge Lab's own, newest first",
+        "operationId": "list_activities_activities_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only those that started before this",
+              "title": "Before"
+            },
+            "description": "Only those that started before this"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivitiesOut"
                 }
               }
             }
@@ -2087,6 +2292,299 @@
   },
   "components": {
     "schemas": {
+      "ActivitiesIn": {
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityIn"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Added"
+          },
+          "deleted": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Deleted",
+            "description": "No longer in Apple Health"
+          }
+        },
+        "type": "object",
+        "title": "ActivitiesIn"
+      },
+      "ActivitiesOut": {
+        "properties": {
+          "activities": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityOut"
+            },
+            "type": "array",
+            "title": "Activities",
+            "description": "Newest first"
+          },
+          "more": {
+            "type": "boolean",
+            "title": "More",
+            "description": "There are older ones: ask again with `before` as the last one's started_at"
+          }
+        },
+        "type": "object",
+        "required": [
+          "activities",
+          "more"
+        ],
+        "title": "ActivitiesOut"
+      },
+      "ActivitiesSaved": {
+        "properties": {
+          "saved": {
+            "type": "integer",
+            "title": "Saved"
+          },
+          "removed": {
+            "type": "integer",
+            "title": "Removed"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped",
+            "description": "With impossible times: left out"
+          }
+        },
+        "type": "object",
+        "required": [
+          "saved",
+          "removed",
+          "skipped"
+        ],
+        "title": "ActivitiesSaved"
+      },
+      "ActivityIn": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Apple Health's id for the workout"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "description": "running, functional_strength_training..."
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "The app or watch that saved it"
+          },
+          "own": {
+            "type": "boolean",
+            "title": "Own",
+            "description": "Forge Lab saved it",
+            "default": false
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ended At"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds",
+            "description": "How long, pauses left out"
+          },
+          "distance_mi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Mi"
+          },
+          "kcal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kcal",
+            "description": "Active calories"
+          },
+          "avg_hr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Hr"
+          },
+          "max_hr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Hr"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "source",
+          "started_at",
+          "ended_at",
+          "seconds"
+        ],
+        "title": "ActivityIn"
+      },
+      "ActivityOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "The app or watch that recorded it"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ended At"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes",
+            "description": "Pauses left out, if whatever recorded it keeps them"
+          },
+          "distance_mi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Mi"
+          },
+          "kcal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kcal",
+            "description": "Active calories"
+          },
+          "avg_hr": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Hr"
+          },
+          "max_hr": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Hr"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id",
+            "description": "The Forge Lab session, if it's one"
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus",
+            "description": "That session's focus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "source",
+          "date",
+          "started_at",
+          "ended_at",
+          "minutes",
+          "distance_mi",
+          "kcal",
+          "avg_hr",
+          "max_hr",
+          "session_id",
+          "focus"
+        ],
+        "title": "ActivityOut",
+        "description": "A workout from Apple Health or Forge Lab. One that's in both is here once."
+      },
       "AppleIn": {
         "properties": {
           "invite_code": {
@@ -2257,6 +2755,103 @@
           "enabled"
         ],
         "title": "CoachStatus"
+      },
+      "DailyStats": {
+        "properties": {
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since",
+            "description": "null: everything there is"
+          },
+          "until": {
+            "type": "string",
+            "format": "date",
+            "title": "Until"
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week"
+            ],
+            "title": "Step",
+            "description": "week: each point is dated its Monday"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/DailyTrend"
+            },
+            "type": "array",
+            "title": "Metrics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "since",
+          "until",
+          "step",
+          "metrics"
+        ],
+        "title": "DailyStats"
+      },
+      "DailyTrend": {
+        "properties": {
+          "metric": {
+            "type": "string",
+            "enum": [
+              "resting_hr",
+              "hrv",
+              "vo2_max",
+              "avg_hr",
+              "max_hr",
+              "steps",
+              "active_kcal",
+              "exercise_min",
+              "walk_run_mi",
+              "respiratory_rate",
+              "weight_lb"
+            ],
+            "title": "Metric"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "how": {
+            "type": "string",
+            "enum": [
+              "average",
+              "total",
+              "highest"
+            ],
+            "title": "How",
+            "description": "What a day's number is. By week: the average of its days, or for highest the highest"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/HeartPoint"
+            },
+            "type": "array",
+            "title": "Points",
+            "description": "Oldest first; a day or week without readings is left out"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric",
+          "unit",
+          "how",
+          "points"
+        ],
+        "title": "DailyTrend"
       },
       "DayRequest": {
         "properties": {
@@ -2800,7 +3395,15 @@
             "enum": [
               "resting_hr",
               "hrv",
-              "vo2_max"
+              "vo2_max",
+              "avg_hr",
+              "max_hr",
+              "steps",
+              "active_kcal",
+              "exercise_min",
+              "walk_run_mi",
+              "respiratory_rate",
+              "weight_lb"
             ],
             "title": "Metric"
           },
@@ -2820,7 +3423,7 @@
               }
             ],
             "title": "Value",
-            "description": "The day's average: bpm, ms (SDNN) or ml/kg/min. Without one, the day has no readings any more and is removed"
+            "description": "The day's average, total or highest, in the unit GET /heart/daily gives. Without one, the day has no readings any more and is removed"
           }
         },
         "type": "object",

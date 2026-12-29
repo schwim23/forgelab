@@ -7,7 +7,7 @@ from datetime import date as Date
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator, model_validator
+from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, StringConstraints, field_validator, model_validator
 
 from .planner.short import STYLES as SHORT_STYLES
 from .planner.types import ZONES, Focus, Intensity, Plan, ShortStyle, Step, Zone
@@ -207,15 +207,18 @@ class SettingsUpdate(BaseModel):
 # --------------------------------------------------------------------------- plans
 
 
-HeartMetric = Literal["resting_hr", "hrv", "vo2_max"]
+HeartMetric = Literal["resting_hr", "hrv", "vo2_max"]  # what readiness and the coach use
+DailyMetric = Literal["resting_hr", "hrv", "vo2_max", "avg_hr", "max_hr", "steps", "active_kcal", "exercise_min",
+                      "walk_run_mi", "respiratory_rate", "weight_lb"]
 Band = Literal["good", "fair", "low"]
 
 
 class HeartDayIn(BaseModel):
-    metric: HeartMetric
+    metric: DailyMetric
     date: Date = Field(ge=Date(2000, 1, 1), description="The day in the phone's time zone")
     value: float | None = Field(None, allow_inf_nan=False, description=(
-        "The day's average: bpm, ms (SDNN) or ml/kg/min. Without one, the day has no readings any more and is removed"))
+        "The day's average, total or highest, in the unit GET /heart/daily gives. Without one, the day has no readings "
+        "any more and is removed"))
 
 
 class HeartDaysIn(BaseModel):
@@ -258,6 +261,69 @@ class HeartTrends(BaseModel):
     since: Date | None = Field(description="null: everything there is")
     step: Literal["day", "week"] = Field(description="week: each point is a week's average, dated its Monday")
     metrics: list[HeartTrend]
+
+
+class DailyTrend(BaseModel):
+    metric: DailyMetric
+    unit: str
+    how: Literal["average", "total", "highest"] = Field(description=(
+        "What a day's number is. By week: the average of its days, or for highest the highest"))
+    points: list[HeartPoint] = Field(description="Oldest first; a day or week without readings is left out")
+
+
+class DailyStats(BaseModel):
+    since: Date | None = Field(description="null: everything there is")
+    until: Date
+    step: Literal["day", "week"] = Field(description="week: each point is dated its Monday")
+    metrics: list[DailyTrend]
+
+
+class ActivityIn(BaseModel):
+    id: uuid.UUID = Field(description="Apple Health's id for the workout")
+    type: str = Field(description="running, functional_strength_training...")
+    source: str = Field(description="The app or watch that saved it")
+    own: bool = Field(False, description="Forge Lab saved it")
+    started_at: AwareDatetime
+    ended_at: AwareDatetime
+    seconds: float = Field(description="How long, pauses left out")
+    distance_mi: float | None = None
+    kcal: float | None = Field(None, description="Active calories")
+    avg_hr: float | None = None
+    max_hr: float | None = None
+
+
+class ActivitiesIn(BaseModel):
+    added: list[ActivityIn] = Field(default_factory=list, max_length=200)
+    deleted: list[uuid.UUID] = Field(default_factory=list, max_length=1000, description="No longer in Apple Health")
+
+
+class ActivitiesSaved(BaseModel):
+    saved: int
+    removed: int
+    skipped: int = Field(description="With impossible times: left out")
+
+
+class ActivityOut(BaseModel):
+    """A workout from Apple Health or Forge Lab. One that's in both is here once."""
+
+    id: uuid.UUID
+    type: str
+    source: str = Field(description="The app or watch that recorded it")
+    date: Date
+    started_at: datetime
+    ended_at: datetime
+    minutes: int = Field(description="Pauses left out, if whatever recorded it keeps them")
+    distance_mi: float | None
+    kcal: float | None = Field(description="Active calories")
+    avg_hr: int | None
+    max_hr: int | None
+    session_id: uuid.UUID | None = Field(description="The Forge Lab session, if it's one")
+    focus: str | None = Field(description="That session's focus")
+
+
+class ActivitiesOut(BaseModel):
+    activities: list[ActivityOut] = Field(description="Newest first")
+    more: bool = Field(description="There are older ones: ask again with `before` as the last one's started_at")
 
 
 class RecommendationOut(BaseModel):

@@ -17,7 +17,8 @@ from app.mcp_server.server import build_app
 from app.models import BodyWeight, OAuthToken, SetLog, Setting, User
 from tests.api.test_isolation import MARK, owner_data, rows_of, workout  # noqa: F401
 
-TOOLS = ("get_profile", "list_workouts", "get_week_summary", "get_readiness", "get_coach_notes")
+TOOLS = ("get_profile", "list_workouts", "get_week_summary", "get_readiness", "get_coach_notes",
+         "list_activities", "get_health_stats")
 URL = "https://forge.example"
 OWNER, ANA = 1, 2
 
@@ -135,6 +136,8 @@ def test_each_person_sees_only_their_own(client, mcp, owner_data, member):  # no
     assert MARK in his["list_workouts"] and "205.5" in his["get_profile"]
     assert "47.3" in his["get_readiness"] and "47.3" in his["get_week_summary"]
     assert "47.3" not in hers["get_readiness"] and "47.3" not in hers["get_week_summary"]
+    assert "OWNERS-WATCH" in his["list_activities"] and "OWNERS-WATCH" not in hers["list_activities"]
+    assert "47.3" in his["get_health_stats"] and "47.3" not in hers["get_health_stats"]
     assert "hers" in hers["list_workouts"] and '"lb": 140' in hers["get_profile"]
     for tool, theirs, not_theirs in (("list_workouts", '"weight_lb": 15.0', '"weight_lb": 50.0'),
                                      ("get_week_summary", '"last_lb": 15.0', '"last_lb": 50.0')):

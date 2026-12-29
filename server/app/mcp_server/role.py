@@ -37,6 +37,7 @@ GRANTS: dict[str, tuple[str, ...] | None] = {
     "outside_sessions": None,
     "coach_reviews": None,
     "heart_days": None,
+    "activities": None,
 }
 OAUTH_READS: dict[str, tuple[str, ...] | None] = {
     "users": ("id", "name", "disabled_at"),

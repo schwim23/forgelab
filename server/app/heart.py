@@ -1,9 +1,11 @@
-"""Heart data from Apple Health: saving a person's days, and reading them back as readiness and trends."""
+"""Daily numbers from Apple Health: saving a person's days, and reading them back as readiness and trends.
+
+Readiness and the coach only ever use HEART. The rest are for looking at."""
 
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import date, timedelta
 from statistics import mean
 
@@ -18,9 +20,16 @@ from .planner.readiness import HISTORY_DAYS, Readiness, assess
 
 # What a day's average can plausibly be. Anything else is a bad reading: dropped, not an error, so one
 # can't hold up the rest of someone's history.
-PLAUSIBLE = {"resting_hr": (25, 150), "hrv": (1, 400), "vo2_max": (10, 100)}
+PLAUSIBLE = {"resting_hr": (25, 150), "hrv": (1, 400), "vo2_max": (10, 100), "avg_hr": (25, 220), "max_hr": (25, 250),
+             "steps": (0, 200_000), "active_kcal": (0, 20_000), "exercise_min": (0, 1440), "walk_run_mi": (0, 200),
+             "respiratory_rate": (4, 60), "weight_lb": (50, 700)}
 METRICS = tuple(PLAUSIBLE)
-UNITS = {"resting_hr": "bpm", "hrv": "ms", "vo2_max": "ml/kg/min"}
+HEART = ("resting_hr", "hrv", "vo2_max")
+UNITS = {"resting_hr": "bpm", "hrv": "ms", "vo2_max": "ml/kg/min", "avg_hr": "bpm", "max_hr": "bpm", "steps": "steps",
+         "active_kcal": "kcal", "exercise_min": "min", "walk_run_mi": "mi", "respiratory_rate": "breaths/min",
+         "weight_lb": "lb"}
+HOW = {m: "average" for m in METRICS} | {"max_hr": "highest"} | dict.fromkeys(
+    ("steps", "active_kcal", "exercise_min", "walk_run_mi"), "total")
 DAILY_UP_TO = 92  # days: a longer trend is given by week
 
 
@@ -54,10 +63,11 @@ def save_days(db: Session, days: Iterable[tuple[str, date, float | None]]) -> di
     return {"saved": len(keep), "removed": removed, "skipped": skipped}
 
 
-def _series(db: Session, since: date | None, to: date) -> dict[str, dict[date, float]]:
-    """Every metric's days, oldest first."""
-    out: dict[str, dict[date, float]] = {m: {} for m in METRICS}
-    q = select(HeartDay.metric, HeartDay.date, HeartDay.value).where(HeartDay.date <= to).order_by(HeartDay.date)
+def _series(db: Session, since: date | None, to: date, metrics: Iterable[str] = HEART) -> dict[str, dict[date, float]]:
+    """These metrics' days, oldest first."""
+    out: dict[str, dict[date, float]] = {m: {} for m in metrics}
+    q = (select(HeartDay.metric, HeartDay.date, HeartDay.value)
+         .where(HeartDay.date <= to, HeartDay.metric.in_(out)).order_by(HeartDay.date))
     if since:
         q = q.where(HeartDay.date >= since)
     for metric, day, value in db.execute(q):
@@ -77,11 +87,11 @@ def _monday(day: date) -> date:
     return day - timedelta(days=day.weekday())
 
 
-def _by_week(days: dict[date, float]) -> dict[date, float]:
+def _by_week(days: dict[date, float], of: Callable[[list[float]], float] = mean) -> dict[date, float]:
     weeks: dict[date, list[float]] = defaultdict(list)
     for day, value in days.items():
         weeks[_monday(day)].append(value)
-    return {w: mean(v) for w, v in sorted(weeks.items())}
+    return {w: of(v) for w, v in sorted(weeks.items())}
 
 
 def trends(db: Session, days: int | None, to: date | None = None) -> dict:
@@ -95,6 +105,21 @@ def trends(db: Session, days: int | None, to: date | None = None) -> dict:
         metrics.append({"metric": metric, "unit": UNITS[metric],
                         "points": [{"date": d, "value": round(v, 1)} for d, v in points.items()]})
     return {"since": since, "step": "week" if weekly else "day", "metrics": metrics}
+
+
+def daily(db: Session, since: date | None, to: date, metrics: Iterable[str] = METRICS, step: str | None = None) -> dict:
+    """The same for any of the numbers, between two days. Without a step, a point a day up to DAILY_UP_TO days."""
+    step = step or ("week" if since is None or (to - since).days >= DAILY_UP_TO else "day")
+    out = []
+    for metric, found in _series(db, since, to, dict.fromkeys(metrics)).items():
+        how = HOW[metric]
+        if step == "week":
+            if how == "total":  # today isn't over: it would pull the week's average day down
+                found = {d: v for d, v in found.items() if d < today()}
+            found = _by_week(found, max if how == "highest" else mean)
+        out.append({"metric": metric, "unit": UNITS[metric], "how": how,
+                    "points": [{"date": d, "value": round(v, 1)} for d, v in found.items()]})
+    return {"since": since, "until": to, "step": step, "metrics": out}
 
 
 def weeks_until(db: Session, end: date, weeks: int = 8) -> dict:
