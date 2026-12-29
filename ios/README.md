@@ -66,10 +66,14 @@ The Watch app installs with the iPhone app. If it doesn't, register the Watch on
   server for the moves in your plan and their swaps, stay on the phone, and are deleted when you sign out.
 - **Signing in:** the session is kept in the Keychain. The iPhone passes the person's account to the Watch,
   which makes no calls to the server.
-- **Readiness and trends:** once connected, the app reads resting heart rate, heart rate variability and VO2 max from
-  Apple Health and sends each day's average to the server, for one person per phone. The first time that's the whole
-  history, a year at a time; if it's interrupted it carries on next time the app opens. Later, only what changed. Today
-  shows the readiness, Build can ignore it for the day, and History > Heart and fitness has the charts.
+- **Apple Health:** once connected, the app reads daily numbers (heart rate, heart rate variability, VO2 max, breathing
+  rate, steps, distance, calories, exercise minutes, weight) and the workouts every app saved, and sends them to the
+  server, for one person per phone. The first time that's the whole history, newest first; if it's interrupted it carries
+  on next time the app opens. Later, only what changed. The Health tab has the latest numbers, the activities and a chart
+  for each number; an activity's heart rate chart is read on the phone and not sent. Someone who connected before
+  activities were read keeps readiness as it was until they tap **Allow activities and more** there, as iOS has to ask.
+  Today shows the readiness, and Build can ignore it for the day.
+  Update the server before installing this app: an older server refuses the new numbers.
   `ForgeLab/Data/HeartSync.swift` does the syncing.
 - **Voice** is recognized on the phone; no audio leaves it. With AirPods, just speak: "ten at fifty", "swap
   this", "how am I doing?". Without them, say "Coach" first, or change that in Settings > Voice. "Next" logs the set

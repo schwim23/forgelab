@@ -277,6 +277,7 @@ The iPhone is the remote and the brain in your pocket: you build the session the
 | Today | Recommended session (focus, time, why), readiness note from the morning, this week's dots (done, planned, Alpha Fit) |
 | Build | The Peloton-strength-style picker |
 | Coach | Chat with the coach, plus voice notes it took during workouts |
+| Health | The latest daily numbers from Apple Health, activities from every app, and a chart for each number |
 | History | Sessions, lifts over time, run speeds, weight trend, protein |
 
 ### Building a session
@@ -471,7 +472,7 @@ The app reads three numbers your Watch already puts in Apple Health: resting hea
 
 **What it changes.** Low turns a standard session into an easier one, the same as an easier week does: fewer sets, no intervals, the same weights, and a line in the plan saying why. Fair and good change nothing. No data changes nothing, and never stops a plan. If you pick Easier or Harder yourself, that stays; the AI coach can't pick Harder on a low day. On a low day Build has a switch to plan as normal. The focus, the weights and the ten-minute sessions aren't touched. It's a training rule, not medical advice.
 
-**Where it shows.** Today has the band and the reason above Start. History has a chart for each number: by day up to three months, by week beyond that. The weekly review gets weekly averages and how they moved over the last eight weeks. Claude gets them through the MCP server: `get_readiness` is new, and the week summary includes them.
+**Where it shows.** Today has the band and the reason above Start. The Health tab has a chart for each number: by day up to three months, by week beyond that. The weekly review gets weekly averages and how they moved over the last eight weeks. Claude gets them through the MCP server: `get_readiness` is new, and the week summary includes them.
 
 **Where the data goes.** It's kept in the database on Prometheus, in `heart_days`, so it's in the nightly backups and their encrypted off-site copies. It leaves Prometheus in two other ways:
 
@@ -479,6 +480,20 @@ The app reads three numbers your Watch already puts in Apple Health: resting hea
 - The MCP server: whatever Claude, or another AI app you connected, asks for with your sign-in.
 
 **Endpoints.** `POST /heart/days` (a batch of days), `GET /heart/readiness`, `GET /heart/trends`.
+
+### Activities and daily numbers
+
+The Health tab shows workouts from every app that saves to Apple Health (Strava, Apple's Workout app and so on) beside Forge Lab's own, and eleven daily numbers: the three above, average and highest heart rate, breathing rate, steps, active calories, exercise minutes, walking and running distance, and weight. They're for looking at. Only the first three count for readiness, the plan or the coach, and an activity in another app doesn't change the next day's session yet.
+
+- **Asking.** It's the same connection. Someone who connected earlier is asked again for the new types, from the Health tab; until then the app reads only the first three, because reading a type iOS hasn't asked about is an error.
+- **Daily numbers** sync like the first three, in the same table. Steps, calories, minutes and distance are the day's total, with iOS counting a phone and a Watch worn together once. By week a total is the average day, leaving out today, and the highest heart rate is the week's highest.
+- **Activities** keep their type, app, times, distance, calories, and average and highest heart rate. Not their route, and not the heart rate by the minute: the phone reads that itself when you open one. HealthKit gives what was added or deleted since the last time, so an old workout that turns up late is sent too.
+- **Once each.** Forge Lab's own session is in Apple Health as well. That copy is marked as ours, matched to the session by when it was, and only fills in what the session doesn't know. The copy of a session you deleted here still shows, as long as it's in Apple Health. Two other apps that recorded the same workout stay two: nothing says for sure that they're one.
+- **Classes logged by hand** stay in History. They aren't activities, so one that's also in Apple Health isn't listed twice.
+- **Sleep** isn't read.
+- **Where it goes:** as above, except that the AI coach gets none of it. The MCP server has `list_activities` and `get_health_stats`, both read only.
+
+`POST /activities`, `GET /activities`, `GET /heart/daily`.
 
 ## Architecture
 
