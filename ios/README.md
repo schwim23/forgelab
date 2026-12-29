@@ -68,7 +68,10 @@ The Watch app installs with the iPhone app. If it doesn't, register the Watch on
   which makes no calls to the server.
 - **Apple Health:** once connected, the app reads daily numbers (heart rate, heart rate variability, VO2 max, breathing
   rate, steps, distance, calories, exercise minutes, weight) and the workouts every app saved, and sends them to the
-  server, for one person per phone. The first time that's the whole history, newest first; if it's interrupted it carries
+  server, for one person per phone. It does so when you open the app or come back to it, when you pull down on Today or
+  Health, and in the background when something new is in Apple Health: iOS decides when, about hourly for most numbers
+  and sooner for workouts. Not while the phone is locked, during a workout here, without Tailscale, or after you swipe
+  the app away, until you open it again. The first time that's the whole history, newest first; if it's interrupted it carries
   on next time the app opens. Later, only what changed. The Health tab has the latest numbers, the activities and a chart
   for each number; an activity's heart rate chart is read on the phone and not sent. Someone who connected before
   activities were read keeps readiness as it was until they tap **Allow activities and more** there, as iOS has to ask.

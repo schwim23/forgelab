@@ -1,6 +1,7 @@
 import Foundation
 import HealthKit
 import Observation
+import UIKit
 
 /// How far each number has been sent, kept for the person it belongs to, so a sync carries on where it stopped.
 struct HeartProgress: Codable, Equatable {
@@ -30,6 +31,8 @@ final class HeartSync {
     static let batch = 365    // days in a request
     static let overlap = 30   // days read again each time: late readings, and deleted ones
     static let activityBatch = 100
+    /// New daily numbers wake the app at most this often: with the app open, some change every few seconds.
+    static let quiet: TimeInterval = 600
     private static let ownerKey = "heartPerson", hiddenKey = "heartCardHidden", askedKey = "heartAsked"
     /// Goes up when more types are read, so iOS asks again. 1: the three for readiness. 2: every daily number, and workouts.
     private static let asks = 2
@@ -47,6 +50,13 @@ final class HeartSync {
     @ObservationIgnored private let source: (any HeartSource)?
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var running = false
+    /// Wake-ups come several at once, one for each type: wait this long, then read once for all of them.
+    @ObservationIgnored var gather = Duration.seconds(2)
+    @ObservationIgnored private var stopWatching: (@Sendable () -> Void)?
+    @ObservationIgnored private var waking: Task<Void, Never>?
+    @ObservationIgnored private var wokenAgain = false
+    /// When the latest days were last all sent.
+    @ObservationIgnored private var synced: Date?
 
     /// `source` is nil where there's no Apple Health.
     init(app: AppModel, defaults: UserDefaults, source: (any HeartSource)?) {
@@ -54,6 +64,39 @@ final class HeartSync {
         owner = defaults.object(forKey: Self.ownerKey) as? Int
         askedFor = defaults.integer(forKey: Self.askedKey)
         hidden = Set(defaults.array(forKey: Self.hiddenKey) as? [Int] ?? [])
+        watch()  // at launch: iOS may have started the app for this
+    }
+
+    /// Hears from Apple Health when there's something new, also with the app closed.
+    private func watch() {
+        stopWatching?()
+        stopWatching = nil
+        guard let source, owner != nil else { return }
+        let all = askedFor >= Self.asks
+        stopWatching = source.watch(all ? HeartMetric.allCases : HeartMetric.core, workouts: all) { [weak self] in await self?.woken(workouts: $0) }
+    }
+
+    /// Something in Apple Health changed. Returns once it's sent, or can't be: iOS may stop the app after that.
+    func woken(workouts: Bool, now: Date = Date()) async {
+        guard connected, app.token != nil else { return }
+        if app.workout.map({ !$0.workout.isFinished }) ?? false { return }  // the workout comes first; saving it wakes this again
+        if !workouts, let synced, now.timeIntervalSince(synced) < Self.quiet { return }
+        wokenAgain = true
+        if let waking { return await waking.value }
+        let task = Task {
+            repeat {
+                try? await Task.sleep(for: gather)
+                while running, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
+                wokenAgain = false
+                if !Task.isCancelled { await sync(latestOnly: true) }
+            } while wokenAgain && !Task.isCancelled
+            waking = nil
+        }
+        waking = task
+        // Out of time: stop cleanly. It carries on from there next time.
+        let time = UIApplication.shared.beginBackgroundTask { task.cancel() }
+        await task.value
+        UIApplication.shared.endBackgroundTask(time)
     }
 
     static var phoneSource: (any HeartSource)? {
@@ -87,6 +130,7 @@ final class HeartSync {
             defaults.set(owner, forKey: Self.ownerKey)
             askedFor = Self.asks
             defaults.set(askedFor, forKey: Self.askedKey)
+            watch()
             await sync()
         } catch is CancellationError {
         } catch {
@@ -103,7 +147,9 @@ final class HeartSync {
         defaults.removeObject(forKey: Self.askedKey)
         app.save("heartProgress", Optional<HeartProgress>.none)
         app.save("activityProgress", Optional<ActivityProgress>.none)
+        synced = nil
         state = .idle
+        watch()
     }
 
     #if DEBUG
@@ -111,7 +157,8 @@ final class HeartSync {
     #endif
 
     /// Safe to call any time: it does nothing unless the signed-in person connected it, and one runs at a time.
-    func sync(now: Date = Date()) async {
+    /// `latestOnly` leaves the years before for when the app is open: in the background there's little time.
+    func sync(now: Date = Date(), latestOnly: Bool = false) async {
         guard let source, connected, app.token != nil, !running else { return }
         running = true
         defer { running = false }
@@ -139,8 +186,9 @@ final class HeartSync {
                 anyActivities = try await sendActivities(source, visit)
             }
             sent += 1
+            synced = now
             // Then back through the years.
-            while let next = firsts.first(where: { older($0.metric, than: $0.day) != nil }), let end = older(next.metric, than: next.day) {
+            while !latestOnly, let next = firsts.first(where: { older($0.metric, than: $0.day) != nil }), let end = older(next.metric, than: next.day) {
                 let start = max(next.day, back(end, Self.batch - 1))
                 state = .reading(end.formatted(.dateTime.year()))
                 try await send(next.metric, start, end, source, visit) { $0.backTo = start.day }
@@ -154,6 +202,8 @@ final class HeartSync {
             guard visit == app.visit, connected else { state = .idle; return }
             // A new phone, filled from a backup: iOS hasn't asked here yet, so start again from the card.
             if (error as? HKError)?.code == .errorAuthorizationNotDetermined { return stop() }
+            // Locked, or out of time in the background: nothing is wrong, and it carries on next time.
+            if Task.isCancelled || (error as? HKError)?.code == .errorDatabaseInaccessible { state = .idle; return }
             state = .failed(describe(error))  // it carries on from here next time
         }
     }

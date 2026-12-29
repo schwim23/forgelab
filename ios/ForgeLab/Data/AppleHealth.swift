@@ -1,5 +1,8 @@
 import Foundation
 import HealthKit
+import OSLog
+
+private let healthLog = Logger(subsystem: "com.schwim23.forgelab", category: "health")
 
 /// The daily numbers read from Apple Health.
 typealias HeartMetric = Schemas.HeartDayIn.MetricPayload
@@ -18,6 +21,10 @@ protocol HeartSource: Sendable {
     func heartRate(from: Date, to: Date) async throws -> (average: Double, highest: Double)?
     /// Heart rate by the minute, for a workout's chart.
     func heartLine(from: Date, to: Date) async throws -> [ChartPoint]
+    /// Calls `changed` when there may be something new, also while the app is closed: iOS then starts it in the background,
+    /// for workouts right away, for the rest about hourly. It gets some seconds, until `changed` returns.
+    /// Only types iOS has asked about. Answers with a way to stop.
+    func watch(_ metrics: [HeartMetric], workouts: Bool, _ changed: @escaping @Sendable (_ workouts: Bool) async -> Void) -> @Sendable () -> Void
 }
 
 struct ActivityChanges: Sendable {
@@ -107,6 +114,29 @@ struct AppleHealth: HeartSource {
                 minute.averageQuantity().map { ChartPoint(date: minute.startDate, value: $0.doubleValue(for: HeartMetric.avgHr.unit)) }
             }
         } ?? []
+    }
+
+    func watch(_ metrics: [HeartMetric], workouts: Bool, _ changed: @escaping @Sendable (Bool) async -> Void) -> @Sendable () -> Void {
+        let types: [HKSampleType] = Set(metrics.map(\.type)) + (workouts ? [.workoutType()] : [])
+        let queries = types.map { type in
+            HKObserverQuery(sampleType: type, predicate: nil) { _, done, error in
+                nonisolated(unsafe) let done = done  // called once, from the task
+                Task {
+                    if error == nil { await changed(type == .workoutType()) }
+                    done()  // always: iOS gives up on an app that doesn't answer three times
+                }
+            }
+        }
+        for (type, query) in zip(types, queries) {
+            store.execute(query)
+            store.enableBackgroundDelivery(for: type, frequency: type == .workoutType() ? .immediate : .hourly) { _, error in
+                if let error { healthLog.error("background \(type.identifier, privacy: .public): \(error.localizedDescription, privacy: .public)") }
+            }
+        }
+        return { [store] in
+            queries.forEach(store.stop)
+            store.disableAllBackgroundDelivery { _, _ in }
+        }
     }
 
     /// HealthKit can answer "nothing there" with an error.
@@ -277,5 +307,6 @@ struct MadeUpHealth: HeartSource {
     func heartLine(from: Date, to: Date) async throws -> [ChartPoint] {
         stride(from: 0, to: to.timeIntervalSince(from), by: 60).map { .init(date: from + $0, value: 140 + 18 * sin($0 / 240)) }
     }
+    func watch(_ metrics: [HeartMetric], workouts: Bool, _ changed: @escaping @Sendable (Bool) async -> Void) -> @Sendable () -> Void { {} }
 }
 #endif

@@ -57,6 +57,7 @@ struct Root: View {
             guard now == .active else { return }
             if wasAway { app.openWorkout() }
             wasAway = false
+            app.cameOnScreen()
             Task {
                 await app.checkHealth()
                 try? await app.loadMe()

@@ -1,8 +1,14 @@
 import Foundation
 import HealthKit
 import SwiftData
+import Synchronization
 import Testing
 @testable import ForgeLab
+
+final class Ears: Sendable {
+    struct On: Sendable { var metrics: [HeartMetric]; var workouts: Bool; var changed: @Sendable (Bool) async -> Void }
+    let on = Mutex<On?>(nil)
+}
 
 /// Apple Health with readings the test sets, and a way to break halfway.
 actor FakeHealth: HeartSource {
@@ -12,16 +18,19 @@ actor FakeHealth: HeartSource {
     var reads = 0
     var breakAt: Int?
     var neverAsked = false
+    var locked = false
 
     init(_ days: [HeartMetric: [String: Double]] = [:]) { self.days = days }
     func set(_ metric: HeartMetric, _ back: Int, _ value: Double?) { days[metric, default: [:]][FakeHealth.day(back)] = value }
     func clear() { days = [:] }
+    func lock(_ on: Bool) { locked = on }
     func forgetAsking() { neverAsked = true }
     func breaks(at read: Int?) { (breakAt, reads) = (read, 0) }
 
     func ask() async throws { askedFor += 1 }
     func first(_ metric: HeartMetric) async throws -> Date? {
         if neverAsked { throw HKError(.errorAuthorizationNotDetermined) }
+        if locked { throw HKError(.errorDatabaseInaccessible) }
         return days[metric]?.keys.min().flatMap { Date(day: $0) }
     }
     func daily(_ metric: HeartMetric, from: Date, to: Date) async throws -> [String: Double] {
@@ -47,6 +56,14 @@ actor FakeHealth: HeartSource {
     }
     func heartRate(from: Date, to: Date) async throws -> (average: Double, highest: Double)? { rate }
     func heartLine(from: Date, to: Date) async throws -> [ChartPoint] { [.init(date: from, value: 120), .init(date: to, value: 140)] }
+
+    // What's listened for, and a change.
+    nonisolated let ears = Ears()
+    nonisolated func watch(_ metrics: [HeartMetric], workouts: Bool, _ changed: @escaping @Sendable (Bool) async -> Void) -> @Sendable () -> Void {
+        ears.on.withLock { $0 = .init(metrics: metrics, workouts: workouts, changed: changed) }
+        return { [ears] in ears.on.withLock { $0 = nil } }
+    }
+    func wake(workouts: Bool = false) async { await ears.on.withLock { $0 }?.changed(workouts) }
 
     static func activity(_ back: Int, _ id: String = UUID().uuidString, hr: Double? = 140) -> Schemas.ActivityIn {
         let start = Date(timeIntervalSince1970: 1_790_000_000 - 86400 * Double(back))
@@ -235,6 +252,84 @@ actor FakeHealth: HeartSource {
         }
     }
 
+    @Test func aChangeInHealthIsSentWithoutOpeningTheApp() async throws {
+        let health = FakeHealth([.hrv: FakeHealth.series(1...10, 50)])
+        try await signedIn(health) { phone, first in
+            #expect(health.ears.on.withLock { $0 == nil })  // not connected: nothing listens
+            await first.heart.connect()
+            #expect(health.ears.on.withLock { $0?.workouts == true && $0?.metrics.count == HeartMetric.allCases.count })
+
+            let app = phone.launch(health: health)  // iOS starts the app for it
+            app.heart.gather = .milliseconds(20)
+            let before = await batches(phone).count
+            await health.set(.hrv, 0, 61)
+            // One for each type, all at once: read once, and none of them returns before it's sent.
+            await withTaskGroup { group in for _ in 0..<5 { group.addTask { await health.wake() } } }
+            #expect(await batches(phone).dropFirst(before) == [[.init(metric: .hrv, date: FakeHealth.day(0), value: 61)]])
+
+            // Numbers again right after: wait. A workout: right away.
+            await health.set(.hrv, 0, 62)
+            await health.wake()
+            #expect(await batches(phone).count == before + 1)
+            await health.save([FakeHealth.activity(0)])
+            await health.wake(workouts: true)
+            #expect(await sentActivities(phone).count == 1)
+            #expect(await batches(phone).last == [.init(metric: .hrv, date: FakeHealth.day(0), value: 62)])
+
+            app.heart.stop()
+            #expect(health.ears.on.withLock { $0 == nil })
+        }
+    }
+
+    @Test func aWakeUpWithThePhoneLockedIsNoProblemAndLosesNothing() async throws {
+        let health = FakeHealth([.hrv: FakeHealth.series(1...10, 50)])
+        try await signedIn(health) { phone, first in
+            await first.heart.connect()
+            let app = phone.launch(health: health)
+            app.heart.gather = .zero
+            let before = await batches(phone).count
+            await health.set(.hrv, 0, 61)
+            await health.lock(true)
+            await health.wake()
+            #expect(app.heart.state == .idle && app.heart.connected)
+            #expect(await batches(phone).count == before)
+            await health.lock(false)
+            await health.wake()  // it didn't count as synced, so this one isn't too soon
+            #expect(await batches(phone).count == before + 1)
+        }
+    }
+
+    @Test func aWakeUpLeavesTheYearsBeforeForWhenTheAppIsOpen() async throws {
+        let health = FakeHealth([.hrv: FakeHealth.series(0...1200, 50)])
+        try await signedIn(health) { phone, first in
+            await health.breaks(at: 2)
+            await first.heart.connect()
+            await health.breaks(at: nil)
+            let app = phone.launch(health: health)
+            app.heart.gather = .zero
+            let before = await batches(phone).count
+            await health.wake()
+            #expect(await batches(phone).count == before)
+            await app.heart.sync()
+            #expect(await batches(phone).flatMap { $0 }.count == 1201)
+        }
+    }
+
+    @Test func aWakeUpSendsNothingForSomeoneElseOrSignedOut() async throws {
+        let health = FakeHealth([.hrv: FakeHealth.series(0...10, 50)])
+        try await signedIn(health) { phone, app in
+            await app.heart.connect()
+            app.heart.gather = .zero
+            let before = await batches(phone).count
+            await health.set(.hrv, 0, 61)
+            app.enter(token: "t2", me: TestPhone.me(9202, "Ben"))
+            await health.wake(workouts: true)
+            app.refused("t2")
+            await health.wake(workouts: true)
+            #expect(await batches(phone).count == before)
+        }
+    }
+
     @Test func trainingAsNormalIsForTodayOnly() async throws {
         try await signedIn(FakeHealth()) { phone, app in
             #expect(app.useReadiness)
@@ -318,6 +413,7 @@ actor FakeHealth: HeartSource {
             let app = phone.launch(health: health)
             app.enter(token: "t", me: TestPhone.me(9201, "Ana"))
             #expect(app.heart.connected && app.heart.canReadMore)
+            #expect(health.ears.on.withLock { $0?.metrics == HeartMetric.core && $0?.workouts == false })
             await app.heart.sync()
             #expect(Set(await batches(phone).flatMap { $0 }.map(\.metric)) == [.hrv])
             #expect(await health.askedAfter.isEmpty)
@@ -383,6 +479,13 @@ actor FakeHealth: HeartSource {
         #expect(HealthChart.caption(vo2, day, weekly: true).hasPrefix("Average, week of ") && HealthChart.caption(vo2, day, weekly: false).hasSuffix("Higher is better."))
         #expect(HealthChart.caption(trend(.steps, .total, []), day, weekly: true).hasPrefix("Average day, week of "))
         #expect(Set(DailyMetric.shown) == Set(DailyMetric.allCases) && DailyMetric.shown.count == DailyMetric.allCases.count)
+    }
+
+    /// The real HealthKit takes every type for watching, and stops: a type or entitlement it doesn't like must not crash the app.
+    @Test func everyTypeCanBeWatched() async throws {
+        let stop = AppleHealth().watch(HeartMetric.allCases, workouts: true) { _ in }
+        try await Task.sleep(for: .seconds(1))
+        stop()
     }
 
     /// Real HealthKit units: a wrong one throws an exception when it's read.

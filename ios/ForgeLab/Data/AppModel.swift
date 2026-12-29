@@ -80,6 +80,7 @@ final class AppModel {
     var showWorkout = false
     /// The Workout screen really is on the phone's screen.
     var workoutOnScreen = false
+    private(set) var voiceWaits = false
     var tab = Tab.today
     /// Build's picker, which Today's Start fills in.
     var request = AppModel.newRequest
@@ -113,18 +114,26 @@ final class AppModel {
         watch.onPulse = { [weak self] in self?.workout?.pulse() }
         watch.onDoneSet = { [weak self] in self?.workout?.wristDone() }
         watch.onOver = { [weak self] in self?.watchAccount.send(over: $0) }
-        if token != nil || me != nil { restoreWorkout() }
+        if token != nil || me != nil { restoreWorkout(launching: true) }
         if !watch.phoneRunning() { watchAccount.send(over: watch.over) }  // closed before the Watch was told
         getPhotos()
     }
 
-    private func restoreWorkout() {
+    /// At launch the voice waits until the app is on screen: iOS also starts it in the background, for Apple Health.
+    private func restoreWorkout(launching: Bool = false) {
         guard workout == nil, let saved = WorkoutController.restore(app: self) else { return }
         (workout, showWorkout) = (saved, true)
         if !saved.workout.isFinished {
             saved.attach()
-            startVoice()
+            if launching { voiceWaits = true } else { startVoice() }
         }
+    }
+
+    /// The app is on screen: a workout it was closed in the middle of speaks again.
+    func cameOnScreen() {
+        guard voiceWaits else { return }
+        voiceWaits = false
+        if workout?.workout.isFinished == false { startVoice() }
     }
 
     var client: Client? { token == nil ? nil : client(token: token) }
