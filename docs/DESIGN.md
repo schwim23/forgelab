@@ -194,6 +194,18 @@ Through Claude (the MCP server's `build_workout`) you can ask for a shape, such 
 - **The rules still hold:** recovery, bans, the equipment at that place and the weights. Intervals the day before a class become a steady run.
 - **What's said comes from the plan.** The description is written from the finished plan, never from the request or the coach's words. The plan is then checked against the request, and everything missing is listed with the reason: in Claude, and as a note on the plan in the app.
 
+### Limits
+
+An injury, or just not today: `build_workout` takes what someone can't or won't do, and `server/app/planner/limits.py` keeps it out. Limits win over everything else that's asked, and over the coach.
+
+- **Left out before anything is picked.** The moves come out of the library itself, so the warm-up, strength, circuit, cool-down and swaps can't use them. The finished plan is then checked step by step, and one that breaks a limit is refused, not shown.
+- **No running** means no jog in the warm-up either: treadmill cardio becomes walking, and the bike stays. Asking for no run (`run_type` none) does the same. **No jumping** leaves out jumps, hops and quick feet, and running too unless they ask for a run. Without a machine, cardio is marching in place.
+- **Seated only** is moves done sitting, lying or kneeling, from a list in the code: a new move isn't seated until it's added there. **Seated** and **upper body only** days are Upper or Core. Seated cardio is on the bike; upper body only has none unless it's asked for.
+- **Cardio on the bike** uses it for the warm-up and cool-down as well, at home too. Without a bike there's walking instead, and it says so.
+- **Their own words** go to the coach, which turns them into the same limits and a list of moves to avoid. It can add limits, never remove one. Plain phrases are read without the coach too. An injury to a foot, ankle, knee, leg or hip leaves out running and jumping unless they ask for a run, whoever reads it.
+- **Exact speeds.** A running speed they name is used for every run, and a walking speed for every walk, whatever their usual pace zones. The warm-up jog is never faster than the run.
+- **One person, one workout.** Nothing is stored as a setting, so nobody else's workouts change, and neither does their own next one.
+
 ### Travel mode
 
 Away from home the same planner builds the session from what the hotel has.

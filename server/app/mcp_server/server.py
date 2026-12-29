@@ -146,9 +146,33 @@ def build_server(auth: Auth | None = None) -> MCPServer:
         focus: Annotated[Focus | Literal["any"] | None, Field(description="any, the default, lets the coach choose")] = None,
         run_type: Annotated[RunKind | None, Field(description=(
             "steady: one continuous run. intervals: hard and walk, in turns. circuit: short runs between the circuit's "
-            "moves. none: no running. Default: the usual for the day"))] = None,
+            "moves. walk: one continuous walk. none: no run and no jog, warm-up included; only walking. Default: the usual "
+            "for the day"))] = None,
         run_miles: Annotated[float | None, Field(ge=MIN_MILES, le=MAX_MILES, description=(
-            "How far in all, warm-up not counted; with intervals, their walks are. Without run_type it's one steady run"))] = None,
+            "How far in all, warm-up not counted; with intervals, their walks are. Without run_type it's one steady run. "
+            "With run_type walk, how far to walk"))] = None,
+        run_mph: Annotated[float | None, Field(ge=2, le=15, description=(
+            "The exact treadmill speed for running, to a tenth, when they name one. The warm-up jog is never faster"))] = None,
+        walk_mph: Annotated[float | None, Field(ge=0.5, le=5, description=(
+            "The exact treadmill speed for every walk, to a tenth: warm-up, cool-down and between intervals too"))] = None,
+        limits: Annotated[str | None, Field(max_length=500, description=(
+            "What they can't or don't want to do today, in their words, such as an injury or 'no lunges, nothing on my "
+            "knees'. The coach reads it and those moves stay out of every part. Set the fields below too when they fit: they "
+            "hold without the coach. With workout_id, limits add to the earlier ones; to drop one, build a new workout"))] = None,
+        no_running: Annotated[bool | None, Field(description=(
+            "true: no running or jogging anywhere, warm-up included. Use it for 'remove the jogging'. Walking and the bike "
+            "stay"))] = None,
+        no_impact: Annotated[bool | None, Field(description=(
+            "true: no jumping or hopping, and no running unless a run is asked for in the run fields"))] = None,
+        seated_only: Annotated[bool | None, Field(description=(
+            "true: only moves done sitting, lying or kneeling, with no weight on the feet. Cardio is on the bike, or left "
+            "out if there isn't one"))] = None,
+        upper_body_only: Annotated[bool | None, Field(description=(
+            "true: nothing for the legs, and no cardio unless they ask for some"))] = None,
+        cardio: Annotated[Literal["bike", "none"] | None, Field(description=(
+            "bike: all cardio on the bike, never the treadmill. none: no cardio at all"))] = None,
+        avoid: Annotated[list[Annotated[str, Field(max_length=60)]] | None, Field(max_length=20, description=(
+            "Moves to leave out, by name or kind: lunges, planks, goblet squat, anything overhead"))] = None,
         strength: Annotated[bool | None, Field(description=(
             "The strength block: true to have it, false to leave it out. The same for the next three"))] = None,
         circuit: bool | None = None,
@@ -161,8 +185,8 @@ def build_server(auth: Auth | None = None) -> MCPServer:
         energy: Annotated[int | None, Field(ge=1, le=5, description="5 is best")] = None,
         sore: Annotated[list[SoreArea] | None, Field(max_length=8)] = None,
         notes: Annotated[str | None, Field(max_length=300, description=(
-            "Anything else the coach should know today. Not for the run, the blocks, the lifts or the time: those only "
-            "change through their own fields"))] = None,
+            "Anything else the coach should know today. Not for the run, speeds, limits, the blocks, the lifts or the time: "
+            "those have their own fields"))] = None,
         run: Annotated[bool | None, Field(description="Older form: false is run_type none")] = None,
         name: Annotated[str | None, Field(max_length=60, description=(
             "What to call it in the app. Default: the focus and the place"))] = None,
@@ -174,19 +198,25 @@ def build_server(auth: Auth | None = None) -> MCPServer:
         """Forge Lab's coach builds today's workout the way the app does, from their goals, history, recovery and the
         equipment at the location. The coach picks the moves and the rules set the sets, reps and weights, so show it as
         it is, warm-up and cool-down included. When they ask for a structure (a kind of run, a distance, no circuit, a
-        lift, a length), pass it in the fields for it. Go by `description` and `sections` when you say what it is, and
+        lift, a length, a treadmill speed), pass it in the fields for it. When they can't or won't do something, always pass
+        it: `limits` in their words, with no_running, no_impact, seated_only, upper_body_only, cardio or avoid where one fits.
+        If you know of an injury from this chat, pass it every time: nothing is remembered from one workout to the next. Check
+        that `kept_out` covers what they said, and read the moves before you show them. Go by `description` and `sections` when you say what it is, and
         pass on everything in `couldnt_do`. A saved one is on Today in the iPhone app, ready to start. It isn't saved
         unless `save` is true. To save one you already showed them, pass its `workout_id` with `save`. To change one,
         pass its `workout_id` with the changes."""
         user_id = writing_user_id()
         if run is False:
-            if run_type not in (None, "none") or run_miles:
+            if run_type not in (None, "none", "walk") or run_miles and run_type != "walk":
                 raise ToolError("That asks for a run and for no running. Leave out `run`, or the rest of it.")
-            run_type = "none"
+            run_type, no_running = run_type or "none", True
         if run_type == "none" and run_miles:
             raise ToolError("That asks for miles and for no running. Pick one.")
+        if run_type == "none" and run_mph:
+            raise ToolError("That asks for a running speed and for no running. Pick one.")
         ask = workout.Ask(minutes, location, focus, energy, sore, notes, name, run_type, run_miles, strength, circuit,
-                          finisher, incline_walk, strength_areas, lifts)
+                          finisher, incline_walk, strength_areas, lifts, run_mph, walk_mph, limits, no_running, no_impact,
+                          seated_only, upper_body_only, cardio, avoid)
         if not workout_id:
             return workout.build(user_id, ask, save)
         if replace(ask, name=None) == workout.Ask():

@@ -26,11 +26,12 @@ from ..config import today
 from ..models import EquipmentProfile, PlanRow
 from ..planner import Structure, describe
 from ..planner.builder import MINUTES
-from ..planner.types import Plan, Step
+from ..planner.limits import Limits, add_read, careful, find_moves, read, run_asked
+from ..planner.types import Library, Plan, Step
 from ..profiles import HOME
 from ..routes.coach import build_day
 from ..schemas import DayRequest
-from ..services import SAVED_DAYS, SAVED_FROM, get_settings_row
+from ..services import SAVED_DAYS, SAVED_FROM, get_settings_row, load_library
 from .auth import client_name
 from .reader import reader
 from .writer import writer
@@ -50,7 +51,7 @@ class Move(BaseModel):
     weight_lb: float | None = None
     seconds: int | None = None
     distance_mi: float | None = None
-    pace: str | None = Field(None, description="How hard, for a run: walk, easy, moderate, hard or sprint")
+    pace: str | None = Field(None, description="How hard, for a run or a walk: walk, easy, moderate, hard or sprint")
     mph: float | None = None
     incline_pct: int | None = Field(None, description="Treadmill grade")
     cue: str | None = None
@@ -78,6 +79,8 @@ class Built(BaseModel):
     intensity: str = Field(description="easier, standard or harder")
     sections: list[Section]
     description: str = Field(description="What's in it, read off the plan itself. Describe it this way, not as it was asked for")
+    kept_out: list[str] = Field(description="The limits it was built to: what's left out of every part, warm-up, cool-down "
+                                            "and swaps included. Check it against what they said")
     couldnt_do: list[str] = Field(description="What they asked for that isn't in it, and why. Always tell them")
     built_by: Literal["ai", "rules"] = Field(description="ai: the coach picked the moves. rules: the plain rules did")
     coach_unavailable: str | None = Field(description="If the rules built it, why the coach didn't")
@@ -104,10 +107,29 @@ class Ask:
     incline_walk: bool | None = None
     strength_areas: list[str] | None = None
     lifts: list[str] | None = None
+    run_mph: float | None = None
+    walk_mph: float | None = None
+    limits: str | None = None
+    no_running: bool | None = None
+    no_impact: bool | None = None
+    seated_only: bool | None = None
+    upper_body_only: bool | None = None
+    cardio: str | None = None
+    avoid: list[str] | None = None
 
     def changed(self, new: Ask) -> Ask:
-        """This one, with what's said in `new` in its place."""
-        said = {f.name: v for f in fields(new) if (v := getattr(new, f.name)) is not None}
+        """This one, with what's said in `new` in its place. Limits only add up: some clients fill in false or an empty
+        text for what nobody said, and that mustn't bring a move back."""
+        said = {f.name: v for f in fields(new) if (v := getattr(new, f.name)) is not None
+                and (v or f.name not in (*FLAGS, "limits", "avoid"))}
+        if new.limits and self.limits and _plain(new.limits) not in _plain(self.limits):
+            said["limits"] = new.limits if _plain(self.limits) in _plain(new.limits) else f"{self.limits}. {new.limits}"
+        elif new.limits and self.limits:
+            said["limits"] = self.limits
+        if new.avoid and self.avoid:
+            said["avoid"] = list(dict.fromkeys([*self.avoid, *new.avoid]))
+        if new.stops_running and not new.runs and (new.cardio or self.cardio) != "bike" and self.runs:
+            said = {"run_type": None, "run_miles": None, "run_mph": None} | said  # the run they'd asked for before
         if said.get("run_type") and "run_miles" not in said:
             said["run_miles"] = None  # those miles were for the other run
         if said.get("run_miles") and "run_type" not in said and self.run_type == "none":
@@ -115,9 +137,27 @@ class Ask:
         return replace(self, **said)
 
     @property
+    def runs(self) -> bool:
+        """They asked for running itself."""
+        return run_asked(self.shape(0))
+
+    @property
+    def stops_running(self) -> bool:
+        """They said no running, in the field for it or in as many words."""
+        return bool(self.no_running or self.run_type == "none" or read(self.limits or "", Library({}))[0].no_running)
+
+    def shape(self, minutes: int, limits: Limits | None = None) -> Structure:
+        run = None if self.run_type == "none" and self.cardio == "bike" else self.run_type  # no running, but the bike
+        return Structure(
+            minutes, run, self.run_miles, self.strength, self.circuit, self.finisher, self.incline_walk,
+            tuple(self.strength_areas or ()), tuple(" ".join(x.split()) for x in self.lifts or () if x.strip()),
+            self.run_mph and round(self.run_mph, 1), self.walk_mph and round(self.walk_mph, 1), limits)
+
+    @property
     def shaped(self) -> bool:
         return any(getattr(self, f) not in (None, []) for f in (
-            "run_type", "run_miles", "strength", "circuit", "finisher", "incline_walk", "strength_areas", "lifts"))
+            "run_type", "run_miles", "strength", "circuit", "finisher", "incline_walk", "strength_areas", "lifts", "run_mph",
+            "walk_mph"))
 
 
 def _plain(value):
@@ -136,6 +176,7 @@ class Draft:
     shown: Built
     ends: float
     ask: Ask | None = None
+    limits: Limits = Limits()  # all it was built to, with what the coach read in their words
 
     def same(self, ask: Ask, whole: bool) -> bool:
         """Whether that asks for nothing but this one. `whole`: it's the whole request, so what it leaves out was left out
@@ -154,12 +195,20 @@ class Draft:
             if f.name == "focus":
                 old = old or "any"
                 new = new or ("any" if whole else None)
+            if f.name in FLAGS:  # false is what it was anyway
+                new, old = new or (False if whole else None), old or False
+            if f.name in ("limits", "avoid") and new and old and not whole and (
+                    new in old if f.name == "limits" else set(new) <= set(old)):
+                continue
             if f.name == "name" or new == old or new in settled or (new is None and not whole):
                 continue
             if f.name == "sore" and new and old and set(new) == set(old):
                 continue
             return False
         return True
+
+
+FLAGS = {"no_running": "no_running", "no_impact": "no_impact", "seated_only": "seated", "upper_body_only": "upper"}
 
 
 class Drafts:
@@ -230,10 +279,39 @@ def _usual_minutes(db: Session, on: Date) -> int:
 
 
 # Structure in the notes reaches the coach, but only the fields shape the plan.
+SPEED_WORDS = re.compile(r"\b\d+(\.\d+)? ?(mph|miles? (an|per) hour)\b", re.I)
 SHAPE_WORDS = re.compile(r"\b(steady|intervals?|circuits?|finishers?|incline|treadmill|\d+(\.\d+)?[ -]?(mi|miles?))\b", re.I)
 
 
-def build(user_id: int, ask: Ask, save_it: bool) -> Built:
+def _limits(ask: Ask, lib: Library, kept: Limits) -> tuple[Limits, str, bool, list[str]]:
+    """(the limits, what of it the coach should read, whether they're all in there already, names nobody can place).
+    `kept`: what an earlier version of this workout was built to."""
+    typed, clear = read(ask.limits or "", lib)
+    avoid, unknown = set(), []
+    for name in ask.avoid or []:
+        ids = find_moves(name, lib)
+        avoid.update(ids)
+        if not ids and name.strip():
+            unknown.append(" ".join(name.split()))
+    said = Limits(bool(ask.no_running), bool(ask.no_impact), bool(ask.seated_only), bool(ask.upper_body_only),
+                  ask.cardio, tuple(sorted(avoid))) | typed
+    if ask.run_type == "none" and ask.cardio == "bike":
+        said |= Limits(no_running=True)
+    if said.no_running and ask.runs and said.cardio != "bike":
+        raise ToolError("That asks for a run and for no running. Ask them which it is. If an earlier version had the "
+                        "limit and it's gone now, build a new one without workout_id.")
+    shape = ask.shape(0)
+    if said.no_impact:  # running lands hard as well, unless it's the run they asked for
+        said = add_read(said, Limits(no_running=True), shape)
+    # The notes, when that's where they put it, and an injury: a run they asked for still stands.
+    heard = replace(read(ask.notes or "", lib)[0], avoid=()) | careful(f"{ask.limits or ''}. {ask.notes or ''}")
+    lim = add_read(said, heard | kept, shape)
+    text = ". ".join(filter(None, [(ask.limits or "").strip(), unknown and "Leave out: " + ", ".join(unknown)]))
+    return lim, text, not unknown and (clear or not (ask.limits or "").strip()), unknown
+
+
+def build(user_id: int, ask: Ask, save_it: bool, kept: Limits = Limits(), focus_was: str | None = None) -> Built:
+    """`kept`: limits an earlier version was built to. `focus_was`: its focus, if they didn't name one."""
     # "Save it" often comes as the same request again, with `save`. The coach could answer that differently, so building
     # again could save a workout they never saw.
     if save_it and (draft := drafts.unsaved(user_id, ask)):
@@ -243,18 +321,22 @@ def build(user_id: int, ask: Ask, save_it: bool) -> Built:
         pid, place, place_notes = _location(db, ask.location)
         minutes = ask.minutes or _usual_minutes(db, on)
         usual = min(MINUTES, key=lambda m: (abs(m - minutes), m))
+        lib = load_library(db, pid)
+        limits, limits_text, clear, unknown = _limits(ask, lib, kept)
         structure = None
-        if ask.shaped or minutes != usual:
-            structure = Structure(
-                minutes, ask.run_type, ask.run_miles, ask.strength, ask.circuit, ask.finisher, ask.incline_walk,
-                tuple(ask.strength_areas or ()), tuple(" ".join(x.split()) for x in ask.lifts or () if x.strip()))
-        day = DayRequest(minutes=usual, profile=pid, focus=ask.focus or "any", energy=ask.energy,
-                         soreness=ask.sore or [], notes=ask.notes or "", run=ask.run_type != "none", date=on)
+        if ask.shaped or minutes != usual or limits or limits_text:
+            structure = ask.shape(minutes, limits or None)
+        focus = ask.focus or "any"
+        if focus == "any" and focus_was in limits.foci:
+            focus = focus_was
+        day = DayRequest(minutes=usual, profile=pid, focus=focus, energy=ask.energy,
+                         soreness=ask.sore or [], notes=ask.notes or "",
+                         run=structure.run != "none" if structure else True, date=on)
         coach, why_off = get_coach(), ""
         if coach and not allowance.take(user_id):
             coach, why_off = None, f"that's {COACH_A_DAY} from the coach in a day"
         try:
-            row = build_day(db, day, coach, why_off, structure)
+            row = build_day(db, day, coach, why_off, structure, limits_text, clear)
         except HTTPException as exc:  # the rules can't make one out of this
             raise ToolError(str(exc.detail)) from exc
     plan = {c: getattr(row, c) for c in ("plan_date", "focus", "minutes", "options", "plan_json", "seed", "built_by",
@@ -270,7 +352,14 @@ def build(user_id: int, ask: Ask, save_it: bool) -> Built:
         shown.couldnt_do.append("The notes don't change the run or the blocks. If they asked for a kind of run, a distance, "
                                 "or to have or leave out a block, build it again with run_type, run_miles, circuit, "
                                 "finisher and the other fields.")
-    drafts.add(Draft(user_id, plan, shown, time.monotonic() + KEEP_SECONDS, ask))
+    if SPEED_WORDS.search(f"{ask.notes or ''} {ask.limits or ''}") and not (ask.run_mph or ask.walk_mph):
+        shown.couldnt_do.append("Speeds in the notes or the limits don't set the treadmill. Build it again with run_mph and "
+                                "walk_mph.")
+    built_to = Limits.load((plan["options"].get("structure") or {}).get("limits"))
+    if unknown and not plan["options"].get("limits_read"):
+        shown.couldnt_do.append(f"{', '.join(unknown)}: no move here goes by that, so nothing was left out for it. Check the "
+                                "moves, or name it another way.")
+    drafts.add(Draft(user_id, plan, shown, time.monotonic() + KEEP_SECONDS, ask, built_to))
     return save(user_id, shown.workout_id, "", True) if save_it else shown
 
 
@@ -282,8 +371,8 @@ def rebuild(user_id: int, workout_id: str, changes: Ask, save_it: bool) -> Built
         raise ToolError("That workout isn't here any more. Build a new one with everything they want in it.")
     if save_it and draft.same(changes, whole=False):
         return save(user_id, workout_id, changes.name or "", True)
-    was = draft.ask if draft.ask.focus not in (None, "any") else replace(draft.ask, focus=draft.shown.focus)
-    out = build(user_id, was.changed(changes), False)
+    # What the coach read in their words before still holds.
+    out = build(user_id, draft.ask.changed(changes), False, draft.limits, None if changes.focus == "any" else draft.shown.focus)
     notes = []
     if save_it:
         notes.append("Not saved yet: with those changes it's a different workout from the one they saw. Show them this one, "
@@ -323,6 +412,7 @@ def _shown(plan: dict, place: str, place_notes: str | None) -> Built:
         sections=[Section(kind=p.kind, minutes=p.minutes, rounds=p.rounds, moves=[_move(s) for s in p.steps])
                   for p in built.parts],
         description=coach.get("reason", ""), couldnt_do=list(plan["options"].get("couldnt", [])),
+        kept_out=list(plan["options"].get("kept_out", [])),
         built_by=plan["built_by"], coach_unavailable=coach.get("fallback_reason"),
         warnings=[w for w in plan["options"].get("warnings", []) if not w.startswith("Not as asked.")])
 

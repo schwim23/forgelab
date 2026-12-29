@@ -6,7 +6,9 @@ countdown is distance divided by speed (0.5 mi at 7.5 mph is 4:00).
 
 from __future__ import annotations
 
-from .types import PaceZones, Step
+from dataclasses import replace
+
+from .types import ZONES, PaceZones, Step
 
 ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
         "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen",
@@ -55,8 +57,8 @@ def distance_run(zones: PaceZones, zone: str, distance_mi: float, name: str | No
     mph = target_speed(zones, zone)
     return Step(
         type="run",
-        name=name or f"Run {distance_mi:g} mi",
-        cue=f"Run: {say_distance(distance_mi)} at {say_speed(mph)}",
+        name=name or f"{'Walk' if zone == 'walk' else 'Run'} {distance_mi:g} mi",
+        cue=f"{'Walk' if zone == 'walk' else 'Run'}: {say_distance(distance_mi)} at {say_speed(mph)}",
         seconds=run_seconds(distance_mi, mph),
         distance_mi=distance_mi,
         zone=zone,
@@ -103,7 +105,20 @@ def cool_walk(zones: PaceZones, mode: str, seconds: int) -> Step:
     if mode != "treadmill":
         return cardio(zones, mode, "walk", seconds, "Cool-down walk")
     return timed_run(zones, "walk", seconds, "Cool-down walk", "Easy walk to bring the heart rate down",
-                     min(COOL_WALK_MPH, target_speed(zones, "walk")))
+                     zones.cool or min(COOL_WALK_MPH, target_speed(zones, "walk")))
+
+
+def at_speeds(zones: PaceZones, run_mph: float | None, walk_mph: float | None) -> PaceZones:
+    """Their zones with every run, and every walk, at exactly the speed they asked for."""
+    if run_mph:
+        zones = replace(zones, **{z: (run_mph, run_mph) for z in ZONES if z != "walk"})
+    return replace(zones, walk=(walk_mph, walk_mph), cool=walk_mph) if walk_mph else zones
+
+
+def no_faster(zones: PaceZones, mph: float) -> PaceZones:
+    """For a warm-up: their own zones, but never past the speed they asked to run at."""
+    return replace(zones, **{z: (min(low, mph), min(high, mph)) for z in ZONES if z != "walk"
+                             for low, high in [zones.range(z)]})
 
 
 def edge_mode(mode: str, away: bool) -> str:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from datetime import date as Date
 from datetime import timedelta
 
@@ -19,6 +20,7 @@ from ..db import current_user_id, get_db
 from ..heart import load_readiness
 from ..models import BodyWeight, CoachReview, PlanRow
 from ..planner import Structure, recommend
+from ..planner.structure import FOCUS
 from ..schemas import (
     BodyWeightIn, BodyWeightOut, CoachStatus, DayRequest, PlanOut, PlanRequest, ReviewOut,
 )
@@ -47,8 +49,10 @@ def status() -> CoachStatus:
 
 
 def build_day(db: Session, body: DayRequest, coach: Coach | None, why_off: str = "",
-              structure: Structure | None = None) -> PlanRow:
-    """The coach's plan for the day, or the rules' without one. Not stored. The MCP server builds here too."""
+              structure: Structure | None = None, limits_text: str = "", limits_clear: bool = True) -> PlanRow:
+    """The coach's plan for the day, or the rules' without one. Not stored. The MCP server builds here too.
+    `limits_text`: limits in their own words, for the coach to read on top of `structure.limits`. `limits_clear`: those
+    already say all of it, so nothing is lost if the coach can't."""
     on = body.date or today()
     try:
         lib = load_library(db, body.profile)
@@ -59,12 +63,24 @@ def build_day(db: Session, body: DayRequest, coach: Coach | None, why_off: str =
     rec = recommend(history, on, person)
     decision = shape_day(
         DayInput(minutes=body.minutes, focus=body.focus, energy=body.energy,
-                 soreness=tuple(body.soreness), notes=body.notes, structure=structure,
+                 soreness=tuple(body.soreness), notes=body.notes, structure=structure, limits_text=limits_text,
                  readiness=load_readiness(db, on).band if body.use_readiness else None),
         lib, history, on, rec, person, coach, "" if coach else why_off or off_reason())
     req = PlanRequest(focus=decision.focus, minutes=body.minutes, run=body.run,
                       intensity=decision.intensity, use_readiness=body.use_readiness, date=on, profile=body.profile)
-    row = build(db, req, decision.lib, decision.built_by, decision.coach, structure)
+    cant = list(decision.not_done)
+    if body.focus not in ("any", *decision.limits.foci):
+        cant.append(f"{FOCUS[body.focus]}: their limits leave out the legs, so it's "
+                    f"{'the core' if decision.focus == 'core' else 'upper body'} instead.")
+    if limits_text and not decision.limits_read and not limits_clear:
+        cant.append("Some of the limits in their own words: the coach couldn't read them "
+                    f"({decision.coach.get('fallback_reason') or 'no answer'}), so only the ones listed were kept to. "
+                    "Check the moves before starting.")
+    if structure:
+        structure = replace(structure, limits=decision.limits or None)
+    row = build(db, req, decision.lib, decision.built_by, decision.coach, structure, cant)
+    if limits_text:
+        row.options = {**row.options, "limits_read": decision.limits_read}
     row.coach = settle(decision, {s["exercise_id"] for p in row.plan_json["parts"] for s in p["steps"]
                                   if s["exercise_id"]})
     return row

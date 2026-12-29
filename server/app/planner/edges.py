@@ -100,8 +100,14 @@ def opener_of(plan: Plan) -> str | None:
 
 
 def _opener(seconds: int, person: Person, mode: str, rng: random.Random, last: str | None, runs: bool,
-            incline: bool) -> list[Step]:
+            incline: bool, jog: bool = True) -> list[Step]:
     zones = person.zones
+    if not jog and mode != "bike":  # walking only: the bike has no jog to leave out
+        climb = mode == "treadmill" and person.incline_pct and incline and seconds >= 120
+        if climb and rng.choice([k for k in ("walk", "incline") if k != last]) == "incline":
+            return [pace.cardio(zones, mode, "walk", 60, "Walk"),
+                    pace.incline_walk(zones, seconds - 60, person.incline_pct)]
+        return [pace.cardio(zones, mode, "walk", seconds, "Walk")]
     walk_s = 60 if seconds >= 120 else seconds // 2
     rest = seconds - walk_s
     kinds = ["jog"]
@@ -152,9 +158,11 @@ def _warmup_moves(focus: str, count: int, lib: Library, history: History, on: da
 
 def warmup(focus: str, budget_s: int, lib: Library, person: Person, history: History, on: date, rng: random.Random,
            skip: frozenset[str], mode: str, runs: bool, doing: list[Exercise],
-           incline: bool = True) -> Part:
-    """`doing` is the session's moves in order; the first lift in it gets the ramp set."""
+           incline: bool = True, jog: bool = True, ride: bool = False) -> Part:
+    """`doing` is the session's moves in order; the first lift in it gets the ramp set. `jog`: false leaves only walking.
+    `ride`: they asked for the bike, so it's used here too, at home as well. With `mode` none there are only moves."""
     count = 4 if budget_s >= 360 else 3 if budget_s >= 300 else 2 if budget_s >= 150 else 1
+    count += 2 if mode == "none" else 0
     cardio_day = runs and (focus == "core" or focus in person.style.steady)
     steps = [
         Step(type="stretch", exercise_id=ex.id, name=ex.name, cue=ex.cues[1] if len(ex.cues) > 1 else None,
@@ -167,9 +175,11 @@ def warmup(focus: str, budget_s: int, lib: Library, person: Person, history: His
         weight = next_target(first, history.sets.get(first.id, ()), lib.powerblock).weight_lb
         steps.append(ramp_set(first, weight, lib, None, 5 if first.unilateral else RAMP_REPS))
     moves_s = sum(stretch_seconds(s, lib) for s in steps)
+    if mode == "none":
+        return Part(kind="warmup", minutes=0, steps=steps)
     last = history.last_of(focus, on)
-    opener = _opener(max(60, budget_s - moves_s), person, pace.edge_mode(mode, lib.away), rng,
-                     last.opener if last else None, runs, incline)
+    opener = _opener(max(60, budget_s - moves_s), person, mode if ride else pace.edge_mode(mode, lib.away), rng,
+                     last.opener if last else None, runs, incline, jog)
     return Part(kind="warmup", minutes=0, steps=[*opener, *steps])
 
 
@@ -192,7 +202,8 @@ def _hold(ex: Exercise) -> Step:
 
 
 def cooldown(focus: str, budget_s: int, lib: Library, person: Person, history: History, on: date, rng: random.Random,
-             skip: frozenset[str], mode: str, runs: bool, doing: list[Exercise]) -> tuple[Part, list[Step]]:
+             skip: frozenset[str], mode: str, runs: bool, doing: list[Exercise],
+             ride: bool = False) -> tuple[Part, list[Step]]:
     """The cool-down, and stretches for the other muscles trained, for `fill` when there's time left over."""
     worked = Counter(r for e in doing for r in SLOT_REGIONS.get(e.slot, ()))
     if runs:
@@ -201,14 +212,16 @@ def cooldown(focus: str, budget_s: int, lib: Library, person: Person, history: H
     avoid = frozenset(last.moves) if last else frozenset()
     pools = {r: [e for e in lib.pool("stretch") if f"cooldown/{r}" in e.tags and e.id not in skip]
              for r in COOLDOWN_REGIONS}
-    count = 4 if budget_s >= 360 else 2 if budget_s >= 150 else 1
+    count = (4 if budget_s >= 360 else 2 if budget_s >= 150 else 1) + (mode == "none")
     chosen = [(region, found[0]) for region in _muscles(focus, worked, history, on, pools)
               if (found := slots.rotate(pools[region], 1, lib, history, on, rng, avoid))]
     spare = [_hold(ex) for region, ex in chosen[count:] if worked[region]]
     chosen = sorted(chosen[:count], key=lambda c: COOLDOWN_REGIONS.index(c[0]))
     steps = [_hold(ex) for _, ex in chosen]
+    if mode == "none":
+        return Part(kind="cooldown", minutes=0, steps=steps), []
     least = 60 if budget_s >= 150 else 30
-    walk = pace.cool_walk(person.zones, pace.edge_mode(mode, lib.away),
+    walk = pace.cool_walk(person.zones, mode if ride else pace.edge_mode(mode, lib.away),
                           max(least, budget_s - sum(stretch_seconds(s, lib) for s in steps)))
     return Part(kind="cooldown", minutes=0, steps=[walk, *steps]), spare
 

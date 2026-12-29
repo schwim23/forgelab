@@ -13,6 +13,7 @@ from ..heart import load_readiness
 from ..models import PlanRow
 from ..planner import PlanError, PlanOptions, build_plan, recommend, swap_options_for
 from ..planner.builder import find_step, move_step
+from ..planner.limits import excluded, say
 from ..planner.progression import next_target
 from ..planner.readiness import EASIER, EASIER_AS_ASKED
 from ..planner.short import ShortOptions, build_short
@@ -57,7 +58,8 @@ def _check_skip(body: PlanRequest | ShortPlanRequest, lib: Library) -> None:
 
 
 def build(db: Session, body: PlanRequest, lib: Library | None = None,
-          built_by: str = "rules", coach: dict | None = None, structure: Structure | None = None) -> PlanRow:
+          built_by: str = "rules", coach: dict | None = None, structure: Structure | None = None,
+          cant: list[str] | None = None) -> PlanRow:
     """Build with the planner rules, without storing it. The coach comes through here too, with its
     picks in `lib.prefer`, so every plan obeys the same rules whoever asked for it."""
     on = body.date or today()
@@ -85,8 +87,12 @@ def build(db: Session, body: PlanRequest, lib: Library | None = None,
     options["intensity"] = intensity
     options["warnings"] = warnings
     if structure:  # the app shows what couldn't be done with the other warnings
-        options |= {"minutes": structure.minutes, "structure": asdict(structure), "couldnt": result.couldnt,
-                    "warnings": [*(f"Not as asked. {c}" for c in result.couldnt), *warnings]}
+        couldnt = [*(cant or []), *result.couldnt]
+        options |= {"minutes": structure.minutes, "structure": asdict(structure), "couldnt": couldnt,
+                    "warnings": [*(f"Not as asked. {c}" for c in couldnt), *warnings]}
+        if structure.limits:  # `skip` keeps them out of the swaps the phone asks for later, too
+            options |= {"kept_out": say(structure.limits, lib),
+                        "skip": sorted({*body.skip, *excluded(lib, structure.limits)})}
     return PlanRow(plan_date=on, focus=body.focus, minutes=structure.minutes if structure else body.minutes, options=options,
                    plan_json=result.plan.model_dump(mode="json"), seed=result.seed,
                    built_by=built_by, coach=coach)

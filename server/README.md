@@ -214,7 +214,7 @@ add places to train. It speaks MCP over Streamable HTTP at `/mcp`. `make up` doe
 | `list_activities` | Workouts from every app in Apple Health with Forge Lab's own, by date and type, with totals |
 | `get_health_stats` | The daily numbers from Apple Health between two dates, by day or week |
 | `get_coach_notes` | The latest weekly review |
-| `build_workout` | The coach builds today's workout as it does for the app, or to a structure they ask for. Saves it only with `save` |
+| `build_workout` | The coach builds today's workout as it does for the app, or to the structure, speeds and limits they ask for. Saves it only with `save` |
 | `create_equipment_profile` | Adds a place to train, such as a hotel gym, with notes. Shows it first, then saves |
 
 The last two can save things, and nothing else can:
@@ -235,6 +235,16 @@ The last two can save things, and nothing else can:
   anything asked for that isn't in it, and why. To change a workout, pass its `workout_id` with the changes: it's built
   again from the earlier request, as a new one, and one already saved stays. [docs/DESIGN.md](../docs/DESIGN.md), "A
   structure you ask for", has the rules.
+- Speeds are exact, on the treadmill: `run_mph` for running and `walk_mph` for every walk. `run_type` `walk` is one
+  continuous walk, and `none` leaves out the warm-up's jog too.
+- Limits are what they can't or don't want to do. `limits` takes their own words, which the coach reads;
+  `no_running`, `no_impact`, `seated_only`, `upper_body_only`, `cardio` (`bike` or `none`) and `avoid` (moves by name or
+  kind) hold without it. Those moves are out of every part and of the swaps the phone offers later, and `kept_out` lists
+  what was kept out. If the coach can't read the words, plain ones ("no jogging, no lunges") still count, and
+  `couldnt_do` says that the rest wasn't read. Changing a workout only adds limits; to
+  drop one, build a new workout.
+- Limits belong to one workout of one person. They aren't remembered for the next one, and their words aren't stored:
+  a saved plan keeps only what was left out.
 - With the coach on, each build is a paid Claude call, like one in the app: at most 20 a day each, then the plain rules
   build. For that the MCP container has `ANTHROPIC_API_KEY`.
 - Connections made before these tools can only read. Disconnect and connect again to allow them.

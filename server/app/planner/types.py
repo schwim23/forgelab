@@ -8,15 +8,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, Field
+
+if TYPE_CHECKING:
+    from .limits import Limits
 
 Focus = Literal["upper", "lower", "full", "core"]
 Intensity = Literal["easier", "standard", "harder"]
 PlanFocus = Literal["upper", "lower", "full", "core", "quick", "stretch"]  # the last two: short.py
 PartKind = Literal["warmup", "strength", "circuit", "run", "finisher", "cooldown", "bursts", "stretch"]
-RunKind = Literal["steady", "intervals", "circuit", "none"]  # circuit: short runs between its moves
+RunKind = Literal["steady", "intervals", "circuit", "walk", "none"]  # circuit: short runs between its moves
 StepType = Literal["lift", "run", "hold", "rest", "stretch"]
 Zone = Literal["walk", "easy", "moderate", "hard", "sprint"]
 
@@ -191,6 +194,7 @@ class PaceZones:
     moderate: tuple[float, float] = (5.2, 5.8)
     hard: tuple[float, float] = (6.4, 7.0)
     sprint: tuple[float, float] = (7.5, 8.5)
+    cool: float | None = None  # the cool-down walk, when they gave the speed for walking
 
     def range(self, zone: str) -> tuple[float, float]:
         return getattr(self, zone)
@@ -260,6 +264,9 @@ class Structure:
     incline: bool | None = None  # an incline walk
     areas: tuple[str, ...] = ()  # slots for the main lifts
     lifts: tuple[str, ...] = ()  # names or ids
+    run_mph: float | None = None   # exactly this for every run, and for every walk
+    walk_mph: float | None = None
+    limits: Limits | None = None   # what's left out, whatever else is asked (limits.py)
 
 
 @dataclass(frozen=True)

@@ -13,7 +13,7 @@ from dataclasses import replace
 from datetime import date
 
 from . import builder as b
-from . import edges, pace, slots
+from . import edges, limits, pace, slots
 from .person import Person
 from .progression import next_target
 from .recovery import LEG_HEAVY_FOCI, class_tomorrow, legs_ready
@@ -74,14 +74,24 @@ def _is_main(e: Exercise) -> bool:
 
 def build_structured(opts: PlanOptions, lib: Library, history: History, person: Person, on: date,
                      seed: int) -> b.BuildResult:
-    s, rng, zones = opts.structure, random.Random(seed), person.zones
+    s, rng = opts.structure, random.Random(seed)
+    lim = s.limits or limits.Limits()
+    lib = limits.restrict(lib, lim)
+    easy_does_it = replace(person, zones=pace.at_speeds(  # the warm-up's jog
+        pace.no_faster(person.zones, s.run_mph) if s.run_mph else person.zones, None, s.walk_mph))
+    person = replace(person, zones=pace.at_speeds(person.zones, s.run_mph, s.walk_mph))
+    zones = person.zones
     if not MIN_MINUTES <= s.minutes <= MAX_MINUTES:
         raise b.PlanError(f"a session is {MIN_MINUTES} to {MAX_MINUTES} minutes")
     if s.run_mi is not None and not MIN_MILES <= s.run_mi <= MAX_MILES:
         raise b.PlanError(f"a run is {MIN_MILES:g} to {MAX_MILES} miles")
     target = s.minutes * 60
     base = {k: v * 60 for k, v in person.style.budgets[opts.minutes].items()}
-    treadmill = opts.cardio == "treadmill"
+    place, no_bike = limits.cardio_place(lim, opts.cardio, lib.kit, s.run not in (None, "none") or bool(s.run_mi))
+    ride = place == "bike" and (lim.cardio == "bike" or lim.seated)
+    on_foot = limits.on_foot(lim, place)
+    opts = replace(opts, cardio=place, run=opts.run and place != "none")
+    treadmill = place == "treadmill"
     why: dict[str, str] = {}  # what couldn't be done -> the reason
     no_room = f"there's no room for it in {s.minutes} minutes"
     warnings: list[str] = []
@@ -91,6 +101,8 @@ def build_structured(opts: PlanOptions, lib: Library, history: History, person: 
     for asked in s.lifts:
         ex, reason = find_move(asked, lib, opts.focus)
         if ex is None or ex.id in opts.skip:
+            if limits.find_moves(asked, lib) and reason.startswith("it's banned") and lim:
+                reason = "it goes against their limits, or it's banned or resting in their settings"
             why[f"lift:{asked}"] = reason or "it's on the list to skip"
         elif ex.id not in {e.id for _, e in lifts}:
             lifts.append((asked, ex))
@@ -106,10 +118,18 @@ def build_structured(opts: PlanOptions, lib: Library, history: History, person: 
     if kind == "intervals" and class_tomorrow(history, on):
         why["run"] = f"{person.class_name('alpha_fit')} is tomorrow, so no intervals today; it's a steady run instead"
         kind = "steady"
+    if kind not in (None, "none") and (place == "none" or on_foot and kind != "walk" or kind == "walk" and not treadmill):
+        why["run"] = why["miles"] = (
+            no_bike or ("it's a day without running" if on_foot and kind != "walk" else None)
+            or ("their limits leave out cardio there" if place == "none" else "there's no treadmill to walk on, or it's a day "
+                "for the bike"))
+        kind, running = "none", False
+    if on_foot:
+        running = False  # no runs between the circuit's moves, and the finisher is a walk
     if kind == "steady" and opts.cardio == "bodyweight":
         why["run"] = why["miles"] = "there's no treadmill or bike there"
         kind, running = "none", False
-    zone = "moderate" if opts.intensity == "harder" else "easy"
+    zone = "walk" if kind == "walk" else "moderate" if opts.intensity == "harder" else "easy"
     mph = pace.target_speed(zones, zone)
 
     # which blocks
@@ -117,12 +137,14 @@ def build_structured(opts: PlanOptions, lib: Library, history: History, person: 
     # Under 20 minutes a run they asked for isn't crowded out by a strength block nobody asked for.
     strength = s.strength if s.strength is not None else bool(
         mains or s.areas or ((s.circuit is False or s.minutes >= 45) and slots_for_mains
-                             and not (target < SHORT_S and kind in ("steady", "intervals"))))
+                             and not (target < SHORT_S and kind in ("steady", "intervals", "walk"))))
     if strength and not (mains or slots_for_mains):
         why["strength"], strength = "a core day has no main lifts unless you name some", False
     circuit = s.circuit is not False
-    own_run = kind in ("steady", "intervals")
-    finisher = s.finisher if s.finisher is not None else bool(not own_run and running and base["finisher"])
+    own_run = kind in ("steady", "intervals", "walk")
+    # With only running left out, the finisher they'd have had is a walk.
+    walks = on_foot and treadmill and s.run != "none" and s.incline is not False
+    finisher = s.finisher if s.finisher is not None else bool(not own_run and (running or walks) and base["finisher"])
     walk_s = fin_s = 0
     if s.incline:
         if treadmill:
@@ -135,7 +157,7 @@ def build_structured(opts: PlanOptions, lib: Library, history: History, person: 
     # the run's time, and what has to fit beside it
     per_round = [pace.cardio(zones, opts.cardio, "hard", 60, "Hard"), pace.cardio(zones, opts.cardio, "walk", 60, "Walk")]
     round_mi = sum(pace.target_speed(zones, z) for z in ("hard", "walk")) / 60
-    if kind == "steady":
+    if kind in ("steady", "walk"):
         run_s = pace.run_seconds(s.run_mi, mph) if s.run_mi else max(600, min(1800, int(target * 0.35) // 60 * 60))
     elif kind == "intervals":
         run_s = 120 * max(1, round(s.run_mi / round_mi) if s.run_mi else max(4, int(target * 0.25) // 120))
@@ -153,7 +175,7 @@ def build_structured(opts: PlanOptions, lib: Library, history: History, person: 
     room = target - warm - cool - beside
     if run_s > room:
         full = run_s
-        if kind == "steady" and treadmill and s.run_mi:
+        if kind in ("steady", "walk") and treadmill and s.run_mi:
             miles = max(0.0, room / 3600 * mph // 0.25 * 0.25)
             run_s = pace.run_seconds(miles, mph)
             needs = -(-(full + warm + cool + beside) // 300) * 5
@@ -242,7 +264,7 @@ def build_structured(opts: PlanOptions, lib: Library, history: History, person: 
                 part.steps = [x for x in part.steps if x.type != "rest"]
             parts.append(part)
         if run_s:
-            if kind == "steady":
+            if kind in ("steady", "walk"):
                 miles = round(run_s * mph / 3600, 2)
                 step = (pace.distance_run(zones, zone, miles) if treadmill
                         else pace.cardio(zones, opts.cardio, zone, run_s, "Run"))
@@ -255,13 +277,14 @@ def build_structured(opts: PlanOptions, lib: Library, history: History, person: 
         elif fin_s and (fin := _finisher(opts, s, own_run or not running, fin_s, person, history, on)):
             parts.append(fin)
         if not parts:
-            raise b.PlanError("That leaves out everything but the warm-up and cool-down. Keep the lifting, the circuit or a run.")
+            raise b.PlanError("That leaves out everything but the warm-up and cool-down. Keep the lifting, the circuit or a run."
+                              + (" With their limits, no move is left for the rest." if lim else ""))
         if edged:
-            warmup = edges.warmup(opts.focus, warm, lib, person, history, on, rng, opts.skip, opts.cardio, running,
-                                  doing, s.incline is not False)
+            warmup = edges.warmup(opts.focus, warm, lib, easy_does_it, history, on, rng, opts.skip, opts.cardio, running,
+                                  doing, s.incline is not False, not on_foot and s.run not in ("none", "walk"), ride)
             cooldown, spare = edges.cooldown(opts.focus, cool, lib, person, history, on, rng, opts.skip, opts.cardio,
-                                             running, [*doing, *(p for p in pairs if p)])
-            parts = [warmup, *parts, cooldown]
+                                             running, [*doing, *(p for p in pairs if p)], ride)
+            parts = [p for p in (warmup, *parts, cooldown) if p.steps]
         b.fit(parts, target, lib, rest_cap=b._rest_cap(opts, person), max_sets=max_sets,
               max_rounds=rounds or b.MAX_CIRCUIT_ROUNDS, edge_floor=edge_floor)
         over = sum(b.estimate_part(p, lib) for p in parts) > target + b.TOLERANCE_S
@@ -275,10 +298,22 @@ def build_structured(opts: PlanOptions, lib: Library, history: History, person: 
         why.update({f"lift:{asked}": no_room for asked, e in lifts if e.id == gone.id})
     if edged:
         edges.fill(cooldown, spare, lib)
-        if (cooldown.steps[0].seconds or 0) > LONGEST_WALK_S:
+        if cooldown.steps and cooldown.steps[0].type == "run" and (cooldown.steps[0].seconds or 0) > LONGEST_WALK_S:
             pace.set_seconds(cooldown.steps[0], LONGEST_WALK_S)
 
+    if lim:
+        if not named_mains:
+            why.setdefault("strength", "their limits leave no lift for it")
+        if not moves:
+            why.setdefault("circuit", "their limits leave no moves for it")
+    if no_bike:
+        why["bike"] = no_bike + (", so there's walking instead" if treadmill else "")
+    for step in (x for p in parts for x in p.steps if x.mode == "bike"):  # nobody walks on a bike
+        step.name = {"Bike: incline walk": "Bike: easy", "Bike: cool-down walk": "Bike: cool-down"}.get(step.name, step.name)
     plan = b.dress(opts, parts, lib, history, on, rng, in_plan)
+    if bad := limits.broken(plan, lib, lim):  # it's all left out above; this is so a slip can't reach anyone
+        raise b.PlanError(f"That workout had something their limits leave out ({', '.join(sorted(set(bad)))}), so it wasn't "
+                          "built. Try again with a different focus or length.")
     return b.BuildResult(plan=plan, seed=seed, warnings=warnings, couldnt=unmet(s, plan, why, dict(lifts)))
 
 
@@ -331,13 +366,14 @@ def unmet(s: Structure, plan: Plan, why: dict[str, str], lifts: dict[str, Exerci
         out.append(f"{what}: {why.get(key, short)}.")
 
     asked = s.run or ("steady" if s.run_mi else None)
-    in_order = {"steady": len(runs) == 1 and runs[0][0].rounds == 1,
+    in_order = {"walk": any(p.kind == "run" and x.type == "run" and x.zone == "walk" and not x.incline_pct and p.rounds == 1
+                            for p in plan.parts for x in p.steps), "steady": len(runs) == 1 and runs[0][0].rounds == 1,
                 "intervals": any(p.kind == "run" and p.rounds > 1 for p, _ in runs),
                 "circuit": any(p.kind == "circuit" for p, _ in runs), "none": not runs, None: True}[asked]
     if not in_order:
-        what = {"steady": "A steady run", "intervals": "Intervals", "circuit": "Runs in the circuit", "none": "No running"}
+        what = {"walk": "A walk", "steady": "A steady run", "intervals": "Intervals", "circuit": "Runs in the circuit", "none": "No running"}
         say(what[asked] + (f" of {miles}" if miles else ""), "run")
-    elif miles and abs(_block_miles(plan) - s.run_mi) > max(0.05 * s.run_mi, 0.13 if asked != "steady" else 0.02):
+    elif miles and abs(_block_miles(plan) - s.run_mi) > max(0.05 * s.run_mi, 0.02 if asked in ("steady", "walk") else 0.13):
         if "miles" not in why:
             why["miles"] = f"it comes to {_block_miles(plan):.2f} in {s.minutes} minutes"
         say(f"{miles}", "miles")
@@ -347,6 +383,13 @@ def unmet(s: Structure, plan: Plan, why: dict[str, str], lifts: dict[str, Exerci
             if want and kind == "finisher":
                 why.setdefault(kind, "there's nothing to finish with that fits the rest of what you asked")
             say(f"A {name}" if want else f"No {name}", kind)
+    on_belt = [x for p in plan.parts for x in p.steps if x.type == "run" and x.mode is None]
+    for mph, walking, name in ((s.run_mph, False, "Running"), (s.walk_mph, True, "Walking")):
+        if mph and not any((x.zone == "walk") == walking and abs((x.target_mph or 0) - mph) < 0.05 for x in on_belt
+                           if walking or x in [r for _, r in runs]):
+            out.append(f"{name} at {mph:g} mph: there's no {'walk' if walking else 'run'} on a treadmill in this one.")
+    if "bike" in why:
+        out.append(f"Cardio on the bike: {why['bike']}.")
     inclined = any(x.incline_pct for p in plan.parts if p.kind not in ("warmup", "cooldown") for x in p.steps)
     if s.incline is not None and s.incline != (inclined or not s.incline and any(
             x.incline_pct for p in plan.parts for x in p.steps)):
@@ -402,10 +445,11 @@ def describe(plan: Plan) -> str:
             if part.kind == "run" and len(work) == 1 and part.rounds == 1 and not work[0].incline_pct:
                 s = work[0]
                 time = f"{round((s.seconds or 0) / 60)} minutes"
-                out.append(f"One steady run: {_miles(s.distance_mi)} at {s.target_mph:g} mph, about {time}." if s.distance_mi
+                walk = s.zone == "walk" and not s.mode
+                out.append(f"{'One walk' if walk else 'One steady run'}: {_miles(s.distance_mi)} at {s.target_mph:g} mph, about {time}." if s.distance_mi
                            else f"One steady ride on the bike: {time}.")
                 continue
-            name = {"circuit": "Circuit", "finisher": "Finisher", "run": "Walk" if work[0].incline_pct else "Intervals"}
+            name = {"circuit": "Circuit", "finisher": "Finisher", "run": "Walk" if work[0].incline_pct or len(work) == 1 else "Intervals"}
             rounds = f", {part.rounds} rounds" if part.rounds > 1 else ""
             out.append(f"{name[part.kind]}{rounds}: " + ", ".join(_step(s, False) for s in work)
                        + (f", {_miles(round(part.rounds * sum(s.distance_mi or 0 for s in work), 1))} with the walks"
@@ -420,6 +464,11 @@ def describe(plan: Plan) -> str:
     elif miles and not any(p.kind == "run" and p.rounds == 1 for p, _ in main_runs(plan)):
         out.append(f"{_miles(miles)} of running in all.")
     edge = {p.kind: p.minutes for p in plan.parts}
-    out.append(f"Warm-up {edge['warmup']} minutes, cool-down {edge['cooldown']}." if "warmup" in edge and "cooldown" in edge
-               else "No warm-up or cool-down: it's too short for them.")
+    if edge.keys() >= {"warmup", "cooldown"}:
+        out.append(f"Warm-up {edge['warmup']} minutes, cool-down {edge['cooldown']}.")
+    elif not edge.keys() & {"warmup", "cooldown"}:
+        out.append("No warm-up or cool-down" + (": it's too short for them." if plan.minutes < 8 else "."))
+    else:
+        out.append(f"Warm-up {edge['warmup']} minutes, no cool-down." if "warmup" in edge
+                   else f"No warm-up, cool-down {edge['cooldown']} minutes.")
     return " ".join(out)
