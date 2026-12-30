@@ -33,6 +33,11 @@ services:
       # In .env for the containers below. Not for this one.
       TS_AUTHKEY: ""
       MCP_APPLE_KEY: ""
+    healthcheck:  # its database too
+      test: ["CMD", "python", "-c", "import json, urllib.request as u; raise SystemExit(json.load(u.urlopen('http://127.0.0.1:8000/health', timeout=3))['db'] != 'ok')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
     depends_on:
       db:
         condition: service_healthy
@@ -71,6 +76,11 @@ services:
       COACH_TIMEOUT_S: ${COACH_TIMEOUT_S:-25}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       TZ: ${TZ:-America/New_York}
+    healthcheck:  # 401 is the healthy answer to someone who isn't signed in
+      test: ["CMD", "python", "-c", "import http.client as h; c = h.HTTPConnection('127.0.0.1', 8000, timeout=3); c.request('GET', '/mcp'); raise SystemExit(c.getresponse().status != 401)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
     depends_on:
       db:
         condition: service_healthy
