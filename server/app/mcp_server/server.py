@@ -130,6 +130,7 @@ def build_server(auth: Auth | None = None) -> MCPServer:
     ) -> gym.Result:
         """Saves the equipment at another place they train, like a hotel gym, so workouts can be built for it. If they
         share a photo, read the equipment from it yourself and pass the list; ask about anything you can't make out.
+        Workouts use TRX moves only where `trx` is true, so set it if there are suspension straps.
 
         It takes two calls. The first saves nothing: it returns exactly what would be saved and a `confirm` code. Show
         them that, and only when they say yes, call again with the same details and the code. Everyone in their

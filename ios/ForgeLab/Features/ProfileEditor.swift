@@ -114,6 +114,7 @@ struct ProfileEditor: View {
                 Text("Adjustable").tag(Schemas.ProfileItems.BenchPayload.adjustable)
             }
             toggle("Bands", \.bands)
+            toggle("TRX or suspension straps", \.trx)
         } header: {
             Text("Strength")
         } footer: {

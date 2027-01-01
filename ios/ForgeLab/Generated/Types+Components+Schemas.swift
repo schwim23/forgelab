@@ -2378,6 +2378,10 @@ extension Components {
             internal var bench: Components.Schemas.ProfileItems.BenchPayload?
             /// - Remark: Generated from `#/components/schemas/ProfileItems/bands`.
             internal var bands: Swift.Bool?
+            /// TRX or other suspension straps, with somewhere to anchor them
+            ///
+            /// - Remark: Generated from `#/components/schemas/ProfileItems/trx`.
+            internal var trx: Swift.Bool?
             /// Creates a new `ProfileItems`.
             ///
             /// - Parameters:
@@ -2389,6 +2393,7 @@ extension Components {
             ///   - bike: Any stationary bike
             ///   - bench:
             ///   - bands:
+            ///   - trx: TRX or other suspension straps, with somewhere to anchor them
             internal init(
                 gear: [Swift.String]? = nil,
                 dumbbells: Components.Schemas.DumbbellRange? = nil,
@@ -2397,7 +2402,8 @@ extension Components {
                 treadmill: Swift.Bool? = nil,
                 bike: Swift.Bool? = nil,
                 bench: Components.Schemas.ProfileItems.BenchPayload? = nil,
-                bands: Swift.Bool? = nil
+                bands: Swift.Bool? = nil,
+                trx: Swift.Bool? = nil
             ) {
                 self.gear = gear
                 self.dumbbells = dumbbells
@@ -2407,6 +2413,7 @@ extension Components {
                 self.bike = bike
                 self.bench = bench
                 self.bands = bands
+                self.trx = trx
             }
             internal enum CodingKeys: String, CodingKey {
                 case gear
@@ -2417,6 +2424,7 @@ extension Components {
                 case bike
                 case bench
                 case bands
+                case trx
             }
         }
         /// - Remark: Generated from `#/components/schemas/ProfileOut`.
@@ -2432,7 +2440,7 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/ProfileOut/kind`.
             internal var kind: Components.Schemas.ProfileOut.KindPayload
-            /// null only if home has never been saved: every move is used
+            /// null only if home has never been saved: every move is used but the TRX ones
             ///
             /// - Remark: Generated from `#/components/schemas/ProfileOut/items`.
             internal var items: Components.Schemas.ProfileItems?
@@ -2474,7 +2482,7 @@ extension Components {
             ///   - id:
             ///   - name:
             ///   - kind:
-            ///   - items: null only if home has never been saved: every move is used
+            ///   - items: null only if home has never been saved: every move is used but the TRX ones
             ///   - cardio:
             ///   - coverage: Usable moves per training slot; 0 = a gap
             internal init(

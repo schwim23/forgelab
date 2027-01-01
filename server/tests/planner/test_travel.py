@@ -46,8 +46,8 @@ def test_kit_and_dumbbell_steps():
 
 def test_home_keeps_the_home_gym(home):
     assert not home.away and cardio_mode(home.kit) == "treadmill"  # the bike is for whole classes
-    # its checklist covers every move in the catalog that isn't for travel: nothing was lost by writing it down
-    assert all(home.usable(e) for e in home.exercises.values() if "travel" not in e.tags)
+    # its checklist covers every move in the catalog that isn't for travel or the straps: nothing was lost by writing it down
+    assert all(home.usable(e) for e in home.exercises.values() if "travel" not in e.tags and "TRX" not in e.equipment)
     for slot in ("row", "horizontal_push", "accessory"):
         assert all("travel" not in e.tags and "bands" not in e.equipment for e in home.pool(slot))
 
@@ -111,7 +111,9 @@ def test_twenty_minutes_at_home_too(home):
     ("Peloton bike and some bands in the room", dict(dumbbells=None, bike=True, bands=True)),
     ("Dumbbells up to 30 kg in 2.5 steps, adjustable bench, Smith machine",
      dict(dumbbells=(5, 65, 2.5), bench="adjustable", smith=True)),
-    ("Nothing, just my room", dict(dumbbells=None, treadmill=False, bench="none")),
+    ("TRX straps on the door and a bike", dict(trx=True, bike=True, bands=False)),
+    ("A suspension trainer and resistance bands", dict(trx=True, bands=True)),
+    ("Nothing, just my room", dict(trx=False, dumbbells=None, treadmill=False, bench="none")),
 ])
 def test_keyword_reader(text, expect):
     items, _ = read_keywords(text)

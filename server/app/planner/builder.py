@@ -445,8 +445,8 @@ def build_plan(opts: PlanOptions, lib: Library, history: History, person: Person
     patterns = {m.pattern for m in mains}
     circuit_moves: list[Exercise] = []
     stations: list[str] = []
-    for slot in circuit_slots:
-        ex = slots.pick_circuit(slot, lib, history, on, rng, in_plan, opts.skip, stations, patterns)
+    for n, slot in enumerate(circuit_slots, 1):
+        ex = slots.pick_circuit(slot, lib, history, on, rng, in_plan, opts.skip, stations, patterns, circuit_slots[n:])
         if ex:
             circuit_moves.append(ex)
             in_plan.add(ex.id)

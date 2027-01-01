@@ -27,6 +27,7 @@ SEATED = frozenset({
     "single_arm_cable_pulldown", "seated_cable_row", "chest_supported_row", "seated_powerblock_press",
     "smith_overhead_press", "arnold_press", "powerblock_z_press", "incline_powerblock_curl", "powerblock_skull_crusher",
     "crunch", "cable_crunch", "dead_bug", "hollow_hold", "powerblock_russian_twist", "prone_y_t_raise", "prone_w_pull",
+    "trx_kneeling_fallout",  # the only TRX one: the rest stand, or hang the feet in the straps
     # warm-up
     "cat_cow", "all_fours_hip_circle", "all_fours_spine_rotation", "all_fours_leg_raise", "superman_lift", "elbow_circles",
     # stretches

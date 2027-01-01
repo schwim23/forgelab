@@ -16,7 +16,7 @@ def items_to_kit(items: dict) -> frozenset[str]:
     kit = set()
     if items.get("dumbbells"):
         kit.add("dumbbells")
-    for k in ("cable", "smith", "treadmill", "bike", "bands"):
+    for k in ("cable", "smith", "treadmill", "bike", "bands", "trx"):
         if items.get(k):
             kit.add(k)
     bench = items.get("bench", "none")
@@ -48,7 +48,8 @@ def cardio_mode(kit: frozenset[str] | None) -> str:
 
 
 def apply_profile(lib: Library, items: dict | None, away: bool = True) -> Library:
-    """The library as seen from a profile. No items (a home gym nobody has filled in) leaves every move in."""
+    """The library as seen from a profile. No items (a home gym nobody has filled in) leaves every move in
+    but the ones for suspension straps, which have to be on the list."""
     if items is None:
         return lib
     kit = items_to_kit(items)

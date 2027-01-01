@@ -12,6 +12,7 @@ Variety rules:
 from __future__ import annotations
 
 import random
+from collections.abc import Sequence
 from datetime import date
 
 from .types import FREE_STATIONS, Exercise, History, Library
@@ -37,6 +38,17 @@ def stations_ok(stations: list[str] | set[str], extra: str) -> bool:
     if extra not in FREE_STATIONS:
         counted.add(extra)
     return len(counted) <= MAX_CIRCUIT_STATIONS
+
+
+def leaves_room(lib: Library, stations: list[str], extra: str, later: Sequence[str]) -> bool:
+    """Whether every later slot would still have a move at a circuit's two stations, after one at `extra`."""
+    have = {s for s in (*stations, extra) if s not in FREE_STATIONS}
+    if len(have) > MAX_CIRCUIT_STATIONS:
+        return False
+    pools = [{e.station for e in lib.pool(slot)} for slot in later]
+    others = set().union(*pools) - FREE_STATIONS if len(have) < MAX_CIRCUIT_STATIONS else set()
+    return any(all(not pool or pool & (have | FREE_STATIONS | more) for pool in pools)
+               for more in (set(), *({s} for s in others)))
 
 
 def eligible(lib: Library, slot: str, exclude: set[str], skip: frozenset[str]) -> list[Exercise]:
@@ -116,10 +128,15 @@ def pick_strength(
 def pick_circuit(
     slot: str, lib: Library, history: History, on: date, rng: random.Random,
     exclude: set[str], skip: frozenset[str], stations: list[str],
-    patterns: set[str] | frozenset[str] = frozenset(),
+    patterns: set[str] | frozenset[str] = frozenset(), later: Sequence[str] = (),
 ) -> Exercise | None:
+    """`later`: the slots still to fill. The straps train most of them but not all (no carries), so a circuit that
+    uses them looks ahead, or it could end up needing a third station."""
     candidates = eligible(lib, slot, exclude, skip)
     fitting = [c for c in candidates if stations_ok(stations, c.station)]
+    if later:
+        fitting = [c for c in fitting if "TRX" not in (c.station, *stations)
+                   or leaves_room(lib, stations, c.station, later)] or fitting
     return choose(fitting or candidates, rng, history, on, lib.favorites, avoid_patterns=patterns,
                   prefer=lib.prefer)
 

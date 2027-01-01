@@ -31,8 +31,8 @@ class Dumbbells(DumbbellRange):
 
 
 class Checklist(ProfileItems):
-    """What's there. The planner uses the checklist; anything that isn't on it (kettlebells, a rower, a barbell) goes
-    in `gear`, which is kept for reading. Bodyweight moves are always possible."""
+    """What's there. The planner uses the checklist, `trx` for TRX or other suspension straps included; anything that
+    isn't on it (kettlebells, a rower, a barbell) goes in `gear`, which is kept for reading. Bodyweight moves are always possible."""
 
     model_config = ConfigDict(extra="forbid")  # a guessed field is an error, not quietly lost
     dumbbells: Dumbbells | None = None

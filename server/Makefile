@@ -5,7 +5,7 @@ COMPOSE := docker compose
 export GIT_SHA := $(shell sha=$$(git rev-parse --short=7 HEAD 2>/dev/null) && { git diff --quiet HEAD -- . ../shared && echo $$sha || echo $$sha+; })
 export GIT_BUILD := $(shell [ "$$(git rev-parse --is-shallow-repository 2>/dev/null)" = false ] && git rev-list --count HEAD)
 
-.PHONY: up down restart logs ps build test test-unit openapi owner-code migrate revision backup-now offsite-now offsite-setup offsite-list psql photos mcp-role mcp-connections mcp-disconnect mcp-up mcp-down mcp-logs mcp-public mcp-private mcp-public-status
+.PHONY: up down restart logs ps build test test-unit openapi owner-code home-add migrate revision backup-now offsite-now offsite-setup offsite-list psql photos mcp-role mcp-connections mcp-disconnect mcp-up mcp-down mcp-logs mcp-public mcp-private mcp-public-status
 
 up:            ## build and start the stack
 	$(COMPOSE) up -d --build
@@ -37,6 +37,9 @@ openapi: build ## export shared/openapi.json and docs/api.md
 
 owner-code:    ## a one-time code that makes your Sign in with Apple the owner's
 	$(COMPOSE) exec api python -m app.owner_code
+
+home-add:      ## tick something on the home gym's checklist: make home-add KIT=trx
+	$(COMPOSE) exec -T api python -m app.home_kit $(KIT)
 
 photos:        ## download the exercise photos, or bring them up to date
 	$(COMPOSE) run --rm --no-deps -T api python -m app.photos

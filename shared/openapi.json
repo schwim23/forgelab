@@ -4723,6 +4723,12 @@
             "type": "boolean",
             "title": "Bands",
             "default": false
+          },
+          "trx": {
+            "type": "boolean",
+            "title": "Trx",
+            "description": "TRX or other suspension straps, with somewhere to anchor them",
+            "default": false
           }
         },
         "type": "object",
@@ -4756,7 +4762,7 @@
                 "type": "null"
               }
             ],
-            "description": "null only if home has never been saved: every move is used"
+            "description": "null only if home has never been saved: every move is used but the TRX ones"
           },
           "cardio": {
             "type": "string",

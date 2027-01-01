@@ -62,6 +62,8 @@ def put_profile(profile_id: str, body: ProfileIn, db: Session = Depends(get_db),
     items = body.items.model_dump(mode="json")
     row = db.get(EquipmentProfile, profile_id)
     if row:
+        if "trx" not in body.items.model_fields_set:  # an app from before it was on the checklist: it stays as it was
+            items["trx"] = bool(row.items.get("trx"))
         row.name, row.items = body.name, items
     else:
         db.add(EquipmentProfile(id=profile_id, name=body.name, items=items, created_by=user.id))

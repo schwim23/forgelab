@@ -219,3 +219,32 @@ none:
   band_pallof_press: only on a cable
   burpee: listed there, but without photos
   powerblock_thruster: only the squat, not the press overhead
+  trx_push_up: Suspended_Push-Up may show it; not compared yet
+  trx_chest_press: none
+  trx_chest_fly: none
+  trx_assisted_pull_up: none
+  trx_straight_arm_pull: none
+  trx_row: Suspended_Row may show it; not compared yet
+  trx_high_row: none
+  trx_single_arm_row: none
+  trx_pike_push_up: none
+  trx_y_raise: none
+  trx_t_raise: none
+  trx_biceps_curl: none
+  trx_triceps_extension: none
+  trx_squat: none
+  trx_single_leg_squat: none
+  trx_hamstring_curl: none
+  trx_single_leg_rdl: none
+  trx_suspended_lunge: Suspended_Split_Squat may show it; not compared yet
+  trx_reverse_lunge: none
+  trx_lateral_lunge: none
+  trx_hip_raise: none
+  trx_hip_abduction: none
+  trx_plank: none
+  trx_body_saw: none
+  trx_kneeling_fallout: Suspended_Fallout may show it; not compared yet
+  trx_pike: none
+  trx_knee_tuck: Suspended_Reverse_Crunch may show it; not compared yet
+  trx_oblique_tuck: none
+  trx_side_plank: none

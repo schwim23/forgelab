@@ -33,7 +33,8 @@ MIN_LIFT_S = 225      # two sets of a lift with short rests
 MIN_CIRCUIT_S = 300
 LONGEST_WALK_S = 240  # a cool-down walk isn't there to fill the time
 WORDS = {"dumbbell": "powerblock", "db": "powerblock", "rdl": "romanian deadlift",
-         "ohp": "overhead press", "pullup": "pull up", "pushup": "push up", "chinup": "chin up"}
+         "ohp": "overhead press", "pullup": "pull up", "pushup": "push up", "chinup": "chin up",
+         "suspension": "trx", "strap": "trx"}
 
 
 # --------------------------------------------------------------------------- the lifts they named
@@ -62,7 +63,7 @@ def find_move(asked: str, lib: Library, focus: str) -> tuple[Exercise | None, st
         return None, "it's banned or resting in their settings"
     usual = b.STRENGTH_SLOTS[focus]
     return min(allowed, key=lambda e: (e.id not in lib.prefer, e.id not in lib.favorites, e.slot not in usual,
-                                       not e.compound, len(_words(e.name)), e.id)), ""
+                                       not e.compound, "trx" in e.kit and "trx" not in want, len(_words(e.name)), e.id)), ""
 
 
 def _is_main(e: Exercise) -> bool:
@@ -237,10 +238,11 @@ def build_structured(opts: PlanOptions, lib: Library, history: History, person: 
         done = {e.slot for e in [*named_mains, *moves]}
         usual = (b.CIRCUIT_SLOTS if strength else b.SHORT_CIRCUIT_SLOTS)[opts.focus]
         must = [x for x in b.MUST_COVER.get(opts.focus, []) if x not in usual]
-        for slot in [*must, *usual]:
+        for n, slot in enumerate(order := [*must, *usual], 1):
             if len(moves) >= max(4, len(others)) or (slot in done and slot != "core"):
                 continue
-            ex = slots.pick_circuit(slot, lib, history, on, rng, in_plan, opts.skip, [e.station for e in moves], patterns)
+            ex = slots.pick_circuit(slot, lib, history, on, rng, in_plan, opts.skip, [e.station for e in moves], patterns,
+                                    [x for x in order[n:] if x not in done or x == "core"])
             if ex:
                 moves.append(ex)
                 in_plan.add(ex.id)

@@ -23,6 +23,8 @@ enum Sides {
         "all_fours_spine_rotation", "bar_lat_stretch", "side_lying_reach", "butterfly_side_reach", "childs_pose_side_reach",
         "couch_stretch", "bench_quad_stretch", "ninety_ninety_stretch", "pigeon_stretch", "bench_calf_stretch",
         "rail_calf_stretch",
+        "trx_single_arm_row", "trx_single_leg_squat", "trx_single_leg_rdl", "trx_suspended_lunge", "trx_reverse_lunge",
+        "trx_lateral_lunge", "trx_side_plank",
         // Short sessions' moves. Their plans name the side of each step; this list is for anywhere else.
         "ankle_circles", "crossover_lunge", "all_fours_leg_raise", "wall_lat_stretch",
         "all_fours_quad_stretch", "side_lying_quad_stretch", "lying_hamstring_stretch", "standing_hamstring_stretch",

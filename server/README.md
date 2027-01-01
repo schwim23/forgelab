@@ -53,6 +53,18 @@ Settings > Version, next to its own, with a note if they differ. An image built 
 
 Not around 03:15, when the nightly dump holds the tables.
 
+**When the move library or the MCP tools changed**, the MCP server needs the new version too. Stop it first, so the old
+one never builds from a library it doesn't know: `make mcp-down`, `make up`, then `make mcp-up`.
+
+**Adding TRX to the home gym.** The update only adds the checkbox; nobody's profile changes. Put the new app on the
+phones first: an older one doesn't know which TRX moves are done one side at a time. Then, once, tick it for home:
+
+```sh
+make home-add KIT=trx      # only the `home` profile, and safe to run twice
+```
+
+Everyone who trains with the home profile gets TRX moves from then on.
+
 **Apple-only sign-in (migration 0010)** deletes the old sign-in tokens. First see that the owner's phone says
 "Signed in with Apple" in Settings, and put the new app on the phones before updating the server: the new
 app works with the server before it, but the old app can't show its sign-in screen on the new server.
@@ -378,4 +390,5 @@ The coach is faked in the tests, so they never call Claude.
   `tests/api/test_personal_settings.py` guards this.
 - **Planner:** `app/planner/` is pure functions with no database. The rules are in docs/DESIGN.md.
 - **Equipment:** the home gym is the `home` profile, which its owner changes with `PUT /profiles/home`.
-  Travel profiles are made in the app.
+  Travel profiles are made in the app. `make home-add KIT=trx` ticks one thing for home and leaves the rest.
+- **Suspension straps** are opt-in (`OPT_IN_KIT`): their moves need `trx` on the profile, even where nothing is filled in.

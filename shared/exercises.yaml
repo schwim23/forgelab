@@ -13,20 +13,21 @@
 #   pattern            the movement pattern inside the slot (horizontal press, fly, curl,
 #                      anti-rotation ...). The planner avoids two moves with the same
 #                      pattern in one session, so the same muscles get different moves.
-#   station            where you stand: treadmill | FT2 | PowerBlock | bench | floor
+#   station            where you stand: treadmill | FT2 | PowerBlock | bench | TRX | floor
 #                      (the Smith bar is part of the FT2; treadmill and floor moves do not
 #                      count toward the two-station circuit limit)
 #   equipment          everything the move touches, from this list:
 #                      PowerBlock | FT2 cable | FT2 Smith bar | FT2 lat bar |
-#                      flat bench | adjustable bench | treadmill | bands
+#                      flat bench | adjustable bench | treadmill | bands | TRX
 #                      ([] = bodyweight). Equipment profiles map these to generic kit:
 #                      PowerBlock -> any dumbbells, FT2 cable and lat bar -> cable machine,
-#                      FT2 Smith bar -> Smith machine, benches -> bench, bands -> bands.
+#                      FT2 Smith bar -> Smith machine, benches -> bench, bands -> bands,
+#                      TRX -> suspension straps.
 #   measure            reps (default) | seconds (holds, stretches) | steps (carries)
 #   rep_range          [low, high] in the unit of measure; per side when unilateral
 #   load_increment_lb  added after every set hits the top of the range; 0 = bodyweight.
 #                      PowerBlock weights are per dumbbell.
-#   compound           false for isolation moves (flies, curls, raises ...): they can be
+#   compound           false for isolation moves (flies, curls, raises ...) and light ones: they can be
 #                      circuit moves but never a strength-block main lift
 #   cues               two or three short lines the coach can say out loud
 #   tags               warmup: the days they suit (upper | lower | full | core, and cardio for
@@ -2354,3 +2355,376 @@ exercises:
       - Light dumbbells at the shoulders
       - Squat, then drive up
       - Press overhead as you stand
+  # ---------------------------------------------------------------- TRX suspension straps
+  # Only where a profile has them ticked. Harder or easier is where the feet go, not a weight. `compound` is also
+  # false for the light ones: where there are weights, they don't belong in the strength block for two weeks.
+  - id: trx_push_up
+    name: TRX push-up
+    slot: horizontal_push
+    pattern: push-up
+    station: TRX
+    equipment: [TRX]
+    rep_range: [6, 12]
+    load_increment_lb: 0
+    cues:
+      - Toes in the straps, hands under the shoulders
+      - Body in one line from head to heels
+      - Lower the chest between the hands, then press
+  - id: trx_chest_press
+    name: TRX chest press
+    slot: horizontal_push
+    pattern: horizontal press
+    station: TRX
+    equipment: [TRX]
+    rep_range: [8, 15]
+    load_increment_lb: 0
+    cues:
+      - Face away from the anchor and lean into the handles
+      - Lower until the hands are beside the chest
+      - Press out with the straps off your arms. Feet further back is harder
+  - id: trx_chest_fly
+    name: TRX chest fly
+    slot: horizontal_push
+    pattern: fly
+    station: TRX
+    equipment: [TRX]
+    compound: false
+    rep_range: [8, 12]
+    load_increment_lb: 0
+    cues:
+      - Face away from the anchor, elbows a little bent
+      - Open the arms wide and slowly
+      - Squeeze the hands back together, hips in line
+  - id: trx_assisted_pull_up
+    name: TRX assisted pull-up
+    slot: vertical_pull
+    pattern: vertical pull
+    station: TRX
+    equipment: [TRX]
+    rep_range: [6, 12]
+    load_increment_lb: 0
+    cues:
+      - Sit under the anchor, knees bent, arms straight up
+      - Pull the elbows down to your ribs
+      - Help with the legs only as much as you need
+  - id: trx_straight_arm_pull
+    name: TRX straight-arm pull
+    slot: vertical_pull
+    pattern: lat isolation
+    station: TRX
+    equipment: [TRX]
+    compound: false
+    rep_range: [10, 15]
+    load_increment_lb: 0
+    cues:
+      - Face the anchor, lean back, arms straight out
+      - Press the hands down to your hips, arms straight
+      - Slow on the way back
+  - id: trx_row
+    name: TRX row
+    slot: row
+    pattern: row
+    station: TRX
+    equipment: [TRX]
+    rep_range: [8, 15]
+    load_increment_lb: 0
+    cues:
+      - Face the anchor and lean back, body straight
+      - Pull the elbows back past your ribs
+      - Lower slowly. Walk the feet forward to make it harder
+  - id: trx_high_row
+    name: TRX high row
+    slot: row
+    pattern: row
+    station: TRX
+    equipment: [TRX]
+    rep_range: [10, 15]
+    load_increment_lb: 0
+    cues:
+      - Lean back, palms down, elbows high
+      - Pull the hands apart to the sides of your chest
+      - Squeeze the shoulder blades, then lower slowly
+  - id: trx_single_arm_row
+    name: TRX single-arm row
+    slot: row
+    pattern: row
+    station: TRX
+    equipment: [TRX]
+    unilateral: true
+    rep_range: [8, 12]
+    load_increment_lb: 0
+    cues:
+      - Both handles looped into one, held in one hand
+      - Lean back with the hips and shoulders square
+      - Pull the elbow to your ribs and don't twist
+  - id: trx_pike_push_up
+    name: TRX pike push-up
+    slot: vertical_push
+    pattern: vertical press
+    station: TRX
+    equipment: [TRX]
+    rep_range: [5, 10]
+    load_increment_lb: 0
+    cues:
+      - Toes in the straps, hips high, hands on the floor
+      - Lower the top of the head toward the floor
+      - Press away and keep the hips up
+  - id: trx_y_raise
+    name: TRX Y raise
+    slot: accessory
+    pattern: scapular retraction
+    station: TRX
+    equipment: [TRX]
+    compound: false
+    rep_range: [8, 12]
+    load_increment_lb: 0
+    cues:
+      - Face the anchor, lean back a little, arms straight
+      - Raise the arms up and out into a Y
+      - Lower slowly and keep the straps tight
+  - id: trx_t_raise
+    name: TRX T raise
+    slot: accessory
+    pattern: rear delt
+    station: TRX
+    equipment: [TRX]
+    compound: false
+    rep_range: [8, 12]
+    load_increment_lb: 0
+    cues:
+      - Face the anchor, lean back a little, arms straight
+      - Open the arms out to the sides into a T
+      - Squeeze the shoulder blades, then lower slowly
+  - id: trx_biceps_curl
+    name: TRX biceps curl
+    slot: accessory
+    pattern: curl
+    station: TRX
+    equipment: [TRX]
+    compound: false
+    rep_range: [8, 12]
+    load_increment_lb: 0
+    cues:
+      - Face the anchor, lean back, palms up
+      - Curl the hands to your forehead, elbows high and still
+      - Lower slowly until the arms are straight
+  - id: trx_triceps_extension
+    name: TRX triceps extension
+    slot: accessory
+    pattern: triceps extension
+    station: TRX
+    equipment: [TRX]
+    compound: false
+    rep_range: [8, 12]
+    load_increment_lb: 0
+    cues:
+      - Face away from the anchor and lean in, arms straight
+      - Bend only the elbows until the hands reach your forehead
+      - Press back to straight, body in one line
+  - id: trx_squat
+    name: TRX squat
+    slot: squat
+    pattern: squat
+    station: TRX
+    equipment: [TRX]
+    compound: false
+    rep_range: [12, 20]
+    load_increment_lb: 0
+    cues:
+      - Face the anchor, light grip on the handles
+      - Sit back and down, chest up
+      - Drive through the heels and let the legs do the work
+  - id: trx_single_leg_squat
+    name: TRX single-leg squat
+    slot: squat
+    pattern: single-leg squat
+    station: TRX
+    equipment: [TRX]
+    unilateral: true
+    rep_range: [5, 10]
+    load_increment_lb: 0
+    cues:
+      - Face the anchor, one foot off the floor in front
+      - Sit down slowly on the other leg
+      - Push up through the whole foot, as little help from the arms as you can
+  - id: trx_hamstring_curl
+    name: TRX hamstring curl
+    slot: hinge
+    pattern: leg curl
+    station: TRX
+    equipment: [TRX]
+    compound: false
+    rep_range: [8, 12]
+    load_increment_lb: 0
+    cues:
+      - Lie on your back, heels in the straps, hips up
+      - Pull the heels toward your hips
+      - Straighten slowly and keep the hips off the floor
+  - id: trx_single_leg_rdl
+    name: TRX single-leg RDL
+    slot: hinge
+    pattern: single-leg hinge
+    station: TRX
+    equipment: [TRX]
+    unilateral: true
+    compound: false
+    rep_range: [8, 12]
+    load_increment_lb: 0
+    cues:
+      - Face the anchor, light grip, standing on one leg
+      - Hinge at the hip as the other leg goes back
+      - Flat back, then squeeze the glute to stand
+  - id: trx_suspended_lunge
+    name: TRX suspended lunge
+    slot: single_leg
+    pattern: split squat
+    station: TRX
+    equipment: [TRX]
+    unilateral: true
+    rep_range: [8, 12]
+    load_increment_lb: 0
+    cues:
+      - Back foot in both straps, front foot well forward
+      - Drop the back knee straight down
+      - Drive up through the front heel
+  - id: trx_reverse_lunge
+    name: TRX reverse lunge
+    slot: single_leg
+    pattern: lunge
+    station: TRX
+    equipment: [TRX]
+    unilateral: true
+    compound: false
+    rep_range: [10, 15]
+    load_increment_lb: 0
+    cues:
+      - Face the anchor, light grip on the handles
+      - Step back and lower the back knee softly
+      - Drive up through the front heel
+  - id: trx_lateral_lunge
+    name: TRX lateral lunge
+    slot: single_leg
+    pattern: lateral lunge
+    station: TRX
+    equipment: [TRX]
+    unilateral: true
+    compound: false
+    rep_range: [8, 12]
+    load_increment_lb: 0
+    cues:
+      - Face the anchor, light grip on the handles
+      - Step wide and sit into that hip
+      - Keep the other leg straight, then push back to the middle
+  - id: trx_hip_raise
+    name: TRX hip raise
+    slot: glute
+    pattern: hip thrust
+    station: TRX
+    equipment: [TRX]
+    compound: false
+    rep_range: [10, 15]
+    load_increment_lb: 0
+    cues:
+      - Lie on your back, heels in the straps, knees bent
+      - Lift the hips until the body is straight
+      - Squeeze the glutes at the top, lower slowly
+  - id: trx_hip_abduction
+    name: TRX hip abduction
+    slot: glute
+    pattern: hip abduction
+    station: TRX
+    equipment: [TRX]
+    compound: false
+    rep_range: [10, 15]
+    load_increment_lb: 0
+    cues:
+      - Lie on your back, heels in the straps, hips up
+      - Open the legs wide, then bring them back together
+      - Keep the hips level all the way
+  - id: trx_plank
+    name: TRX plank
+    slot: core
+    pattern: anti-extension
+    station: TRX
+    equipment: [TRX]
+    measure: seconds
+    rep_range: [20, 40]
+    load_increment_lb: 0
+    cues:
+      - Toes in the straps, forearms under the shoulders
+      - Ribs down, glutes tight
+      - Don't let the hips sag
+  - id: trx_body_saw
+    name: TRX body saw
+    slot: core
+    pattern: anti-extension
+    station: TRX
+    equipment: [TRX]
+    rep_range: [8, 12]
+    load_increment_lb: 0
+    cues:
+      - Toes in the straps, on your forearms
+      - Slide the whole body back a few inches, then forward
+      - Ribs down, back flat
+  - id: trx_kneeling_fallout
+    name: TRX kneeling fallout
+    slot: core
+    pattern: anti-extension
+    station: TRX
+    equipment: [TRX]
+    rep_range: [6, 12]
+    load_increment_lb: 0
+    cues:
+      - Kneel facing away from the anchor, hands on the handles
+      - Lean forward and let the arms reach out
+      - Ribs down, then pull back with the abs
+  - id: trx_pike
+    name: TRX pike
+    slot: core
+    pattern: flexion
+    station: TRX
+    equipment: [TRX]
+    rep_range: [6, 12]
+    load_increment_lb: 0
+    cues:
+      - Toes in the straps, in a push-up position
+      - Lift the hips high with the legs straight
+      - Lower slowly until the body is flat
+  - id: trx_knee_tuck
+    name: TRX knee tuck
+    slot: core
+    pattern: flexion
+    station: TRX
+    equipment: [TRX]
+    rep_range: [8, 15]
+    load_increment_lb: 0
+    cues:
+      - Toes in the straps, in a push-up position
+      - Draw both knees slowly to your chest
+      - Straighten out without letting the hips sag
+  - id: trx_oblique_tuck
+    name: TRX oblique tuck
+    slot: core
+    pattern: rotation
+    station: TRX
+    equipment: [TRX]
+    rep_range: [10, 16]
+    load_increment_lb: 0
+    cues:
+      - Toes in the straps, in a push-up position
+      - Draw both knees to one elbow, then to the other
+      - Slow and even, shoulders over the hands
+  - id: trx_side_plank
+    name: TRX side plank
+    slot: core
+    pattern: anti-lateral flexion
+    station: TRX
+    equipment: [TRX]
+    unilateral: true
+    measure: seconds
+    rep_range: [20, 30]
+    load_increment_lb: 0
+    cues:
+      - Feet in the straps, one in front of the other, forearm down
+      - Lift the hips into a straight line
+      - Top shoulder over the bottom one

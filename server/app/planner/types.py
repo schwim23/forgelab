@@ -32,22 +32,24 @@ SLOTS: tuple[str, ...] = (
     "horizontal_push", "vertical_pull", "row", "vertical_push", "accessory",
     "squat", "hinge", "single_leg", "glute", "core", "carry", "warmup", "stretch", "burst",
 )
-STATIONS: tuple[str, ...] = ("treadmill", "FT2", "PowerBlock", "bench", "floor")
+STATIONS: tuple[str, ...] = ("treadmill", "FT2", "PowerBlock", "bench", "TRX", "floor")
 # What a move can touch (exercises.yaml "equipment").
 EQUIPMENT: tuple[str, ...] = (
     "PowerBlock", "FT2 cable", "FT2 Smith bar", "FT2 lat bar", "flat bench", "adjustable bench",
-    "treadmill", "bands",
+    "treadmill", "bands", "TRX",
 )
 # Generic kit a profile can have; bodyweight needs nothing.
 KIT: tuple[str, ...] = ("dumbbells", "cable", "smith", "bench", "adjustable_bench", "treadmill",
-                        "bike", "bands")
+                        "bike", "bands", "trx")
 # The kit each equipment tag needs: any dumbbells stand in for the PowerBlocks, a
 # cable machine with a bar for the FT2's pulleys and lat bar.
 EQUIPMENT_KIT: dict[str, str] = {
     "PowerBlock": "dumbbells", "FT2 cable": "cable", "FT2 lat bar": "cable", "FT2 Smith bar": "smith",
     "flat bench": "bench", "adjustable bench": "adjustable_bench", "treadmill": "treadmill",
-    "bands": "bands",
+    "bands": "bands", "TRX": "trx",
 }
+# Never taken for granted: a gym nobody has described has everything but these.
+OPT_IN_KIT = frozenset({"trx"})
 # How timed cardio is done: treadmill runs at home; a bike or bodyweight intervals elsewhere.
 CARDIO_MODES: tuple[str, ...] = ("treadmill", "bike", "bodyweight")
 # Stations that do not count toward "at most two stations plus the treadmill" in a circuit:
@@ -133,8 +135,8 @@ class Exercise:
 
     @property
     def kit(self) -> frozenset[str]:
-        """Generic kit the move needs; empty for bodyweight."""
-        return frozenset(EQUIPMENT_KIT[e] for e in self.equipment if e in EQUIPMENT_KIT)
+        """Generic kit the move needs; empty for bodyweight. Equipment this version doesn't know is kit nobody has."""
+        return frozenset(EQUIPMENT_KIT.get(e, e) for e in self.equipment)
 
 
 @dataclass(frozen=True)
@@ -157,7 +159,7 @@ class Library:
     powerblock: PowerBlockLimits = PowerBlockLimits()
     # moves the AI coach asked for: chosen when the rules would allow them anyway
     prefer: frozenset[str] = frozenset()
-    # the profile's kit (None = not known, so everything); moves needing more are left out
+    # the profile's kit (None = not known, so everything but OPT_IN_KIT); moves needing more are left out
     kit: frozenset[str] | None = None
     away: bool = False  # a travel profile: `travel` moves allowed, PowerBlock named Dumbbell
 
@@ -168,7 +170,7 @@ class Library:
 
     def has_kit(self, e: Exercise) -> bool:
         if self.kit is None:
-            return True
+            return not e.kit & OPT_IN_KIT
         have = self.kit | ({"bench"} if "adjustable_bench" in self.kit else set())
         return e.kit <= have
 

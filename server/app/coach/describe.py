@@ -22,7 +22,7 @@ crossover" or "functional trainer" is a cable machine; "Peloton" or "spin bike" 
 weight per dumbbell in pounds and the step between pairs (2.5, 5 or 10); if no range is given
 but dumbbells are mentioned, use 5 to 50 by 5. Convert kg to lb. Use 0 for all three dumbbell
 numbers when there are none. Put anything mentioned that doesn't fit the checklist (kettlebells,
-rowing machine, TRX ...) in `unclear`."""
+rowing machine ...) in `unclear`. `trx` is any suspension straps (TRX, suspension trainer); resistance bands aren't."""
 
 SCHEMA = {
     "type": "object",
@@ -36,10 +36,11 @@ SCHEMA = {
         "bike": {"type": "boolean"},
         "bench": {"type": "string", "enum": ["none", "flat", "adjustable"]},
         "bands": {"type": "boolean"},
+        "trx": {"type": "boolean"},
         "unclear": {"type": "array", "items": {"type": "string"}},
     },
     "required": ["dumbbells_min_lb", "dumbbells_max_lb", "dumbbells_step_lb", "cable", "smith",
-                 "treadmill", "bike", "bench", "bands", "unclear"],
+                 "treadmill", "bike", "bench", "bands", "trx", "unclear"],
     "additionalProperties": False,
 }
 
@@ -57,7 +58,7 @@ def from_answer(a: dict) -> ProfileItems:
     return ProfileItems.model_validate({
         "dumbbells": dumbbells, "cable": bool(a.get("cable")), "smith": bool(a.get("smith")),
         "treadmill": bool(a.get("treadmill")), "bike": bool(a.get("bike")),
-        "bench": a.get("bench", "none"), "bands": bool(a.get("bands")),
+        "bench": a.get("bench", "none"), "bands": bool(a.get("bands")), "trx": bool(a.get("trx")),
     })
 
 
@@ -90,9 +91,9 @@ def read_keywords(text: str) -> tuple[ProfileItems, list[str]]:
         cable=has("cable", "pulley", "functional trainer", "crossover", "lat pulldown", "pulldown"),
         smith=has("smith"), treadmill=has("treadmill"),
         bike=has("bike", "peloton", "spin", "cycle"), bench=bench,
-        bands=has("band", "tube", "tubing"),
+        bands=has("band", "tube", "tubing"), trx=has("trx", "suspension"),
     )
-    unclear = [w for w in ("kettlebell", "rower", "rowing", "elliptical", "trx", "barbell",
+    unclear = [w for w in ("kettlebell", "rower", "rowing", "elliptical", "barbell",
                            "pull-up bar", "pullup bar", "stairmaster", "medicine ball") if w in t]
     return items, unclear
 

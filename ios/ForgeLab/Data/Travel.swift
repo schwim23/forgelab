@@ -90,7 +90,7 @@ enum Slot {
 extension Schemas.ProfileItems {
     /// A room with nothing in it: bodyweight only.
     static let empty = Schemas.ProfileItems(gear: [], dumbbells: nil, cable: false, smith: false, treadmill: false, bike: false,
-                                            bench: Schemas.ProfileItems.BenchPayload.none, bands: false)
+                                            bench: Schemas.ProfileItems.BenchPayload.none, bands: false, trx: false)
     static let dumbbellSteps: [Double] = [2.5, 5, 10]
 
     /// What the server would turn down about the dumbbell range, in plain words; nil when it's fine.

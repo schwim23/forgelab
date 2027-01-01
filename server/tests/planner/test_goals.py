@@ -104,8 +104,9 @@ def test_the_spoken_lines_use_your_own_numbers(lib):
 # their seeds and warnings, and 60 days of recommendations. Recorded again when the short sessions' moves came in:
 # the same plans, with new cues for the warm-ups and stretches. And again with the new warm-ups and cool-downs: every
 # session kept its strength and circuit moves; only rests and lengths moved to make room. And again when warm-up moves got
-# the time their reps take: all 960 kept their moves.
-LIBRARY = "dd1edc9a2be0d126"
+# the time their reps take: all 960 kept their moves. The TRX moves changed only LIBRARY: without the straps, every plan is
+# the same.
+LIBRARY = "9327c361986d5dfc"
 PLANS = "c821e2d6cb27f4146383a8d3d2075a409a4dca6cbee3fbd784e6f08911b69e3e"
 RECOMMENDATIONS = "ea9e01bb4158f0b2f2ed88a6981d7e4803155d5bf0371f0c6107168c4be2607a"
 

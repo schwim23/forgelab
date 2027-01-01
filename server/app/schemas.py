@@ -670,6 +670,7 @@ class ProfileItems(BaseModel):
     bike: bool = Field(False, description="Any stationary bike")
     bench: Literal["none", "flat", "adjustable"] = "none"
     bands: bool = False
+    trx: bool = Field(False, description="TRX or other suspension straps, with somewhere to anchor them")
 
 
 class ProfileIn(BaseModel):
@@ -681,7 +682,7 @@ class ProfileOut(BaseModel):
     id: str
     name: str
     kind: Literal["home", "travel"]
-    items: ProfileItems | None = Field(description="null only if home has never been saved: every move is used")
+    items: ProfileItems | None = Field(description="null only if home has never been saved: every move is used but the TRX ones")
     cardio: Literal["treadmill", "bike", "bodyweight"]
     coverage: dict[str, int] = Field(description="Usable moves per training slot; 0 = a gap")
 

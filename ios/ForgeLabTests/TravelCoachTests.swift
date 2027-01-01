@@ -149,7 +149,7 @@ private func travelPlan(mode: String) throws -> Schemas.Plan {
         let json = """
         [{"id": "home", "name": "Home", "kind": "home", "items": null, "cardio": "treadmill", "coverage": {"row": 3}},
          {"id": "room", "name": "Room", "kind": "travel", "cardio": "bodyweight", "coverage": {"row": 0, "core": 5},
-          "items": {"gear": [], "dumbbells": null, "cable": false, "smith": false, "treadmill": false, "bike": false, "bench": "none", "bands": false}}]
+          "items": {"gear": [], "dumbbells": null, "cable": false, "smith": false, "treadmill": false, "bike": false, "bench": "none", "bands": false, "trx": false}}]
         """
         let profiles = try JSONDecoder().decode([Schemas.ProfileOut].self, from: Data(json.utf8))
         #expect(!profiles[0].isTravel && profiles[0].cardioName == "Treadmill runs")
@@ -175,12 +175,13 @@ private func travelPlan(mode: String) throws -> Schemas.Plan {
 
     @Test func theChecklistGoesOutAsTheServerReadsIt() throws {
         let items = Schemas.ProfileItems(dumbbells: .init(minLb: 5, maxLb: 50, stepLb: 2.5), cable: true, smith: false,
-                                         treadmill: false, bike: true, bench: .adjustable, bands: false)
+                                         treadmill: false, bike: true, bench: .adjustable, bands: false, trx: true)
         let body = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(Schemas.ProfileIn(name: "Hilton", items: items))) as? [String: Any])
         let sent = try #require(body["items"] as? [String: Any])
         #expect(sent["bench"] as? String == "adjustable")
         #expect((sent["dumbbells"] as? [String: Any])?["step_lb"] as? Double == 2.5)
         #expect(sent["bike"] as? Bool == true)
+        #expect(sent["trx"] as? Bool == true)
     }
 
     @Test func aPlanRequestCarriesTheProfileAndTwentyMinutes() throws {
