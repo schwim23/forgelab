@@ -237,6 +237,7 @@ class DayRecord:
     moves: dict[str, str] = field(default_factory=dict)
     zones: frozenset[str] = frozenset()
     opener: str | None = None
+    regions: frozenset[str] | None = None  # what its moves trained (variety.REGION); None: go by the focus
 
 
 @dataclass(frozen=True)

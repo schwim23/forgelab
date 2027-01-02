@@ -13,7 +13,7 @@ from dataclasses import replace
 from datetime import date
 
 from . import builder as b
-from . import edges, limits, pace, slots
+from . import edges, limits, pace, slots, variety
 from .person import Person
 from .progression import next_target
 from .recovery import LEG_HEAVY_FOCI, class_tomorrow, legs_ready
@@ -134,7 +134,10 @@ def build_structured(opts: PlanOptions, lib: Library, history: History, person: 
     mph = pace.target_speed(zones, zone)
 
     # which blocks
-    slots_for_mains = list(s.areas) or b.STRENGTH_SLOTS[opts.focus]
+    named = frozenset(e.slot for e in mains)
+    # What they asked for is taken as it is; only what's left open takes turns with the last sessions.
+    slots_for_mains = list(s.areas) or variety.take_turns(opts.focus, b.STRENGTH_SLOTS[opts.focus], lib, history, on,
+                                                          opts.skip, named)
     # Under 20 minutes a run they asked for isn't crowded out by a strength block nobody asked for.
     strength = s.strength if s.strength is not None else bool(
         mains or s.areas or ((s.circuit is False or s.minutes >= 45) and slots_for_mains
@@ -236,7 +239,8 @@ def build_structured(opts: PlanOptions, lib: Library, history: History, person: 
         moves = [*others] if strength else [*mains, *others]
         named_in_circuit = len(moves)  # theirs, never dropped to make it fit
         done = {e.slot for e in [*named_mains, *moves]}
-        usual = (b.CIRCUIT_SLOTS if strength else b.SHORT_CIRCUIT_SLOTS)[opts.focus]
+        usual = (variety.around(b.CIRCUIT_SLOTS[opts.focus], b.STRENGTH_SLOTS[opts.focus], [e.slot for e in named_mains])
+                 if strength else b.short_circuit(opts.focus, lib, history, on, opts.skip, named))
         must = [x for x in b.MUST_COVER.get(opts.focus, []) if x not in usual]
         for n, slot in enumerate(order := [*must, *usual], 1):
             if len(moves) >= max(4, len(others)) or (slot in done and slot != "core"):

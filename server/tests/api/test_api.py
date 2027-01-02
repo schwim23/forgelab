@@ -217,21 +217,34 @@ def test_finish_returns_bests_and_next_weights(client, auth):
 
 
 def test_progression_feeds_the_next_plan(client, auth):
-    plan, sess = _start(client, auth, "upper", 45, on=today() - timedelta(days=2))
+    plan, sess = _start(client, auth, "upper", 45, on=today() - timedelta(days=12))
     main = plan["plan"]["parts"][1]["steps"][0]
     sets = [{"type": "set", "client_id": f"p{i}", "exercise_id": main["exercise_id"], "set_no": i,
              "reps": main["reps_high"], "weight_lb": 60, "rir": 2} for i in (1, 2, 3)]
     client.post(f"/sessions/{sess['id']}/events", headers=auth, json={"events": sets})
     client.post(f"/sessions/{sess['id']}/finish", headers=auth, json={})
     nxt = client.post("/plans", headers=auth, json={"focus": "upper", "minutes": 45}).json()["plan"]
-    same = nxt["parts"][1]["steps"][0]
-    assert same["exercise_id"] == main["exercise_id"]  # held for two weeks
-    assert same["weight_lb"] > 60
+    assert main["exercise_id"] not in {s["exercise_id"] for s in nxt["parts"][1]["steps"]}  # not two sessions running
+    for back, focus in ((8, "lower"), (4, "core")):
+        _, other = _start(client, auth, focus, 45, on=today() - timedelta(days=back))
+        client.post(f"/sessions/{other['id']}/finish", headers=auth, json={})
+    assert _comes_back(client, auth, main["exercise_id"])["weight_lb"] > 60  # heavier when it does come back
 
 
-def test_second_upper_session_changes_the_circuit_and_adds_weight(client, auth):
-    """M5's check: the second Upper session uses different circuit moves, and heavier weights where
-    every set reached the top of the range, both read from the first session as it was logged."""
+def _comes_back(client, auth, move):
+    """That main lift, in one of today's possible upper plans."""
+    for seed in range(60):
+        plan = client.post("/plans", headers=auth, json={"focus": "upper", "minutes": 60, "seed": seed}).json()
+        found = [s for p in plan["plan"]["parts"] if p["kind"] in ("strength", "circuit") for s in p["steps"]
+                 if s["exercise_id"] == move]
+        if found:
+            return found[0]
+    raise AssertionError(f"{move} never came back")
+
+
+def test_second_upper_session_changes_every_move(client, auth):
+    """M5's check: the second Upper session uses different main lifts and circuit moves, read from the first
+    session as it was logged."""
     plan, sess = _start(client, auth, "upper", 45, on=today() - timedelta(days=3))
     parts = {p["kind"]: p for p in plan["plan"]["parts"]}
     main = parts["strength"]["steps"][0]
@@ -248,9 +261,7 @@ def test_second_upper_session_changes_the_circuit_and_adds_weight(client, auth):
     parts2 = {p["kind"]: p for p in again["parts"]}
     circuit2 = {s["exercise_id"] for s in parts2["circuit"]["steps"] if s["type"] != "run" and s.get("exercise_id")}
     assert circuit2 and not circuit & circuit2  # fresh circuit moves within 7 days
-    same = parts2["strength"]["steps"][0]
-    assert same["exercise_id"] == main["exercise_id"]  # the main lift is held two weeks
-    assert same["weight_lb"] > 50  # every set topped out: heavier
+    assert main["exercise_id"] not in {s["exercise_id"] for s in parts2["strength"]["steps"]}  # another main lift too
 
 
 def test_recap_needs_a_finished_session(client, auth):

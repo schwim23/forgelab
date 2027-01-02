@@ -8,9 +8,10 @@ The model's answer is only ever a proposal:
 - each move id must be in the catalog, active, not banned or resting, usable with the
   equipment you have, and belong to a slot today's focus uses; main-lift picks must be
   compound;
-- picks go to the planner as preferences: the 14-day hold on main lifts, the 7-day rule for
-  circuit moves, the two-station limit, pattern variety and the time budget all still apply,
-  and sets, reps, weights and progression come from the rules as always.
+- with no focus named and nothing in the notes, it can't be one that repeats the last sessions while another is due;
+- picks go to the planner as preferences: nothing from the last two sessions or 7 days, the
+  two-station limit, pattern variety and the time budget all still apply, and sets, reps,
+  weights and progression come from the rules as always.
 - limits in the person's own words are read by the model into the fixed list in LIMITS_SCHEMA. It
   can only add limits, never take one away, and the planner keeps to them (planner/limits.py).
 If the coach is off, fails or answers badly, the same request gets a plain rules plan.
@@ -27,9 +28,10 @@ from pydantic import BaseModel, Field, ValidationError
 from ..planner.builder import CIRCUIT_SLOTS, INTENSITIES, MUST_COVER, SHORT_CIRCUIT_SLOTS, STRENGTH_SLOTS
 from ..planner.limits import Limits, add_read, restrict, say
 from ..planner.person import Person
-from ..planner.recovery import LEG_HEAVY_FOCI, Recommendation, class_tomorrow, legs_ready
+from ..planner.recovery import LEG_HEAVY_FOCI, Recommendation, class_tomorrow, legs_ready, next_focus
 from ..planner.slots import is_fresh
 from ..planner.types import FOCI, History, Library, Structure
+from ..planner.variety import TURNS, focus_of, fresh_foci, last_sessions, main_moves, take_turns, trained
 from .client import Coach, CoachUnavailable
 
 SORE_AREAS = ("legs", "glutes", "lower_back", "upper_back", "chest", "shoulders", "arms", "core")
@@ -45,7 +47,9 @@ Pick today's focus and moves for the session from the catalog in the input; use 
 appear there. Pick moves for the focus you choose: `strength` holds main lifts (compound moves
 from the strength slots listed for that focus), `circuit` holds the rest. Vary movement
 patterns: same muscles, different moves. Work toward the goals in `person`, and the program
-there if there is one; pick and explain with those goals in mind, and assume no others. Prefer moves not in `recent_moves`. Respect soreness,
+there if there is one; pick and explain with those goals in mind, and assume no others. Don't repeat the last two
+sessions (`last_sessions`): choose a focus that trains other muscles than they did, and no move from `recent_moves` while
+its slot has another; prefer patterns they didn't have. What the person asks for today comes before that. Respect soreness,
 energy and `readiness` (from their heart data; the server already makes a low day easier). If the person named a focus, keep it. The server checks every pick against its
 rules and the equipment, sets the time, sets, reps and weights itself, and may drop picks; do
 not suggest weights. Keep `reason` to one or two plain sentences addressed to the person."""
@@ -135,8 +139,9 @@ class DayDecision:
 
 def focus_slots(focus: str, minutes: int) -> tuple[set[str], set[str]]:
     """(strength slots, all slots) the planner can fill for this focus and length."""
-    strength = set(STRENGTH_SLOTS[focus]) if minutes >= 45 else set()
-    circuit = set(CIRCUIT_SLOTS[focus]) | set(SHORT_CIRCUIT_SLOTS[focus]) | set(MUST_COVER.get(focus, []))
+    main = set(STRENGTH_SLOTS[focus]).union(*TURNS[focus].values())
+    strength = main if minutes >= 45 else set()
+    circuit = main | set(CIRCUIT_SLOTS[focus]) | set(SHORT_CIRCUIT_SLOTS[focus]) | set(MUST_COVER.get(focus, []))
     return strength, strength | circuit | {"core"}
 
 
@@ -144,9 +149,13 @@ def _limits(day: DayInput) -> Limits:
     return (day.structure and day.structure.limits) or Limits()
 
 
-def rules_day(day: DayInput, rec: Recommendation, history: History, on: date) -> tuple[str, str, str]:
+def _sore(day: DayInput) -> set[str]:
+    return set().union(*(SORE_CONFLICTS.get(a, set()) for a in day.soreness))
+
+
+def rules_day(day: DayInput, rec: Recommendation, history: History, on: date, person: Person) -> tuple[str, str, str]:
     """The plain-rules answer: (focus, intensity, why)."""
-    sore_block = set().union(*(SORE_CONFLICTS.get(a, set()) for a in day.soreness)) if day.soreness else set()
+    sore_block = _sore(day)
     if day.focus != "any":
         focus, why = day.focus, "your pick"
     elif rec.focus not in sore_block:
@@ -154,11 +163,11 @@ def rules_day(day: DayInput, rec: Recommendation, history: History, on: date) ->
     else:
         ok = [f for f in FOCI if f not in sore_block
               and (legs_ready(history, on) or f not in LEG_HEAVY_FOCI)]
-        focus = ok[0] if ok else "core"
+        focus = next_focus(history, on, person, ok) if ok else "core"
         why = f"{rec.focus} would load what's sore, so {focus} today"
     foci = _limits(day).foci
     if focus not in foci:
-        focus = next((f for f in foci if f not in sore_block), foci[0])
+        focus = next_focus(history, on, person, [f for f in foci if f not in sore_block] or foci)
         why = f"their limits leave out the legs, so {focus} today"
     intensity = "easier" if (day.energy is not None and day.energy <= 2) else rec.intensity
     if intensity not in INTENSITIES:
@@ -209,7 +218,7 @@ def shape_day(day: DayInput, lib: Library, history: History, on: date, rec: Reco
               person: Person, coach: Coach | None, off_reason: str = "") -> DayDecision:
     limits, known = _limits(day), lib
     lib = restrict(lib, limits)
-    focus, intensity, why = rules_day(day, rec, history, on)
+    focus, intensity, why = rules_day(day, rec, history, on, person)
     fallback = DayDecision(focus, intensity, "rules", lib,
                            {"reason": why, "fallback_reason": off_reason or "coach is off"}, limits)
     if coach is None:
@@ -226,7 +235,9 @@ def shape_day(day: DayInput, lib: Library, history: History, on: date, rec: Reco
                          "focus": d.focus}
                         for d in history.days if 0 <= (on - d.day).days <= 7],
         "recent_moves": sorted(e.id for e in lib.exercises.values() if not is_fresh(history, on, e.id)),
-        "strength_slots": {f: STRENGTH_SLOTS[f] if day.minutes >= 45 else [] for f in FOCI},
+        "last_sessions": [{"date": d.day.isoformat(), "focus": focus_of(d), "trained": sorted(trained(d)),
+                           "main_moves": sorted(main_moves(d))} for d in last_sessions(history, on)],
+        "strength_slots": {f: take_turns(f, STRENGTH_SLOTS[f], lib, history, on) if day.minutes >= 45 else [] for f in FOCI},
         "catalog": catalog_for(lib),
     }
     if day.readiness:
@@ -267,7 +278,7 @@ def shape_day(day: DayInput, lib: Library, history: History, on: date, rec: Reco
     fallback.limits, fallback.limits_read, fallback.lib = limits, read is not None, lib
     fallback.not_done = [" ".join(x.split())[:200] for x in read.not_done[:5] if x.strip()] if read else []
     if focus not in limits.foci:
-        focus = fallback.focus = limits.foci[0]
+        focus = fallback.focus = next_focus(history, on, person, limits.foci)
     ai_focus = answer.focus
     if day.focus != "any" and ai_focus != day.focus:
         notes.append(f"kept your focus ({day.focus}) over the coach's {ai_focus}")
@@ -276,8 +287,14 @@ def shape_day(day: DayInput, lib: Library, history: History, on: date, rec: Reco
         notes.append(f"{ai_focus} is leg-heavy inside 48 hours; rules chose {focus}")
         ai_focus = focus
     if ai_focus not in limits.foci:
-        notes.append(f"{ai_focus} works the legs, which the limits leave out; {limits.foci[0]} instead")
-        ai_focus = limits.foci[0]
+        notes.append(f"{ai_focus} works the legs, which the limits leave out; {focus} instead")
+        ai_focus = focus
+    # Notes can ask for a muscle group, which only the coach can read, so with them its choice stands.
+    due = fresh_foci(history, on, [f for f in limits.foci if f not in _sore(day)
+                                   and (legs_ready(history, on) or f not in LEG_HEAVY_FOCI)] or [focus])
+    if day.focus == "any" and not day.notes.strip() and ai_focus not in (focus, *due):
+        notes.append(f"{ai_focus} repeats the last sessions; rules chose {focus}")
+        ai_focus = focus
     ai_intensity = answer.intensity
     if ai_intensity == "harder" and ((day.energy or 3) <= 2 or class_tomorrow(history, on)):
         notes.append(f"capped intensity at standard (low energy or {person.class_name('alpha_fit')} tomorrow)")
@@ -312,7 +329,7 @@ def settle(decision: DayDecision, plan_moves: set[str]) -> dict:
     used = [p for p in meta.get("picks", []) if p in plan_moves]
     meta["used"] = used
     meta["dropped"] = meta.get("dropped", []) + [
-        {"exercise_id": p, "why": "rules chose otherwise: a held main lift, used in the last "
-                                  "7 days, station limit, pattern repeat or no room in the time"}
+        {"exercise_id": p, "why": "rules chose otherwise: used in the last 7 days or the last "
+                                  "two sessions, station limit, pattern repeat or no room in the time"}
         for p in meta.get("picks", []) if p not in plan_moves]
     return meta

@@ -105,10 +105,10 @@ def test_the_spoken_lines_use_your_own_numbers(lib):
 # the same plans, with new cues for the warm-ups and stretches. And again with the new warm-ups and cool-downs: every
 # session kept its strength and circuit moves; only rests and lengths moved to make room. And again when warm-up moves got
 # the time their reps take: all 960 kept their moves. The TRX moves changed only LIBRARY: without the straps, every plan is
-# the same.
+# the same. And again when main lifts and muscle groups started taking turns (variety.py): plans and recommendations both moved.
 LIBRARY = "9327c361986d5dfc"
-PLANS = "c821e2d6cb27f4146383a8d3d2075a409a4dca6cbee3fbd784e6f08911b69e3e"
-RECOMMENDATIONS = "ea9e01bb4158f0b2f2ed88a6981d7e4803155d5bf0371f0c6107168c4be2607a"
+PLANS = "6a017025b54aa4a5b9abe3b3ea08030253d8cf35adccd920abfc4f166b4d38ec"
+RECOMMENDATIONS = "a5b9c968f1789fb7555625debf1e25db1c3771930827273fb40222fde895bfea"
 
 
 def test_the_owners_plans_and_recommendations_are_unchanged(lib):

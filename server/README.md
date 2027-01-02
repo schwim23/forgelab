@@ -247,6 +247,9 @@ The last two can save things, and nothing else can:
   anything asked for that isn't in it, and why. To change a workout, pass its `workout_id` with the changes: it's built
   again from the earlier request, as a new one, and one already saved stays. [docs/DESIGN.md](../docs/DESIGN.md), "A
   structure you ask for", has the rules.
+- It looks at that person's own last workouts: no main lift or other move from the last two sessions or 7 days, and, if no
+  focus is given, other muscles than the last session's. What's asked for by name comes first, so `focus`, `lifts` and
+  `strength_areas` can repeat yesterday's. A workout that's saved but not started doesn't count as done.
 - Speeds are exact, on the treadmill: `run_mph` for running and `walk_mph` for every walk. `run_type` `walk` is one
   continuous walk, and `none` leaves out the warm-up's jog too.
 - Limits are what they can't or don't want to do. `limits` takes their own words, which the coach reads;

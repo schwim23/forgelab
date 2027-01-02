@@ -19,7 +19,7 @@ import random
 from dataclasses import dataclass, field
 from datetime import date
 
-from . import edges, pace, slots
+from . import edges, pace, slots, variety
 from .edges import MIN_EDGE_S, SECONDS_PER_REP, STRETCH_HOLD_S, stretch_seconds
 from .person import Person
 from .progression import next_target
@@ -34,7 +34,8 @@ PART_ORDER = ("warmup", "strength", "circuit", "run", "finisher", "cooldown")
 INTENSITIES = ("easier", "standard", "harder")
 RUN_DISTANCES = (0.25, 0.5)
 
-# Strength block main lifts by focus; 45 minutes uses the first two, 60 uses all three.
+# Strength block main lifts by focus; 45 minutes uses the first two, 60 uses all three. One that was a main lift in the
+# last two sessions gives its place to another (variety.take_turns).
 STRENGTH_SLOTS = {
     "upper": ["horizontal_push", "vertical_pull", "row"],
     "lower": ["squat", "hinge", "single_leg"],
@@ -426,17 +427,21 @@ def build_plan(opts: PlanOptions, lib: Library, history: History, person: Person
 
     in_plan: set[str] = set()
 
-    # 1. strength block main lifts (held two weeks, then rotated)
+    # 1. strength block main lifts, not the last two sessions' moves or, where there's another, their slots
     mains: list[Exercise] = []
+    usual = STRENGTH_SLOTS[opts.focus][:STRENGTH_LIFTS[opts.minutes]]
     if budget["strength"]:
-        for slot in STRENGTH_SLOTS[opts.focus][:STRENGTH_LIFTS[opts.minutes]]:
+        for slot in variety.take_turns(opts.focus, usual, lib, history, on, opts.skip):
             ex = slots.pick_strength(slot, lib, history, on, rng, in_plan, opts.skip)
             if ex:
                 mains.append(ex)
                 in_plan.add(ex.id)
 
     # 2. circuit moves (fresh within 7 days, two stations plus the treadmill)
-    circuit_slots = list((CIRCUIT_SLOTS if mains else SHORT_CIRCUIT_SLOTS)[opts.focus])
+    if mains:
+        circuit_slots = variety.around(CIRCUIT_SLOTS[opts.focus], usual, [m.slot for m in mains])
+    else:
+        circuit_slots = short_circuit(opts.focus, lib, history, on, opts.skip)
     covered = {m.slot for m in mains} | set(circuit_slots)
     for slot in MUST_COVER.get(opts.focus, []):
         if slot not in covered:
@@ -482,6 +487,14 @@ def build_plan(opts: PlanOptions, lib: Library, history: History, person: Person
     return BuildResult(plan=dress(opts, parts, lib, history, on, rng, in_plan), seed=seed, warnings=warnings)
 
 
+def short_circuit(focus: str, lib: Library, history: History, on: date, skip: frozenset[str],
+                  have: frozenset[str] = frozenset()) -> list[str]:
+    """SHORT_CIRCUIT_SLOTS, where the circuit has the main patterns, so those take turns."""
+    usual = SHORT_CIRCUIT_SLOTS[focus]
+    main = [s for s in usual if s in variety.REGION]
+    return variety.take_turns(focus, main, lib, history, on, skip, have) + [s for s in usual if s not in main]
+
+
 def dress(opts: PlanOptions, parts: list[Part], lib: Library, history: History, on: date, rng: random.Random,
           in_plan: set[str]) -> Plan:
     """The finished plan: weights, swaps, the gym's own names, and minutes."""
@@ -523,8 +536,8 @@ def name_for_the_gym(parts: list[Part]) -> None:
 
 def plan_moves(plan: Plan) -> dict[str, str]:
     """exercise id -> part it was planned in ("strength", "strength_pair", "circuit"), and "warmup" or "stretch" for
-    what's in the warm-up and cool-down, which is how those rotate. A short session's are "quick" (so a main lift's
-    two weeks aren't touched) and "stretch"."""
+    what's in the warm-up and cool-down, which is how those rotate. A short session's are "quick" (so they don't count as
+    main lifts) and "stretch"."""
     moves: dict[str, str] = {}
     if plan.exact:
         for part in plan.parts:

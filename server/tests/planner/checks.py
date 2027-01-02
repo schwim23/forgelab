@@ -8,7 +8,7 @@ from app.planner.builder import PART_ORDER, estimate_part, estimate_plan, streng
 from app.planner.pace import in_zone
 from app.planner.progression import next_target
 from app.planner.recovery import LEG_HEAVY_FOCI, class_tomorrow, legs_ready, sprint_allowed
-from app.planner.slots import HOLD_DAYS, is_fresh, stations_ok, strength_streak
+from app.planner.slots import is_fresh, stations_ok
 from app.planner.types import History, Library, PaceZones, Plan, PlanOptions
 
 
@@ -71,20 +71,15 @@ def violations(plan: Plan, opts: PlanOptions, lib: Library, hist: History, on: d
     if len(worked) != len(set(worked)):
         out.append(f"duplicate move in plan {worked}")
 
-    # strength block: held for 2 weeks, then rotated
+    # main lifts: none from the last two sessions or 7 days while the slot has another
+    last_two = [d for d in hist.before_or_on(on) if d.kind == "own" and d.focus in ("upper", "lower", "full", "core")][-2:]
     for ex_id in main_ids:
-        ex = lib.get(ex_id)
-        streak = strength_streak(hist, on, ex.slot, lib)
-        if not streak:
+        if is_fresh(hist, on, ex_id) and not any(ex_id in d.moves for d in last_two):
             continue
-        held, start = streak
-        held_ok = held not in lib.banned and held not in opts.skip and lib.get(held).active
-        if held_ok and (on - start).days < HOLD_DAYS and ex_id != held:
-            out.append(f"strength {ex.slot}: dropped {held} before 2 weeks")
-        others = [e for e in lib.pool(ex.slot) if e.id != held and e.id not in opts.skip
-                  and e.id not in set(worked) - {ex_id}]
-        if (on - start).days >= HOLD_DAYS and ex_id == held and others:
-            out.append(f"strength {ex.slot}: kept {held} past 2 weeks")
+        for alt in lib.pool(lib.get(ex_id).slot):
+            if alt.compound and alt.id not in worked and alt.id not in opts.skip and is_fresh(hist, on, alt.id):
+                out.append(f"main lift {ex_id} repeated while {alt.id} was fresh")
+                break
 
     # circuit stations: at most two plus the treadmill
     circuit = next((p for p in plan.parts if p.kind == "circuit"), None)
@@ -93,7 +88,7 @@ def violations(plan: Plan, opts: PlanOptions, lib: Library, hist: History, on: d
     if len({s for s in circuit_stations if s not in ("floor", "treadmill")}) > 2:
         out.append(f"circuit uses stations {circuit_stations}")
 
-    # 7-day rule, unless the pool had nothing fresh that fit
+    # the 7-day and last-two-sessions rule, unless the pool had nothing fresh that fit
     in_plan = set(worked)
     for ex_id, where in other:
         if is_fresh(hist, on, ex_id):
@@ -105,7 +100,7 @@ def violations(plan: Plan, opts: PlanOptions, lib: Library, hist: History, on: d
                 continue
             if where == "circuit" and not stations_ok(rest_stations, alt.station):
                 continue
-            out.append(f"{ex_id} repeated within 7 days while {alt.id} was fresh")
+            out.append(f"{ex_id} repeated while {alt.id} was fresh")
             break
 
     # runs: speeds inside the zone, at the low end; no intervals before Alpha Fit; sprints weekly

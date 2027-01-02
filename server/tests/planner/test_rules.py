@@ -12,7 +12,7 @@ from app.planner.builder import (
 )
 from app.planner.progression import next_target
 from app.planner.recovery import hard_days_in_a_row, legs_ready, recommend, sprint_allowed
-from app.planner.slots import pick_strength, stations_ok, strength_streak
+from app.planner.slots import stations_ok
 from app.planner.types import DayRecord, History, PaceZones, PlanOptions, SetRecord
 from tests.helpers import OWNER, library
 
@@ -128,8 +128,10 @@ def test_circuit_move_not_repeated_within_7_days(lib):
     hist = History(days=(day(6, focus="upper", moves={m: "circuit" for m in used}),))
     again = plan(lib, "upper", 45, hist=hist).plan
     assert not set(used) & set(moves(again, "circuit"))
-    # exactly 7 days later the moves are fresh again
-    hist7 = History(days=(day(7, focus="upper", moves={m: "circuit" for m in used}),))
+    # 7 days later the moves are fresh again, once two other sessions have come between
+    hist7 = History(days=(day(7, focus="upper", moves={m: "circuit" for m in used}),
+                          day(5, focus="core"), day(3, focus="core")))
+    assert not set(used) & set(moves(plan(lib, "upper", 45, hist=History(days=hist7.days[:2])).plan, "circuit"))
     assert plan(lib, "upper", 45, hist=hist7).plan == base
 
 
@@ -158,23 +160,6 @@ def test_favorites_come_up_more_often(lib):
             r = build_plan(PlanOptions("lower", 30), library_, History(), Z, ON, seed=seed)
             counts[name] += "goblet_squat" in moves(r.plan, "circuit")
     assert counts["fav"] > counts["plain"] * 1.5
-
-
-def test_strength_lift_held_for_two_weeks_then_rotated(lib):
-    def hist_with(start_offset):
-        days = tuple(day(o, focus="upper", moves={"smith_bench_press": "strength"})
-                     for o in range(start_offset, 0, -4))
-        return History(days=days)
-
-    held = hist_with(13)
-    assert strength_streak(held, ON, "horizontal_push", lib)[0] == "smith_bench_press"
-    assert pick_strength("horizontal_push", lib, held, ON, __import__("random").Random(1),
-                         set(), frozenset()).id == "smith_bench_press"
-    rotated = hist_with(14)
-    for seed in range(10):
-        ex = pick_strength("horizontal_push", lib, rotated, ON, __import__("random").Random(seed),
-                           set(), frozenset())
-        assert ex.id != "smith_bench_press" and ex.slot == "horizontal_push"
 
 
 def test_circuit_uses_at_most_two_stations_plus_treadmill(lib):
@@ -296,13 +281,13 @@ def test_double_progression(lib):
 
 
 def test_plan_carries_progression_weights(lib):
-    # bench held as the main lift (started 5 days ago), every set topped out at 95 lb
-    hist = History(days=(day(5, focus="upper", moves={"smith_bench_press": "strength"}),),
-                   sets={"smith_bench_press": ((ON - timedelta(days=5), (SetRecord(10, 95, 2),) * 3),)})
-    r = build_plan(PlanOptions("upper", 45), lib, hist, Z, ON)
-    main = r.plan.parts[1].steps[0]
-    assert main.exercise_id == "smith_bench_press"
-    assert main.weight_lb == 100
+    # the bench was three sessions ago, every set topped out at 95 lb: when it comes back it's heavier
+    hist = History(days=(day(12, focus="upper", moves={"smith_bench_press": "strength"}), day(8, focus="lower"),
+                         day(4, focus="core")),
+                   sets={"smith_bench_press": ((ON - timedelta(days=12), (SetRecord(10, 95, 2),) * 3),)})
+    plans = [build_plan(PlanOptions("upper", 45), lib, hist, Z, ON, seed=s).plan for s in range(40)]
+    back = [p.parts[1].steps[0] for p in plans if p.parts[1].steps[0].exercise_id == "smith_bench_press"]
+    assert back and all(s.weight_lb == 100 for s in back)
 
 
 # --------------------------------------------------------------------------- repeatability

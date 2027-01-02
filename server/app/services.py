@@ -20,12 +20,13 @@ from .models import (
 from .planner.builder import plan_moves
 from .planner.edges import opener_of
 from .planner.person import Person
+from .planner.variety import regions
 from .planner.types import (
     DayRecord, History, Library, PaceZones, Plan, PowerBlockLimits, SetRecord,
 )
 from .schemas import HistorySession
 
-HISTORY_DAYS = 63  # nine weeks covers the 7-day and 2-week rules with room to spare
+HISTORY_DAYS = 63  # nine weeks covers the 7-day and last-two-sessions rules with room to spare
 PROGRESSION_DAYS = 365
 
 
@@ -233,6 +234,7 @@ def load_history(db: Session, on: date, profile: str = HOME, lib: Library | None
         for sid, zone in db.execute(select(RunSegment.session_id, RunSegment.zone)
                                     .where(RunSegment.session_id.in_(ids))):
             zones[sid].add(zone)
+    slot_of = {i: slot for i, slot in db.execute(select(ExerciseRow.id, ExerciseRow.slot))} if sessions else {}
     for s, p in sessions:
         day = local_date(s.started_at)
         if day > on:
@@ -240,10 +242,11 @@ def load_history(db: Session, on: date, profile: str = HOME, lib: Library | None
         plan = Plan.model_validate(p.plan_json)
         planned_zones = {st.zone for part in plan.parts if part.kind in ("circuit", "run", "finisher", "bursts")
                          for st in part.steps if st.type == "run" and st.zone}
+        moves = session_moves(plan, s.notes or [], logged[s.id])
         days.append(DayRecord(
-            day=day, kind="own", focus=p.focus,
-            moves=session_moves(plan, s.notes or [], logged[s.id]),
+            day=day, kind="own", focus=p.focus, moves=moves,
             zones=frozenset(planned_zones | zones[s.id]), opener=opener_of(plan),
+            regions=regions(slot_of.get(i, "") for i, part in moves.items() if part in ("strength", "circuit")),
         ))
 
     # Outside sessions, including ones booked ahead (the day-before-a-class rule reads them).

@@ -1,10 +1,10 @@
 """Fill movement slots from the exercise pools.
 
 Variety rules:
-- A circuit move (anything outside the strength block's main lifts) does not come back
-  within 7 days unless its pool has run out; then the least recently used move is chosen.
-- A strength-block main lift is held for 2 weeks in its slot, then rotates to another
-  move in the same slot.
+- No move, main lifts included, comes back within 7 days or within the person's last two sessions
+  unless its pool has run out; then the least recently used move is chosen.
+- Among those, a pattern the last two sessions didn't have comes first.
+- Which slots the main lifts come from takes turns too: variety.py.
 - A circuit uses at most two stations plus the treadmill (floor moves are free).
 - Favorites come up more often; banned and skipped moves never appear.
 """
@@ -16,9 +16,9 @@ from collections.abc import Sequence
 from datetime import date
 
 from .types import FREE_STATIONS, Exercise, History, Library
+from .variety import last_own, recent_patterns
 
 FRESH_DAYS = 7
-HOLD_DAYS = 14
 MAX_CIRCUIT_STATIONS = 2
 FAVORITE_BIAS = 0.6
 
@@ -30,7 +30,8 @@ def last_used(history: History, on: date, exercise_id: str) -> date | None:
 
 def is_fresh(history: History, on: date, exercise_id: str) -> bool:
     last = last_used(history, on, exercise_id)
-    return last is None or (on - last).days >= FRESH_DAYS
+    return last is None or ((on - last).days >= FRESH_DAYS
+                            and not any(exercise_id in d.moves for d in last_own(history, on)))
 
 
 def stations_ok(stations: list[str] | set[str], extra: str) -> bool:
@@ -59,11 +60,12 @@ def choose(
     candidates: list[Exercise], rng: random.Random, history: History, on: date,
     favorites: frozenset[str], prefer_station: str | None = None,
     avoid_patterns: set[str] | frozenset[str] = frozenset(),
-    prefer: frozenset[str] = frozenset(),
+    prefer: frozenset[str] = frozenset(), recent: frozenset[str] = frozenset(),
 ) -> Exercise | None:
     """Fresh moves first; if none, the least recently used. Within that group, a pattern not
     already in the session (same muscles, a different move); then a move the AI coach asked
-    for, if any is still in the group; then favorites get a nudge."""
+    for, if any is still in the group; then a pattern not in `recent`, the last sessions'; then
+    favorites get a nudge."""
     if not candidates:
         return None
     fresh = [c for c in candidates if is_fresh(history, on, c.id)]
@@ -78,6 +80,7 @@ def choose(
     asked = [c for c in group if c.id in prefer]
     if asked:
         return rng.choice(asked)
+    group = [c for c in group if c.pattern not in recent] or group
     if prefer_station:
         preferred = [c for c in group if c.station == prefer_station]
         group = preferred or group
@@ -87,24 +90,6 @@ def choose(
     return rng.choice(group)
 
 
-def strength_streak(history: History, on: date, slot: str, lib: Library) -> tuple[str, date] | None:
-    """The move currently held as the slot's main lift and the day its streak began."""
-    records = sorted(
-        ((d.day, ex_id) for d in history.before_or_on(on) for ex_id, part in d.moves.items()
-         if part == "strength" and (lib.get(ex_id) and lib.get(ex_id).slot == slot)),
-        reverse=True,
-    )
-    if not records:
-        return None
-    current = records[0][1]
-    start = records[0][0]
-    for day, ex_id in records[1:]:
-        if ex_id != current:
-            break
-        start = day
-    return current, start
-
-
 def pick_strength(
     slot: str, lib: Library, history: History, on: date, rng: random.Random,
     exclude: set[str], skip: frozenset[str],
@@ -112,17 +97,8 @@ def pick_strength(
     everything = eligible(lib, slot, exclude, skip)
     # Main lifts are compound moves; isolation moves (flies, curls ...) only if nothing else.
     candidates = [c for c in everything if c.compound] or everything
-    if not candidates:
-        return None
-    streak = strength_streak(history, on, slot, lib)
-    if streak:
-        held_id, start = streak
-        held = next((c for c in candidates if c.id == held_id), None)
-        if held and (on - start).days < HOLD_DAYS:
-            return held
-        others = [c for c in candidates if c.id != held_id]
-        candidates = others or candidates
-    return choose(candidates, rng, history, on, lib.favorites, prefer=lib.prefer)
+    return choose(candidates, rng, history, on, lib.favorites, prefer=lib.prefer,
+                  recent=recent_patterns(history, on, lib))
 
 
 def pick_circuit(
@@ -138,7 +114,7 @@ def pick_circuit(
         fitting = [c for c in fitting if "TRX" not in (c.station, *stations)
                    or leaves_room(lib, stations, c.station, later)] or fitting
     return choose(fitting or candidates, rng, history, on, lib.favorites, avoid_patterns=patterns,
-                  prefer=lib.prefer)
+                  prefer=lib.prefer, recent=recent_patterns(history, on, lib))
 
 
 def pick_pair(
@@ -147,7 +123,8 @@ def pick_pair(
 ) -> Exercise | None:
     """Core move done during a strength rest: rotates like a circuit move, floor preferred."""
     return choose(eligible(lib, "core", exclude, skip), rng, history, on, lib.favorites,
-                  prefer_station="floor", avoid_patterns=patterns, prefer=lib.prefer)
+                  prefer_station="floor", avoid_patterns=patterns, prefer=lib.prefer,
+                  recent=recent_patterns(history, on, lib))
 
 
 def rotate(

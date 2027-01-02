@@ -5,12 +5,12 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.planner.builder import build_plan
+from app.planner.builder import STRENGTH_SLOTS, build_plan
 from app.planner.builder import plan_moves
 from app.planner.recovery import (
     LEG_HEAVY_FOCI, class_tomorrow, legs_ready, recommend, sprint_allowed,
 )
-from app.planner.slots import is_fresh, strength_streak
+from app.planner.slots import is_fresh
 from app.planner.types import PlanOptions
 from tests.helpers import OWNER, as_of, fake_history, library
 from tests.planner.checks import violations
@@ -31,7 +31,7 @@ def test_500_plans_follow_every_rule(world):
     rng = random.Random(2026)
     failures = []
     seen = {"alpha_fit_tomorrow": 0, "legs_not_ready": 0, "sprint_blocked": 0, "sprinted": 0,
-            "repeat_forced": 0, "lift_held": 0, "lift_rotated": 0}
+            "repeat_forced": 0, "slot_gave_way": 0}
     for i in range(N_PLANS):
         on = START + timedelta(days=rng.randint(14, 8 * 7 + 3))
         hist = as_of(full, on)
@@ -59,12 +59,8 @@ def test_500_plans_follow_every_rule(world):
         for ex_id, part in plan_moves(plan).items():
             if part in ("warmup", "stretch"):  # these rotate by their own rule (test_edges.py)
                 continue
-            if part != "strength":
-                seen["repeat_forced"] += not is_fresh(hist, on, ex_id)
-                continue
-            streak = strength_streak(hist, on, lib.get(ex_id).slot, lib)
-            if streak:
-                seen["lift_held" if streak[0] == ex_id else "lift_rotated"] += 1
+            seen["repeat_forced"] += not is_fresh(hist, on, ex_id)
+            seen["slot_gave_way"] += part == "strength" and lib.get(ex_id).slot not in STRENGTH_SLOTS[focus]
     assert all(seen.values()), f"some rules were never exercised: {seen}"
     assert not failures, f"{len(failures)} of {N_PLANS} plans broke rules:\n" + "\n".join(failures[:15])
 

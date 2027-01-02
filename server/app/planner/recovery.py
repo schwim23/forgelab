@@ -4,15 +4,18 @@
 - No intervals (hard or sprint run work) the day before a full-body class.
 - Sprints at most once in any 7 days.
 - No more than two hard days in a row; one rest weekday.
+- The focus takes turns by what the last sessions trained (variety.py), then by what was done longest ago.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
 from .person import Person
 from .types import FOCI, DayRecord, History
+from .variety import focus_of, fresh_foci
 
 LEG_HEAVY_FOCI = frozenset({"lower", "full"})
 HARD_FOCI = frozenset({"upper", "lower", "full"})
@@ -59,18 +62,19 @@ def hard_days_in_a_row(history: History, on: date) -> int:
 def last_done(history: History, on: date, focus: str) -> date | None:
     """When this focus was last trained; a full-body class counts as full body, a cardio
     class as conditioning."""
-
-    def counts(d: DayRecord) -> bool:
-        if d.kind == "own":
-            return d.focus == focus
-        if d.kind == "alpha_fit":
-            return focus == "full"
-        if d.kind == "peloton":
-            return focus == "core"
-        return False
-
-    days = [d.day for d in history.before_or_on(on) if counts(d)]
+    days = [d.day for d in history.before_or_on(on) if focus_of(d) == focus]
     return max(days) if days else None
+
+
+def next_focus(history: History, on: date, person: Person, candidates: Sequence[str]) -> str:
+    """Of the candidates that repeat the last sessions least, the one trained longest ago."""
+
+    def age(f: str) -> tuple[int, int]:
+        d = last_done(history, on, f)
+        # Never trained sorts first; then oldest; the order for the person's goals breaks ties.
+        return ((on - (d or date.min)).days, -person.style.order.index(f))
+
+    return max(fresh_foci(history, on, candidates), key=age)
 
 
 @dataclass(frozen=True)
@@ -111,14 +115,7 @@ def recommend(history: History, on: date, person: Person) -> Recommendation:
         )
 
     candidates = [f for f in FOCI if ready or f not in LEG_HEAVY_FOCI]
-    far_past = date.min
-
-    def age(f: str) -> tuple[int, int]:
-        d = last_done(history, on, f)
-        # Never trained sorts first; then oldest; the order for the person's goals breaks ties.
-        return ((on - (d or far_past)).days, -person.style.order.index(f))
-
-    focus = max(candidates, key=age)
+    focus = next_focus(history, on, person, candidates)
     reason = f"{FOCUS_LABEL[focus]} {_when(on, last_done(history, on, focus))}"
     if not ready:
         last = last_leg_heavy(history, on)
